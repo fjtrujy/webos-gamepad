@@ -1,97 +1,69 @@
 <script lang="ts">
   import type { Device } from "./interfaces/bluetooth-device.interface";
   import PlusThick from "svelte-material-icons/PlusThick.svelte";
-  import Gamepad from "svelte-material-icons/GoogleController.svelte";
   import { openModal } from "svelte-modals";
   import DeviceFinder from "./DeviceFinder.svelte";
-  import SpatialNavigation from "spatial-navigation-ts";
   import DeviceIcon from "./DeviceIcon.svelte";
-  import { catchError, Observable, of } from "rxjs";
   import { toast } from "@zerodevx/svelte-toast";
-  import type { Bluetooth2AdapterPairSubscription } from "webos-typings";
-  import { onMount } from "svelte";
-  import { WebOSService } from "./webos-service";
+  import { onMount, tick } from "svelte";
+  import { manager } from "./backend";
+  import { errorMessage, type HidStatus } from "./management";
 
   export let device: Device;
-  let showMenu: boolean = false;
-  let menu;
-  let card;
-  const bluetoothService = new WebOSService("com.webos.service.bluetooth2");
-
-  let status: { connected: boolean; connecting: boolean } = {
-    connected: false,
-    connecting: false,
-  };
+  let showMenu = false;
+  let busy = false;
+  let menu: HTMLButtonElement;
+  let card: HTMLDivElement;
+  let alive = true;
+  let status: HidStatus = { connected: false, connecting: false };
 
   onMount(() => {
     if (!device) return;
-    bluetoothService
-      .subscription("hid/getStatus", { address: device.address })
-      .subscribe((data) => {
-        status = data;
-      });
+    const subscription = manager.watchConnection(device.address).subscribe({
+      next: data => { status = data; },
+      error: failure => { toast.push(errorMessage(failure)); }
+    });
+    return () => { alive = false; subscription.unsubscribe(); };
   });
 
   function pairNewDevice() {
     openModal(DeviceFinder);
   }
 
-  function toggleMenu(event: MouseEvent) {
-    event.stopImmediatePropagation();
+  async function toggleMenu(event: MouseEvent) {
+    event.stopPropagation();
     event.preventDefault();
     showMenu = !showMenu;
-    setTimeout(() => {
-      menu.focus();
-    });
+    await tick();
+    if (showMenu) menu?.focus();
+    else card?.focus();
   }
 
-  function focusOut(
-    event: FocusEvent & {
-      currentTarget: EventTarget & HTMLDivElement;
-    }
-  ) {
-    setTimeout(() => {
-      if (
-        card.contains(document.activeElement) === true ||
-        document.activeElement.tagName.toLowerCase() === "body"
-      ) {
-        event.stopImmediatePropagation();
-        return;
-      }
-      showMenu = false;
-    });
+  function focusOut(event: FocusEvent) {
+    const next = event.relatedTarget;
+    if (next instanceof Node && card.contains(next)) return;
+    showMenu = false;
   }
 
-  async function toggleConnect(event?: MouseEvent) {
-    event?.stopImmediatePropagation();
-    if (device.connectedProfiles?.includes("hid")) {
-      await bluetoothService.request("hid/disconnect", {
-        address: device.address,
-      });
-    } else {
-      const co = bluetoothService
-        .subscription("hid/connect", {
-          address: device.address,
-        })
-        .pipe(catchError((error) => of(error)))
-        .subscribe(async (data) => {
-          if (data.errorCode) {
-            toast.push(data.errorText);
-          }
-
-          if (data.returnValue) {
-          }
-
-          console.log("Connecting", data);
-        });
-    }
+  async function toggleConnect(event: MouseEvent) {
+    event.stopPropagation();
+    if (busy) return;
+    busy = true;
+    try {
+      if (status.connected) await manager.disconnect(device.address);
+      else await manager.connect(device.address);
+    } catch (failure) {
+      if (alive) toast.push(errorMessage(failure));
+    } finally { if (alive) busy = false; }
   }
 
   async function unpair(event: MouseEvent) {
-    event.stopImmediatePropagation();
-    await bluetoothService.request("adapter/unpair", {
-      address: device.address,
-    });
+    event.stopPropagation();
+    if (busy) return;
+    busy = true;
+    try { await manager.forget(device.address); }
+    catch (failure) { if (alive) toast.push(errorMessage(failure)); }
+    finally { if (alive) busy = false; }
   }
 </script>
 
@@ -102,7 +74,9 @@
   class:connected={device?.connectedProfiles?.length > 0}
   tabindex={showMenu ? -1 : 0}
   on:focusout={focusOut}
-  on:click={(event) => (!device ? pairNewDevice(event) : toggleMenu(event))}
+  role="group"
+  aria-label={device ? device.name + " " + device.address : "Add controller"}
+  on:click={(event) => (!device ? pairNewDevice() : toggleMenu(event))}
   bind:this={card}
 >
   {#if device}
@@ -113,11 +87,14 @@
       <DeviceIcon {device} />
     </div>
 
-    <div class="details" />
+    <div class="details">
+      {status.connected ? "Bluetooth connected" : device.paired ? "Paired" : "Not paired"}
+    </div>
   {:else}
     <div class="add">
       <PlusThick />
     </div>
+    <span>Add controller</span>
   {/if}
 
   {#if showMenu}
@@ -126,17 +103,18 @@
         tabindex="0"
         class="focusable"
         on:click={toggleConnect}
+        aria-disabled={busy || status.connecting}
         bind:this={menu}
       >
-        {status.connected
+        {busy || status.connecting
+          ? "Working"
+          : status.connected
           ? "Disconnect"
-          : status.connecting
-          ? "Connecting"
           : "Connect"}
         {#if status.connecting}<span />{/if}
       </button>
 
-      <button tabindex="0" class="focusable" on:click={unpair}>Unpair</button>
+      <button tabindex="0" class="focusable" on:click={unpair} aria-disabled={busy}>Unpair</button>
     </div>
   {/if}
 </div>

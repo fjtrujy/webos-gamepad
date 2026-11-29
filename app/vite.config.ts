@@ -8,9 +8,9 @@ import tsconfigPaths from 'vite-tsconfig-paths'
 export default defineConfig({
   plugins: [
     legacy({ targets: 'Chrome 53', }),
-    process.env.NODE_ENV !== 'dev' ?
-      {
+    {
         name: 'Remove modern bundles',
+        apply: 'build',
         enforce: 'post',
         transformIndexHtml: {
           transform: (html, ctx) => {
@@ -23,7 +23,7 @@ export default defineConfig({
             }
           }
         }
-      } as const : undefined,
+      } as const,
     svelte(),
     tsconfigPaths()
   ].filter(p => !!p),

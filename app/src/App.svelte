@@ -4,200 +4,76 @@
   import { Modals, action } from "svelte-modals";
   import { SvelteToast } from "@zerodevx/svelte-toast";
   import type { Device } from "./lib/interfaces/bluetooth-device.interface";
-  import { WebOSService } from "./lib/webos-service";
-  import { catchError, tap, throwError } from "rxjs";
-  import { afterUpdate } from "svelte";
-  import type { Bluetooth2AdapterAwaitPairingRequestsSubscription } from "webos-typings";
+  import { isMock, manager, scenario } from "./lib/backend";
+  import { errorMessage } from "./lib/management";
+  import { afterUpdate, onMount } from "svelte";
+  import type { Subscription } from "rxjs";
 
-  let isModalShowing: boolean = false;
+  let isModalShowing = false;
+  let initialized = false;
+  let devices: Device[] = [];
+  let error = "";
+  let statusSubscription: Subscription;
 
-  action.subscribe((a) => {
-    if (a === "push") isModalShowing = true;
-    else isModalShowing = false;
+  function subscribeDevices() {
+    statusSubscription?.unsubscribe();
+    error = "";
+    statusSubscription = manager.watchDevices().subscribe({
+      next: value => { devices = value; },
+      error: failure => { error = errorMessage(failure); }
+    });
+  }
+
+  onMount(() => {
+    SpatialNavigation.init();
+    SpatialNavigation.add("dashboard", { selector: ".focusableArea .focusable" });
+    initialized = true;
+    const modalSubscription = action.subscribe(value => { isModalShowing = value === "push"; });
+    subscribeDevices();
+    return () => {
+      initialized = false;
+      modalSubscription();
+      statusSubscription?.unsubscribe();
+      SpatialNavigation.uninit();
+    };
   });
 
   function handleKeydown(event: KeyboardEvent) {
-    if (event.keyCode == "13") {
-      event.stopImmediatePropagation();
+    const element = document.activeElement;
+    if (event.keyCode === 13 && element instanceof HTMLElement &&
+        element.classList.contains("focusable") && element.tagName !== "BUTTON") {
       event.preventDefault();
-      document.activeElement.click();
+      element.click();
     }
   }
 
   afterUpdate(() => {
-    SpatialNavigation.init();
-    SpatialNavigation.add({
-      selector: ".focusableArea .focusable",
-    });
+    if (!initialized) return;
     SpatialNavigation.makeFocusable();
-    SpatialNavigation.focus();
+    if (!document.activeElement?.closest(".focusableArea") ||
+        !document.activeElement.classList.contains("focusable")) SpatialNavigation.focus();
   });
 
-  let devices = [
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-    process.env.NODE_ENV === "dev"
-      ? {
-          name: "Test",
-          classOfDevice: 7896,
-          paired: true,
-        }
-      : undefined,
-  ].filter((d) => !!d) as Device[];
-
-  const bluetoothService = new WebOSService("com.webos.service.bluetooth2");
-
-  const incoming = bluetoothService
-    .subscription<Bluetooth2AdapterAwaitPairingRequestsSubscription>(
-      "adapter/awaitPairingRequests"
-    )
-    .subscribe((data) => {
-      console.log("Incoming", data);
-    });
-
-  const request = bluetoothService
-    .subscription("device/getStatus")
-    .pipe(
-      tap((data) => {
-        console.log(data["devices"]);
-        devices = data["devices"];
-      }),
-      catchError((error) => {
-        console.error("oh no", error);
-        return throwError(() => error);
-      })
-    )
-    .subscribe();
-
   function getFilteredDevices(devices: Device[]): Device[] {
-    return devices
-      .sort((a, b) => a.name?.localeCompare(b?.name))
-      .sort((a, b) => {
-        if (a.connectedProfiles?.length && !b.connectedProfiles?.length)
-          return -1;
-        if (!a.connectedProfiles?.length && b.connectedProfiles?.length)
-          return 1;
-        else return 0;
-      })
-      .filter((d) => d.paired);
+    return devices.filter(d => d.paired || d.connectedProfiles?.includes("hid"))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.address.localeCompare(b.address));
   }
 </script>
 
 <main class:focusableArea={!isModalShowing}>
-  <div class="top" />
+  <div class="top">
+    <h1>Gamepad Manager</h1>
+    {#if isMock}<p>Simulation mode: {scenario} (no TV connection)</p>{/if}
+    {#if error}
+      <p role="alert">{error}</p>
+      <button class="focusable" on:click={subscribeDevices}>Retry</button>
+    {:else if getFilteredDevices(devices).length === 0}
+      <p>No known gamepads. Select Add controller to discover one.</p>
+    {/if}
+  </div>
   <div class="middle">
     <DeviceCard device={null} />
-    {#each getFilteredDevices(devices) as device}
+    {#each getFilteredDevices(devices) as device (device.address)}
       <DeviceCard {device} />
     {/each}
   </div>
@@ -221,6 +97,11 @@
 
   .top {
     height: 27%;
+    color: #eee;
+  }
+  .top h1 {
+    font-size: 2em;
+    margin-bottom: 0.5em;
   }
   .middle {
     background: #37474f;
@@ -228,6 +109,6 @@
     display: flex;
     justify-content: center;
     flex-wrap: wrap;
-    overflow: hidden;
+    overflow: auto;
   }
 </style>

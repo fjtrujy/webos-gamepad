@@ -1,0 +1,50 @@
+# Resume webOS Gamepad Manager — Build the definitive controller manager for LG webOS
+
+Continue working directly on my Mac using @Codexify_Projects in:
+
+`/Users/fjtrujy/Projects/webos-gamepad`
+
+Read `PLAN.md` in full before making changes. It is the authoritative roadmap, includes the inspected upstream baseline, prior hardware findings, compatibility requirements, architecture, safety guardrails, local testing strategy and acceptance gates.
+
+This is my existing fork of Superd22/webos-gamepad, not a greenfield project. Initial branch is `alpha`, initial commit `0b3a0edeec2e1406c8da73d829d86db65f868c77`, origin is `git@github.com:fjtrujy/webos-gamepad.git`. Verify current state rather than assuming it has not changed. Respect GPL-3.0 and upstream attribution.
+
+## Objective
+
+Create the most useful, reliable and comprehensive webOS gamepad manager possible: a TV-native user experience for discovering, pairing, activating, testing, configuring, assigning, reconnecting, disconnecting and forgetting gamepads, without manual SSH or per-game workarounds.
+
+Reuse and improve the existing Svelte/TypeScript application and its packaging/service infrastructure. Implement the native controller/protocol core in C with CMake/CTest and small platform adapters. Do not rewrite the entire application prematurely. Prefer C to Python for native tools and tests.
+
+## Development priorities
+
+1. Start with M0 in PLAN.md: audit the actual repository, reproduce the upstream build and IPK, document the baseline, and fix only necessary build issues. Do not install or run the upstream destructive input-node recovery paths.
+2. Establish M1 immediately afterwards: a real shared API and mock Luna/service backend, local Vite development, reproducible simulated controllers and automated UI/service tests. The browser UI should work on my Mac without any TV connection.
+3. Build the portable native C core and safe webOS bridge incrementally; use injectable IO, deterministic fixtures, host CTest and Linux sanitizer tests. Retain the existing Chromium 53 production target and verify the primary TV’s actual service runtime/ABI compatibility. Keep UI-independent APIs so SDL2 can be evaluated later without rewriting the management core.
+4. First physical target is complete DualShock 3 USB/BT pairing, activation, per-device LED, disconnect/forget and reconnect, including two independent pads. Expand to DS4, DualSense, Xbox, Switch and other gamepads as evidence and hardware permit.
+5. Provide persistent configuration, opt-in startup/reconnect, diagnostics, profiles, robust recovery, and native application compatibility. Do not claim universal player slot ordering or browser Gamepad API support before validating them.
+
+## Hardware and tools
+
+- LG 65UK6950PLB, rooted webOS 4.4.3, Linux 4.4.84-636.glacier.26, ARMv7, proprietary Bluetooth2 service. SSH alias `lgtv-root` is configured on the Mac; verify availability before use.
+- Future target (deferred): LG 55UH650V (2016), originally webOS 3.0 / Chromium 38. Its actual firmware, native ABI, Bluetooth APIs, root status and SSH access are unknown. Do not let speculative requirements for this TV block or alter the current architecture. Revisit after a read-only inventory when specifically requested.
+- Keep the existing web frontend for now. SDL2 is a possible native frontend/tester, but not a replacement for platform-specific pairing, activation and HID management. Defer the frontend choice for the older TV until evidence establishes a need; preserve a UI-independent C core and API.
+- Homebrew Channel installed, upstream GamePads alpha.5 already installed. Keep a rollback path and preferably use a separate development application/service ID once audited.
+- Existing Docker image `ghcr.io/fjtrujy/webosdev:latest` was validated for native ARM webOS builds of Micro Machines 2. Inspect/pin it for reproducible packaging; prefer Alpine if introducing new containers.
+- Earlier work proved an original DS3 can be paired via USB host-address feature report and activated over Bluetooth2 with feature report [244,66,3,0,0]. A scoped generic HID binding was needed on this old kernel. Another DS3 worked over USB with sony driver and LED control. Two physical controllers worked simultaneously in MM2 after its separate SDL multiplayer fix. Full details and caveats are in PLAN.md.
+- Protect Magic Remote and other TV input. Do not apply generic device cleanup, global permission/driver changes, adapter resets, firmware changes, or privileged persistence without specific authorization. Use read-only TV investigation first.
+
+## Working method
+
+Work in small verified increments. Prefer local host/browser testing to repeated TV deployments. Inspect all relevant code rather than guessing; keep a clear compatibility matrix and record actual results. Update PLAN.md checkboxes and progress notes, and maintain concise architecture/testing documentation. Use English for source comments, commit messages and project documentation. Keep unrelated repositories and existing user changes untouched. Do not claim tests were run or hardware features work unless observed. Do not push or publish without authorization.
+
+Current state (2026-11-29): M0 baseline/build gate passed; initial M1
+Bluetooth-only management API and deterministic mock are implemented.
+Read the latest PLAN.md progress and docs/test-matrix.md. The working tree
+contains local uncommitted changes. On Node 24, node-sass was removed in favor
+of already-present Dart Sass. Type checking reports zero errors/warnings,
+seven contract tests and four browser tests passed, and the IPK builds.
+Read-only TV inventory confirmed Node 0.12.2, ARMv7l and glibc 2.24. No TV
+installation, privileged recovery, or push was performed. Continue M1 with
+transport-independent identity, USB/DS3 simulation and input events, then M2.
+Do not install the IPK until unsafe upstream recovery endpoints are replaced.
+Actually run builds and tests, report exact results and limitations, and ask
+for physical interaction only when specific hardware validation requires it.

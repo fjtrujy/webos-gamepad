@@ -1,148 +1,159 @@
 <script lang="ts">
-  import { of } from "rxjs";
-  import { catchError, tap } from "rxjs/operators";
-  import { onDestroy } from "svelte";
+  import { onMount, onDestroy } from "svelte";
   import { closeModal } from "svelte-modals";
-  import type {
-    Bluetooth2AdapterCancelPairingCallReturn,
-    Bluetooth2AdapterPairSubscription,
-  } from "webos-typings";
+  import type { Subscription } from "rxjs";
   import type { Device } from "./interfaces/bluetooth-device.interface";
-  import { WebOSService } from "./webos-service";
+  import { manager } from "./backend";
+  import { errorMessage } from "./management";
 
+  enum Step { Find, WaitingOn, DisplayCode, ConfirmCode, Success, Error }
   let pairables: Device[] = [];
   let targetDevice: Device = null;
-  let error: string = "";
+  let error = "";
+  let code = "";
+  let isSearching = false;
+  let step = Step.Find;
+  let alive = true;
+  let generation = 0;
+  let discoveryGeneration = 0;
+  let discoveryTimer: ReturnType<typeof setTimeout>;
+  let discoveryStarted = false;
+  let discoveryPending: Promise<void>;
+  let deviceSub: Subscription;
+  let pairing: Subscription;
 
-  const bluetoothService = new WebOSService("com.webos.service.bluetooth2");
-  const deviceSub = bluetoothService
-    .subscription("device/getStatus")
-    .pipe(
-      tap((data) => {
-        pairables = (data["devices"] as Device[])
-          .filter((d) => d.paired === false)
-          .filter((d) => !!d.name);
-      })
-    )
-    .subscribe();
-
-  onDestroy(() => {
-    deviceSub.unsubscribe();
+  onMount(() => {
+    deviceSub = manager.watchDevices().subscribe({
+      next: devices => { pairables = devices.filter(d => !d.paired && !d.connectedProfiles?.includes("hid") && !!d.name); },
+      error: failure => { error = errorMessage(failure); }
+    });
+    search();
   });
 
-  enum Step {
-    Find,
-    WaitingOn,
-    DisplayCode,
-    ConfirmCode,
-    Success,
-    Error,
+  async function stopSearch() {
+    discoveryGeneration++;
+    clearTimeout(discoveryTimer);
+    isSearching = false;
+    await discoveryPending;
+    if (!discoveryStarted) return;
+    discoveryStarted = false;
+    try { await manager.stopDiscovery(); }
+    catch (failure) { if (alive) error = errorMessage(failure); }
   }
 
-  let isSearching = false;
-  let step: Step = Step.Find;
-
   async function search() {
-    await bluetoothService.request("adapter/startDiscovery");
+    if (isSearching) return;
+    const token = ++discoveryGeneration;
     isSearching = true;
-    setTimeout(async () => {
-      await bluetoothService.request("adapter/cancelDiscovery");
-      isSearching = false;
-    }, 20000);
+    error = "";
+    discoveryPending = manager.startDiscovery().then(() => { discoveryStarted = true; }).catch(failure => {
+      if (alive && token === discoveryGeneration) { error = errorMessage(failure); isSearching = false; }
+    });
+    await discoveryPending;
+    if (!alive || token !== discoveryGeneration || !discoveryStarted) return;
+    discoveryTimer = setTimeout(() => { void stopSearch(); }, 20000);
   }
 
   async function pair(device: Device) {
+    const token = ++generation;
     targetDevice = device;
+    error = "";
     step = Step.WaitingOn;
-
-    const pairing = bluetoothService
-      .subscription<Bluetooth2AdapterPairSubscription>("adapter/pair", {
-        address: targetDevice.address,
-        subscribe: true,
-      })
-      .subscribe((data) => {
-        console.debug("Got pairing sub data", data, data.request);
-        switch (data.request) {
-          case "endPairing": {
-            if (data.returnValue) {
-              // Now connect
-              const co = bluetoothService
-                .subscription("hid/connect", {
-                  address: device.address,
-                })
-                .pipe(catchError((error) => of(error)))
-                .subscribe(async (data) => {
-                  if (data.errorCode) {
-                    step = Step.Error;
-                    error = `[${(data as any).errorCode}] ${
-                      (data as any).errorText
-                    }`;
-                  }
-
-                  if (data.returnValue) {
-                    step = Step.Success;
-                  }
-
-                  console.log("Connecting", data);
-                });
-            } else {
+    await stopSearch();
+    if (!alive || token !== generation) return;
+    pairing?.unsubscribe();
+    try {
+      pairing = manager.pair(device.address).subscribe({
+        next: async data => {
+          if (!alive || token !== generation) return;
+          switch (data.request) {
+            case "endPairing":
+              pairing?.unsubscribe();
+              try {
+                await manager.connect(device.address);
+                if (alive && token === generation) step = Step.Success;
+              } catch (failure) {
+                if (alive && token === generation) {
+                  error = "Pairing completed, but HID connection failed: " + errorMessage(failure);
+                  step = Step.Error;
+                }
+              }
+              break;
+            case "displayPinCode":
+            case "displayPasskey":
+              code = data.pinCode ?? String(data.passkey ?? "");
+              step = Step.DisplayCode;
+              break;
+            case "confirmPassKey":
+            case "confirmPasskey":
+              code = String(data.passkey ?? "");
+              step = Step.ConfirmCode;
+              break;
+            case "enterPinCode":
+            case "enterPasskey":
+              pairing?.unsubscribe();
+              error = "Entering a PIN/passkey is not yet supported.";
               step = Step.Error;
-              error = `[${(data as any).errorCode}] ${(data as any).errorText}`;
-            }
-            break;
+              break;
           }
-          case "displayPinCode": {
-            step = Step.DisplayCode;
-            break;
-          }
-          case "displayPasskey": {
-            step = Step.DisplayCode;
-            break;
-          }
-          case "confirmPassKey": {
-            step = Step.ConfirmCode;
-            break;
-          }
+        },
+        error: failure => {
+          if (alive && token === generation) { error = errorMessage(failure); step = Step.Error; }
         }
       });
+    } catch (failure) {
+      if (alive && token === generation) { error = errorMessage(failure); step = Step.Error; }
+    }
   }
 
-  async function exit() {
-    closeModal();
+  async function confirm(accept: boolean) {
+    const token = generation;
+    step = Step.WaitingOn;
+    try { await manager.confirmPair(targetDevice.address, accept); }
+    catch (failure) {
+      if (alive && token === generation) { error = errorMessage(failure); step = Step.Error; }
+    }
+  }
+
+  function exit() { closeModal(); }
+
+  async function cancelPair() {
+    generation++;
+    const active = pairing && !pairing.closed;
+    pairing?.unsubscribe();
+    if (active && targetDevice) {
+      try { await manager.cancelPair(targetDevice.address); }
+      catch (failure) { /* Cancellation may already have completed on subscription teardown. */ }
+    }
   }
 
   async function newSync() {
     await cancelPair();
+    if (!alive) return;
     targetDevice = null;
     step = Step.Find;
+    error = "";
+    search();
   }
 
   async function retry() {
+    const device = targetDevice;
     await cancelPair();
-    pair(targetDevice);
+    if (alive && device) pair(device);
   }
 
-  async function cancelPair() {
-    if (!targetDevice) return;
+  onDestroy(() => {
+    alive = false;
+    deviceSub?.unsubscribe();
+    void cancelPair();
+    void stopSearch();
+  });
 
-    try {
-      const abort =
-        await bluetoothService.request<Bluetooth2AdapterCancelPairingCallReturn>(
-          "adapter/cancelPairing",
-          {
-            address: targetDevice.address,
-          }
-        );
-    } catch (e) {}
-  }
-
-  search();
-
-  function handleKeydown({ keyCode }) {
-    if (keyCode !== 461) return;
-
-    if (step === Step.Find) return exit();
-    else return newSync();
+  function handleKeydown(event: KeyboardEvent) {
+    if (event.keyCode !== 461 && event.key !== "Escape") return;
+    event.preventDefault();
+    if (step === Step.Find) exit();
+    else void newSync();
   }
 </script>
 
@@ -155,6 +166,7 @@
         then select it in this list. <br /> <br />Devices that you have already
         paired with this TV can be found in the previous screen</em
       >
+      {#if error}<p role="alert">{error}</p>{/if}
     </div>
     <div class="action">
       <button
@@ -174,11 +186,25 @@
 
       <ul>
         {#each pairables as pairable}
-          <li class="focusable" tabindex="0" on:click={() => pair(pairable)}>
-            {pairable.name}
-          </li>
+          <li><button class="focusable" on:click={() => pair(pairable)}>{pairable.name}</button></li>
         {/each}
       </ul>
+      <button class="focusable" on:click={exit}>Back to devices</button>
+    </div>
+  {/if}
+
+  {#if step === Step.DisplayCode || step === Step.ConfirmCode}
+    <div class="content">
+      <h1>Pairing {targetDevice.name}</h1>
+      <em>{step === Step.ConfirmCode ? "Confirm that both devices show this code" : "Enter this code on the controller"}</em>
+      <p class="pairing-code">{code}</p>
+    </div>
+    <div class="action">
+      {#if step === Step.ConfirmCode}
+        <button class="focusable" on:click={() => confirm(true)}>Confirm</button>
+        <button class="focusable" on:click={() => confirm(false)}>Reject</button>
+      {/if}
+      <button class="focusable" on:click={newSync}>Cancel</button>
     </div>
   {/if}
 
@@ -214,8 +240,8 @@
 
   {#if step === Step.Success}
     <div class="content">
-      <h1>Sucesfully paired {targetDevice.name}!</h1>
-      <em>Device has been sucesfully paired with this TV</em>
+      <h1>Successfully paired {targetDevice.name}!</h1>
+      <em>Bluetooth pairing and HID connection requested. Actual controller input has not been verified.</em>
     </div>
 
     <div class="action">
@@ -275,16 +301,9 @@
       line-height: 1.25em;
     }
 
-    button {
-      &.code {
-        font-size: 1.5em;
-        margin: 24px;
-        margin-left: 0px;
-        border-radius: 4px;
-        margin-top: 90px;
-        width: 33%;
-        color: black;
-      }
+    .pairing-code {
+      font-size: 3em;
+      letter-spacing: 0.1em;
     }
   }
   .action {
@@ -308,7 +327,7 @@
     ul {
       list-style: none;
       padding: 0px;
-      overflow: hidden;
+      overflow: auto;
       display: block;
       height: calc(100% - 80px);
       li {

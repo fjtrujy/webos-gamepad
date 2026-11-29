@@ -1,49 +1,41 @@
 import '@procot/webostv'
-import { Observable } from 'rxjs';
+import { Observable, firstValueFrom, timeout } from 'rxjs';
+import type { LunaTransport } from './management';
 
 /**
  * Helper class to call a webos service throug LUNA
  */
-export class WebOSService {
+export class WebOSService implements LunaTransport {
   constructor(
     public readonly serviceName: string
   ) {}
 
-  public async request<Data = any>(method: string, parameters?: Record<string, any>): Promise<Data> {
-    return new Promise((resolve, reject) => {
-      webOS.service.request(`luna://${this.serviceName}`, {
-        method,
-        parameters,
-        subscribe: false,
-        resubscribe: false,
-        onSuccess: (success) => {
-          resolve(success as any)
-        },
-        onFailure: (error) => {
-          reject(error)
-        }
-      })
-    })
+  public request<Data>(method: string, parameters?: Record<string, unknown>): Promise<Data> {
+    return firstValueFrom(this.call<Data>(method, parameters, false).pipe(timeout({ first: 15000 })));
   }
 
-  public subscription<Data = any>(method: string, parameters?: Record<string, any>): Observable<Data> {
+  public subscription<Data>(method: string, parameters?: Record<string, unknown>): Observable<Data> {
+    return this.call<Data>(method, parameters, true);
+  }
+
+  private call<Data>(method: string, parameters: Record<string, unknown> = {}, subscribe: boolean): Observable<Data> {
     return new Observable((subscriber) => {
       const original = webOS.service.request(`luna://${this.serviceName}`, {
         method,
         parameters,
-        subscribe: true,
+        subscribe,
         resubscribe: false,
         onSuccess: (success) => {
-          subscriber.next(success as any)
+          subscriber.next(success as unknown as Data)
+          if (!subscribe) subscriber.complete()
         },
         onFailure: (error) => {
           subscriber.error(error)
-          subscriber.complete()
         }
       })
 
       subscriber.add(() => {
-        original.cancel()
+        original?.cancel()
       })
     })
   }

@@ -1,0 +1,246 @@
+# webOS Gamepad Manager — Engineering and Product Plan
+
+## 1. Mission
+
+Evolve Superd22/webos-gamepad into a dependable, comprehensive, TV-first gamepad manager for rooted LG webOS televisions. The primary outcome is that owners can pair, activate, test, configure, reconnect, disconnect and forget controllers from the television itself, without SSH, manual shell commands or game-specific patches. It should serve native applications such as RetroArch, Micro Machines 2 and Moonlight and expose documented integration options for other applications.
+
+Aim to be the most useful gamepad manager in the webOS homebrew ecosystem, not merely a Bluetooth pairing frontend. Prioritize reliability, ease of use, safety and measured hardware compatibility over the number of features.
+
+## 2. Baseline and evidence (2026-11-29)
+
+- Local repository: `/Users/fjtrujy/Projects/webos-gamepad`.
+- Origin: `git@github.com:fjtrujy/webos-gamepad.git`; upstream project: https://github.com/Superd22/webos-gamepad.
+- Initial branch: `alpha`; HEAD and origin/alpha: `0b3a0edeec2e1406c8da73d829d86db65f868c77` (`oopsie`). Working tree was clean before this plan.
+- Existing app ID `com.superd22.bluetoothhid`, JS service `com.superd22.bluetoothhid.service3`; app manifest version 1.0.0, root package version 0.0.1. Preserve upstream GPL-3.0 license and attribution.
+- Existing UI: Svelte 3, TypeScript, Vite 3, RxJS, spatial-navigation. `app/vite.config.ts` deliberately targets Chrome 53 and strips modern bundles in the TV build. Maintain a distinct modern browser development build and retain the existing Chromium 53 production target for now.
+- Existing JS service: TypeScript + Parcel, with target Node 0.10 in `services/web-input/package.json`. Treat that target as a compatibility constraint until actual TV runtime requirements are measured.
+- Existing package script: builds UI/service and packages with ares-package. Original release workflow uses Node 16 and semantic-release; local Mac currently has Node v24.19.0/npm 11.17.0. Legacy dependencies include node-sass 7.0.1. The root dev/check scripts may not point to the app workspace correctly; verify, do not assume working.
+- Existing README acknowledges intermittent native gamepad support and incomplete web-app support/passkey pairing. Existing docs.md explicitly requests a local webos-service mock.
+- Code audit leads: App.svelte directly subscribes to bluetooth2 and filters devices by paired; this may omit working legacy controllers. DeviceCard/DeviceFinder call discovery, pairing, HID connect/disconnect and unpair directly. InputService parses /proc/bus/input/devices and uses input-event.Keyboard for input; robust capabilities/axes, identity and lifetime handling are needed. Service manifest command names and actual endpoints differ; audit registration. InitHidsCommand removes apparently stale event nodes using rm -rf, and EnsureIsSendingEventsCommand changes event-node permissions. Do NOT run those recovery paths unchanged during baseline TV tests. Audit/replace them with narrow, validated, reversible operations.
+- Current release installed on TV: upstream v1.0.0-alpha.5 GamePads; its UI did not discover the tested DS3 devices. Keep a rollback path and do not overwrite it with an untested build.
+- No upstream fetch, dependency installation, build, source change or TV mutation has been performed for this planning step.
+
+### Primary hardware and deferred compatibility target
+
+- Rooted LG 65UK6950PLB (2018), webOS 4.4.3, firmware 05.50.70, ARMv7, Linux 4.4.84-636.glacier.26. SSH alias `lgtv-root` on Mac (confirmed reachable at plan creation). Homebrew Channel installed.
+- Future compatibility target (deferred): LG 55UH650V (2016), originally webOS 3.0 with Chromium 38, verified against LG product specifications and developer documentation. Its actual installed firmware/webOS version, kernel, CPU/ABI, libc, Node/LS2 runtime, Bluetooth service names and capabilities, root/Homebrew availability and SSH configuration are not yet measured. Do not reuse the 2018 TV's SSH alias or assume the same hardware or service APIs.
+- **Current implementation target: the 2018 LG on webOS 4.x / Chromium 53.** Do not change the frontend architecture or impose webOS 3.x requirements solely because of the older TV. Keep platform boundaries portable; revisit compatibility after inspecting the 2016 device. It is not a gate for the current milestones.
+- Official sources: https://www.lg.com/uk/tvs/led-tv/55uh650v/ and https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine (webOS 3.x = Chromium 38; 4.x = Chromium 53). These establish original platform generations, not the current firmware of the user's second TV.
+- When work on the 2016 target resumes, begin with read-only capability and runtime inventory. Verify root/Homebrew prerequisites separately; do not assume the same rooting method applies.
+- Proprietary `com.webos.service.bluetooth2`; do not assume BlueZ, systemd, udev, modern kernel APIs, modern Node, or full Gamepad API support.
+- Wi-Fi/Bluetooth and Magic Remote restored after reseating module; preserve their operation.
+- Existing known build image: `ghcr.io/fjtrujy/webosdev:latest`, already used for native ARM webOS MM2. Inspect/pin its digest and cross-toolchain/runtime compatibility before reuse. Prefer Alpine for new CI containers if practical.
+- References: LG webOS documentation, webosbrew documentation, upstream source, Linux hid-sony and HIDAPI. Check versions and capabilities against the actual TV; no unverified assumptions about proprietary API behavior.
+
+### Empirical controller findings (from prior TV sessions; reproduce when needed)
+
+- Original Sony DualShock 3, USB VID:PID 054c:0268, native sony driver works over USB. USB feature report F5 stores host Bluetooth address; F2 identifies the controller. A read/backup/validated write/read-back sequence successfully set the TV as host, then the controller connected over Bluetooth.
+- TV Bluetooth DS3: sony probe failed EIO; adding a runtime Bluetooth-only dynamic ID to hid-generic (`0005 054c 0268`) allowed a Linux event/js device to exist. Generic HID alone did not produce usable input until a feature report was sent through Bluetooth2:
+  `luna-send -n 1 -f luna://com.webos.service.bluetooth2/hid/internal/setReport '{"address":"<verified-controller-mac>","reportType":"feature","reportData":[244,66,3,0,0]}'`
+  This returned success and physical controls were confirmed in RetroArch. Confirm fresh input after the operation; a successful Luna response alone is not sufficient.
+- A connected DS3 may report paired:false or disappear from Bluetooth2 device cache (error 106), while a Linux HID node remains. This is an observed discrepancy, not proof of a specific cache bug. Discovery may correlate with the problem; investigate rather than assuming causation.
+- Another USB Sony-compatible DS3 worked when its exact HID instance was bound to sony; LED2 could be set via its specific sysfs LEDs. A previously added USB generic dynamic ID affected rebinding on replug; do not make blanket driver changes permanent.
+- One clone with the same VID/PID repeatedly disconnected and sony returned EPROTO. Another USB pad enumerated as XInput 045e:028e using xpad, not hidraw. VID/PID alone is insufficient for identifying or applying quirks.
+- Native RetroArch detected two controllers. MM2 initially failed because it opened only one SDL controller and leaked menu-to-DOS keyboard mappings into multiplayer. A local correction implementing four independent SDL slots, direct race input and hotplug passed 110/110 desktop tests; the user confirmed two-player gameplay on TV. App-level fixes remain distinct from system-level controller management. Do not edit the MM2 repository as part of this project.
+- Browser Gamepad API did not expose the tested USB/Bluetooth DS3 on this TV. Native input, the manager's own diagnostic UI, and third-party web-app integration are different compatibility targets.
+- Store real controller addresses and device identity only in local runtime state or explicitly sanitized fixtures, not public source. Device/event numbers are ephemeral; rediscover before each operation.
+
+## 3. Product requirements
+
+### Everyday user experience
+
+- Clear dashboard of USB and Bluetooth gamepads, known/discovered/connected/active status, controller family, transport, logical player, battery and LED status where supported.
+- Guided Add Controller wizard: model-specific instructions, standard Bluetooth discover/pair flow, PIN/passkey/confirmation when supported, DS3 USB-assisted pairing, meaningful failure explanation and retry/cancel.
+- Connect/reconnect, disconnect (retain pairing), forget (remove bond and manager record, with precise outcome), change player, identify via LED/rumble, rename, configuration and test.
+- Distinguish paired, transport connected, HID present, driver ready, activated and actively reporting input. Never present a stale node or a successful RPC as evidence of usable input.
+- Real-time controller tester: normalized buttons, D-pad, both analog sticks, triggers/pressure if available, neutral/deadzone view and optional raw gamepad-only data; battery/rumble/LED capabilities must be independently detected.
+- Per-device profiles: friendly name, logical slot, auto-connect policy, supported calibration/deadzone/inversion/remapping, preferred transport and optional feedback. Separate manager-local calibration from changes visible to other applications; don't promise universal remapping until implemented and verified.
+- TV-first UX: Magic Remote pointer, directional navigation, Enter/Back, accessible focus and contrast, readable 720p/1080p/4K layouts, offline operation, actionable errors, English and Spanish localization readiness.
+- Advanced diagnostics: service health, driver/capabilities, event delivery, permissions, timestamps, retry history, export redacted logs, safe repair actions and rollback. No surveillance of unrelated input devices.
+- Clear opt-in startup/reconnect behavior and service disable/reset/uninstall. Manager should not be required to stay open during play.
+
+### System behavior
+
+- Support at least four concurrent physical gamepads; stable manager identities and logical player preferences across reconnect/reboot. Guarantee no duplicate logical device for multiple event handlers or USB/Bluetooth transition.
+- A logical slot/LED does NOT guarantee SDL or any third-party game's port index. Investigate supported player-index APIs, documented integration and optional virtual devices; report per-app verification honestly.
+- Native compatibility uses existing Linux input devices whenever possible, avoids double input, avoids exclusive grabs except a deliberate reversible remapping mode.
+- Preserve original TV keyboard/mouse/remote behavior and other Bluetooth profiles. Do not reset the adapter or change global permissions automatically.
+- Detect platform and capabilities at runtime, degrade gracefully if root, Bluetooth2, hidraw, UHID, uinput, an operation, or an optional feature is missing.
+
+## 4. Architecture and implementation principles
+
+Retain the upstream app and packaging while evolving the implementation incrementally. Do not rewrite everything before reproducing the baseline.
+
+- UI: reusable Svelte components, typed GamepadManager API, service-independent stores, no direct Luna calls scattered across components. Real Luna adapter and deterministic mock adapter use the same contract.
+- JS service: initially keep compatible upstream registration/transport and lifecycle where viable. Validate caller permissions and payloads, track/cancel subscriptions, emit structured responses/errors. Audit actual Luna registrations and service manifest. Decide after a proof of concept whether to retain JS as a thin RPC bridge or use a native LS2 service. Do not assume native service registration is supported.
+- C core: portable controller identity, capability detection, report encoding/decoding, slot allocation, state reconciliation, retry policies, persistence model; pure functions and injected interfaces for IO/time. Use C/CMake/CTest, not Python, for production native code and native test tools.
+- Platform IO: Linux/webOS sysfs, evdev, hidraw and proprietary Bluetooth2 adapter, each behind a small interface. Use bounded operations, verified file descriptors/device identity, nonblocking IO, bounded retries, explicit cancellation and cleanup. HIDAPI is an optional macOS/Linux host adapter; validate whether the TV cross-toolchain/runtime can use it before adding a target dependency.
+- Driver modules: table-driven supported capabilities/quirks, model-specific reports, Sony original and clones separated when behavior differs; no blind reports to unidentified devices.
+- Prefer existing kernel drivers, then narrowly scoped verified quirks, then optional userspace fallback only when justified. Avoid kernel/firmware changes.
+- Persistent state: versioned schema, atomic writes, safe permissions, migration/reset/backup. Keep paired identity separate from transient kernel devices; protect identifiers.
+- IPC: typed API with schema/version and operation IDs, bounded responses/subscriptions. Proposed methods (names provisional): list, watch, capabilities, discover/start, discover/stop, pair/start, pair/confirm, pair/cancel, connect, disconnect, forget, activate, assignPlayer, get/setProfile, identify, test/start, test/stop, diagnostics, service/settings. Define exact request/response semantics and error codes before committing interface.
+- Service lifecycle: one owner for each operation/device; reconcile startup, event stream and polling; no duplicate readers, subscriptions or timers. Handle suspension/resume, adapter power changes, lost RPC replies, service restarts and shutdown.
+- Design state transitions with separate facts rather than a single misleading connected flag. Model discovered/known, bond state (including host-address-programmed), transport, HID/driver state, activation, recent input, assigned slot, operation status and recoverable error. Use idempotent connect/activate/forget and generation IDs to reject stale callbacks.
+
+### SDL2 and future frontend decision
+
+- Retain the existing Svelte/TypeScript frontend and mock-first workflow for the current milestones. Do not commit to a frontend rewrite merely to anticipate the older TV.
+- SDL2 is a candidate for a portable native GUI or controller tester, and can simplify enumeration, normalized buttons/axes and hotplug of controllers exposed by the operating system. It cannot replace the platform-specific Bluetooth pairing/bond management, DS3 host-address programming, activation, driver recovery or service lifecycle. Those remain behind independent platform adapters.
+- Keep the C core and management API independent of Svelte, SDL2 and the choice of GUI. Evaluate SDL2 through a focused proof of concept only if it provides a concrete benefit; compare renderer availability, text/input accessibility, resource usage, local testing and TV compatibility before any frontend migration.
+- Deferred webOS 3.x work: inventory the 55UH650V, then determine whether Chromium 38 transpilation/polyfills/CSS changes, a native SDL2 UI, alternate Bluetooth service adapters, or a different native ABI/build are actually needed. Prefer one IPK if verified compatible, but do not assume common ABI or APIs. Add generation-specific mocks and real-hardware acceptance tests only when this work is resumed.
+- Maintain a compatibility matrix and low resource usage throughout; distinguish untested hardware from unsupported hardware. Do not claim webOS 3.x compatibility until verified.
+
+## 5. Local-first development and test strategy
+
+The goal is to make the large majority of logic and UI testable without the TV. Only actual proprietary Bluetooth2 behavior, target permissions/ABI and physical radio/HID integration require real hardware.
+
+| Layer | macOS/browser | Linux/Docker | Real webOS TV |
+|---|---|---|---|
+| UI/navigation | Vite + browser, mock | headless browser CI | Magic Remote, Chromium 53 (38 deferred) |
+| JS service/API | injected fake Luna | contract/integration tests | actual JS runtime and RPC |
+| C core/protocols | native CTest | CTest + sanitizers | smoke/target tests |
+| USB/Bluetooth HID | optional HIDAPI physical tests | fake fixtures; optional native Linux hardware | real drivers, USB/BT |
+| Kernel input | fixture/adapter tests | optional evdev/uinput harness | real permissions and consumers |
+| Packaging | Docker cross-build | ARM cross-build & IPK inspection | installation/startup |
+| Compatibility | mock, SDL host tests | SDL virtual tests | RetroArch, MM2, Moonlight, web app experiments |
+
+Docker on macOS is not assumed to have direct access to the Mac's USB/Bluetooth hardware. LG Simulator may assist UI testing but does not replace proprietary services or native hardware testing.
+
+### Mock requirements
+
+- In-memory deterministic device store and simulated Luna request/subscription transport; no TV access required. Inject time/latency and controllable error outcomes.
+- Browser scenarios: empty list, USB DS3 ready to pair, two identical DS3s, disconnected known pad, standard BT pairing/confirmation, failed/cancelled pairing, stale device cache, HID present but inactive, incompatible clone, Xbox USB-only, four pads, disconnect/reconnect, missing permissions, adapter unavailable.
+- Simulated gamepad button/axis/trigger/battery/LED events, test UI, reset fixtures, persistence/reload. Keyboard/mouse accessible simulation controls.
+- Mock service must exercise the same API contract and state transitions as production, not a separate fake UI. Unit tests for subscription cancellation, operation races, timeout/retry, duplicate discovery and error recovery.
+- Browser automation (e.g. Playwright) for critical journeys and navigation; use an explicit supported local browser installation. Verify legacy TV output separately.
+
+### Proposed developer commands (implement and document; not present yet)
+
+```sh
+npm ci
+npm run dev:mock
+npm run test
+npm run test:e2e
+npm run check
+cmake -S . -B build/native -DBUILD_TESTING=ON
+cmake --build build/native
+ctest --test-dir build/native --output-on-failure
+npm run package
+```
+
+Prefer small C fixtures/tools for native test harnesses. Use reproducible pinned Node and package versions, update legacy dependencies incrementally (e.g. replace node-sass with Dart Sass if required), retain Chromium 53 for the initial production bundle and verify the primary TV service runtime. Do not blindly upgrade dependencies or introduce Python tooling for the native stack.
+
+## 6. Milestones and acceptance gates
+
+### M0 — Baseline audit and reproducibility
+- [x] Inspect AGENTS.md if present, git status, branches, remote/upstream relationship, existing scripts, dependency lock, service manifests and actual UI/service code; record upstream baseline and known risks.
+- [x] Reproduce the original app build/package without modifying TV. Document supported Node versions, actual output and any necessary minimal build fixes; inspect package and legacy JS syntax.
+- [x] Identify actual TV service runtime and Bluetooth2 capabilities via read-only diagnostics when needed, but no TV mutations.
+- [x] Establish docs/architecture.md, docs/compatibility.md and docs/test-matrix.md (or equivalent), update this plan with evidence and task statuses.
+- Gate: reproducible build or documented concrete blocker; a known baseline with a safe test plan.
+
+- [x] Inventory the primary TV; document actual firmware, architecture, loader/libc, kernel, service runtime and available Bluetooth/HID methods. Inventory the 55UH650V in a separate deferred compatibility milestone, not as a prerequisite. Initial status queries verified; full proprietary HID method semantics remain a hardware validation task.
+
+### M1 — Local development, mock service and tests
+- [x] Add typed transport interface and mock/real adapters, remove hard-coded placeholder device list, deterministic scenarios, subscription cleanup (initial Bluetooth scope).
+- [x] Get local Vite UI running from the Mac, correct dev/check commands, test mock pairing/disconnect/forget, navigation and error states.
+- [ ] Add JS unit/contract tests and browser E2E smoke tests; keep the current TV legacy build functional and validate Chromium 53 compatibility.
+- Gate: developer can run and interact with realistic multiple controllers in browser without TV, automated scenarios pass.
+
+### M2 — Portable C core and safe native integration
+- [ ] Define device identity, capabilities, controller report parsing/encoding, slot allocator, state reconciliation, structured errors, persistent profiles.
+- [ ] Add portable CMake/CTest targets, fake IO, Linux inventory/proc/sysfs parser and event handling, sanitized fixtures, macOS HIDAPI diagnostics if justified.
+- [ ] Integrate with JS bridge or native service after feasibility test; strict privilege boundary, validated device paths, bounded IPC, service lifecycle.
+- [ ] Cross-compile ARM with existing image; inspect ELF ABI, dependencies, RPATH and IPK contents; smoke-test on TV without replacing old app until safe.
+- Gate: C tests pass on macOS/Linux; native package ABI and loading are verified on the primary TV; read-only inventory reports verified gamepad identities and does not interfere with the remote.
+
+### M3 — Complete DualShock 3 flow (first physical-controller target)
+- [ ] Enumerate verified original USB DS3; read F2/F5, backup previous host, write only after explicit user confirms pairing to this TV, verify read-back. Handle clones and errors without indiscriminate writes.
+- [ ] Guided disconnect USB/press PS, discover/observe BT incoming link, correlate identity, reconcile Bluetooth2 vs kernel state.
+- [ ] Implement verified activation feature report and targeted recovery; monitor actual input, use bounded retry/backoff, keep generic HID workaround opt-in and scoped to validated device/family.
+- [ ] Set per-controller LEDs, identify/rumble and battery if supported; preserve prior configuration and support manual correction.
+- [ ] Test disconnect, reconnect, forget and re-pair; explain DS3 host address vs Bluetooth bond. Forget should not falsely claim remote host address cleared if controller unavailable; offer explicit USB reset/restore only if supported.
+- [ ] Validate two real DS3s concurrently in tester, MM2 and RetroArch; one unplug/reconnect must not disturb another or Magic Remote.
+- Gate: user can complete ordinary DS3 pairing/configuration/test/forget from TV UI with no SSH, repeated cycles work; failures visibly distinguished.
+
+### M4 — Persistence, lifecycle and reliable multi-controller use
+- [ ] Persistent identities/slots/preferences; robust boot and standby/wake behavior, opt-in auto-start/auto-reconnect via supported Homebrew mechanism.
+- [ ] Handle stale Bluetooth2 cache and orphaned kernel devices without deleting event nodes or resetting adapter blindly; targeted recovery, manual fallback, logs and rollback.
+- [ ] Four-device simulated and physical validation as hardware becomes available; simultaneous native application use, no double devices or stuck buttons.
+- [ ] Clarify logical player/LED versus real native port assignments, offer documented app integration where needed.
+- Gate: repeat reboot/standby/hotplug tests, service disable/uninstall and rollback leave TV usable.
+
+### M5 — Broader controller support
+- [ ] Standard Bluetooth HID pairing with confirmation/PIN flows as supported.
+- [ ] DualShock 4 and DualSense (USB/BT), model-specific capabilities and reports after verification.
+- [ ] Xbox USB and Bluetooth models, Switch Pro/other common HID controllers, generic pads and clones based on actual hardware and evidence. Avoid treating XInput over USB as Bluetooth capability.
+- [ ] Maintain model/transport/firmware/feature test matrix: detected, pair, activate, inputs, analog, LED, battery, rumble, reconnect, forget, native/web apps; mark not-tested/unsupported/partial distinctly.
+- Gate: every claimed supported model has repeatable test evidence; unsupported devices still reported safely.
+
+### M6 — Advanced configuration and application integration
+- [ ] Calibration, deadzones, axis inversion, mapping profiles, optional feedback and battery notifications.
+- [ ] Investigate uinput/UHID virtual gamepads only if necessary to support reliable remapping or normalization. Keep opt-in, prevent duplicate input, release state on disconnect, measure latency, avoid grabbing unrelated devices.
+- [ ] Document native SDL/Linux integrations, real port-order behavior, RetroArch/MM2/Moonlight compatibility. Validate web Gamepad API separately; consider app-side SDK/Luna subscription only where supported, never promise global web injection.
+- [ ] Performance: measure event-to-consumer latency and idle CPU/RAM; bound logs, queues and reconnect loops. Test under actual gameplay.
+- Gate: opt-in profiles behave predictably; native consumers see exactly intended devices; no unjustified performance claims.
+
+### M7 — Release quality and community
+- [ ] Polished TV UI, localization, accessible navigation, controller tester and concise guided troubleshooting.
+- [ ] CI for locked frontend dependencies, type checking, mock/browser tests, C tests on macOS/Linux, sanitizers, ARM IPK builds and artifact checksums/build provenance. Test packaging before publishing.
+- [ ] Decide development app/service namespace (prefer separate fork/test ID to avoid overwriting upstream installation, after auditing all hard-coded IDs); document migration and compatibility. Preserve upstream attribution.
+- [ ] Clean release manifests and metadata, accurate root requirements, supported versions and limitations, install/update/uninstall instructions, rollback IPK; no secrets or real device addresses in releases.
+- [ ] Contribute portable improvements upstream where appropriate, keep meaningful commits and reviewable PRs. Publish only validated releases; explore Homebrew Channel distribution.
+- Gate: clean install/update/uninstall, reproducible artifact, known compatibility matrix, documented recovery and verified real hardware tests on the primary LG model. A release must not claim webOS 3.0 support until validated on the 55UH650V; that compatibility work is deferred and does not block the current release.
+
+## 7. Guardrails and definition of done
+
+- Rooted TV is a real household device, not a disposable emulator. Do not delete /dev/input nodes, use wildcard chmod/chown, change global driver IDs indiscriminately, disable the Magic Remote, alter firmware, touch HDMI/Wi-Fi settings, or restart Bluetooth services automatically. Any potentially disruptive operation must be scoped, explained, reversible and explicitly authorized.
+- Treat device identity, report format, current kernel binding and transport as prerequisites for hardware writes. Never guess based on hidrawN or VID/PID alone. Do not record unrelated keyboard/remote input. No arbitrary shell execution via UI/IPC, shell interpolation of untrusted addresses or paths, unbounded logs, or network exposure of privileged endpoints.
+- Discovery must have bounded lifetime, cancellation and ownership; never remove a working connection merely because the Bluetooth device list is incomplete.
+- Keep existing pairing data/configuration and an uninstall/rollback path. Do not automatically install privileged boot persistence before the user approves it.
+- A milestone is complete only with actual tests, exact commands/results and documented limitations. Mark hardware tests pending until physically observed. Do not equate simulator, mock or successful RPC results with verified TV behavior.
+- Every substantial change: run relevant tests, record commands/counts, build provenance, touched files and unresolved issues; update this plan and compatibility matrix. Keep commits in English, avoid unrelated changes, do not push/publish without authorization.
+- Release success: nontechnical owner can use the TV UI to add, use, configure, reconnect and forget supported controllers, with explicit recovery paths; controller input remains usable in tested native apps and remote remains functional.
+
+## 8. Immediate next steps
+
+M0 baseline/build gate has been satisfied and initial M1 Bluetooth management
+flows are implemented and tested locally. Continue M1 with normalized
+transport-independent device identities, simulated USB/DS3 and controller input
+events, additional lifecycle/error tests, and an isolated legacy-browser
+compatibility strategy. Begin M2 portable C core and safe integration before
+considering installation on the TV. Do not deploy the current IPK: upstream
+privileged recovery endpoints have not yet been replaced.
+
+### 2026-11-29 implementation progress
+
+- Baseline confirmed at alpha 0b3a0ed, with the two roadmap files originally
+  untracked. No pushes or deployment.
+- Node 24.19.0 / npm 11.17.0 original locked installation failed because
+  node-sass 7.0.1 used removed V8 APIs. Removed node-sass in favor of the
+  already-locked Dart Sass; clean install and both original build targets
+  succeeded. Retained dependency versions unchanged before adding the
+  exact Playwright test dependency.
+- Typed Bluetooth management layer and shared Luna transport now back the
+  existing Svelte dashboard, cards and pairing UI. Six scenarios include
+  four simultaneous synthetic pads, empty adapter, failed pairing, passkey
+  confirmation and unavailable adapter. Removed placeholder devices and
+  direct component Luna calls; added cancellation, bounded requests and
+  stable card ordering. Mock-only UI/fixtures excluded from production.
+- Verification: svelte-check 0 errors/0 warnings (2 legacy keyCode hints);
+  7/7 management contract tests, 4/4 installed Chrome browser tests;
+  app/service/IPK build passed. Initial E2E test exposed a focus loss when
+  cards reordered; fixed and reran. Production legacy entry and static
+  syntax verified, but no real Chromium 53 execution yet.
+- Read-only TV inventory: ARMv7l, Linux 4.4.84-636.glacier.26, Node 0.12.2,
+  glibc 2.24, ld-linux.so.3. Bluetooth2 adapter/getStatus and device/getStatus
+  succeeded; one adapter, 14 cached devices, no recognized Bluetooth
+  joystick/gamepad class codes at that moment. Do not interpret cache
+  absence as lack of native HID devices. A normalized native inventory is
+  required for the DS3 and USB flows.
+- Exact commands, build hash, limitations and scenarios are in
+  docs/test-matrix.md. M1 is partially complete, not a hardware support
+  claim. Physical tests, native input, persistence and safe privileged
+  service redesign remain pending.
+
+Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.
