@@ -138,3 +138,20 @@ test("USB DS3 inspection is explicitly read-only", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(modal).toHaveCount(0);
 });
+
+test("guided DS3 reconnect observes a native-only candidate without pairing or discovery", async ({ page }) => {
+  await page.goto("/?scenario=ds3-reconnect");
+  await page.getByRole("group", { name: "Native USB DualShock 3" }).getByRole("button", { name: "Inspect USB pairing" }).click();
+  const modal = page.getByRole("region", { name: "USB DualShock 3 inspection" });
+  await modal.getByRole("button", { name: "Observe Bluetooth connection" }).click();
+  await expect(modal.getByText("Selected USB controller is still present.")).toBeVisible();
+  await modal.getByRole("button", { name: "Cancel observation" }).click();
+  await modal.getByRole("button", { name: "Observe Bluetooth connection" }).click();
+  await modal.getByRole("button", { name: "Simulate unplug and PS" }).click();
+  await expect(modal.getByText("Matching Bluetooth input candidate observed.", { exact: false })).toBeVisible();
+  await modal.getByRole("button", { name: "Back to devices" }).click();
+  const card = page.getByRole("group", { name: "Native Reconnected DualShock 3" });
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Test input" }).click();
+  await expect(page.getByRole("region", { name: "Controller input tester" }).getByRole("status")).toContainText("Control changes observed");
+});

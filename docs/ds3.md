@@ -28,6 +28,15 @@ reported address as proof of authenticity. The manager-only ds3/inspect
 endpoint and UI report the identity and current host, with writeEnabled
 always false. Physical USB inspection and LS2 permission tests are pending.
 
+After inspection, the manager can observe an existing Bluetooth connection
+for up to 30 seconds. Disconnect the selected USB controller and press PS
+only if its stored host is already the TV. The manager does not write a host
+or start Bluetooth discovery. It waits for the selected USB instance to
+disappear and a non-conflicting DS3 native Bluetooth candidate with the
+same reported identity to appear. Cancellation, timeout and app visibility
+stop polling; actual button delivery must still be checked in the tester.
+The host address is not compared automatically with the TV adapter yet.
+
 A future production write adapter must validate supported report
 behavior, handle clone uncertainty, persist backups safely, and verify adapter
 selection and actual LS2/runtime before enabling writes. No global Bluetooth

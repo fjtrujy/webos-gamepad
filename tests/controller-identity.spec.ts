@@ -4,6 +4,7 @@ import { BluetoothGamepadManager, type NativeInput } from "../app/src/lib/manage
 import { MockLuna } from "../app/src/lib/mock-luna";
 import { reconcileControllers } from "../app/src/lib/controller-identity";
 import { axisPercent, stateChanged, validSnapshot } from "../app/src/lib/input-state";
+import { observeDs3 } from "../app/src/lib/ds3-observation";
 
 test("correlates exact addresses, preserves unknown identical USB pads", async () => {
   const manager = new BluetoothGamepadManager(new MockLuna("four"));
@@ -57,4 +58,21 @@ test("read-only USB DS3 inspection reports identity and stored host", async () =
   });
   await expect(manager.inspectDs3({ ...usb, bus: 5 })).rejects.toThrow("Select a USB DualShock 3 candidate");
   await expect(manager.inspectDs3({ ...usb, event: "event999" })).rejects.toMatchObject({ errorCode: 5 });
+});
+
+test("guided reconnect correlates only the selected DS3 address and rejects conflicts", async () => {
+  const luna = new MockLuna("ds3-reconnect");
+  const manager = new BluetoothGamepadManager(luna);
+  const [usb] = await manager.listNativeInputs();
+  const info = await manager.inspectDs3(usb);
+  expect(observeDs3(info.controllerAddress, usb, [usb])).toEqual({ state: "usb-present" });
+  expect(observeDs3(info.controllerAddress, usb, [])).toEqual({ state: "waiting" });
+  luna.simulateDs3Reconnect();
+  const [bt] = await manager.listNativeInputs();
+  expect(await firstValueFrom(manager.watchDevices())).toHaveLength(0);
+  expect(observeDs3(info.controllerAddress, usb, [bt])).toEqual({ state: "present", inputs: [bt] });
+  expect(observeDs3(info.controllerAddress, usb, [bt, usb])).toEqual({ state: "usb-present" });
+  expect(observeDs3(info.controllerAddress, usb, [{ ...bt, unique: "02:00:00:00:00:08" }])).toEqual({ state: "waiting" });
+  expect(observeDs3(info.controllerAddress, usb, [bt, { ...bt, product: 999 }])).toEqual({ state: "conflict" });
+  expect(observeDs3(info.controllerAddress, usb, [bt, { ...bt, sysfs: "/devices/another/input/input8", event: "event8" }])).toEqual({ state: "conflict" });
 });

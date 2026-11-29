@@ -59,6 +59,10 @@ has manager-only ds3/inspect with exact USB HID-parent/driver/hidraw
 checks and read-only F2/F5 reports. 24 contract and 9 browser tests,
 macOS CTest 4/4 and ARM IPK checks passed; no physical write endpoint.
 Actual TV persistence and USB inspection pending; SSH timed out.
+Guided DS3 reconnect observation uses a bounded, cancellable native
+inventory poll; 25 contract and 10 browser tests passed. No discovery or
+write is initiated; next implement verified host comparison and write
+adapter only after physical read-only inspection is validated.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

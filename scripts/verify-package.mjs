@@ -36,7 +36,7 @@ check(legacy.length === 2, "Expected legacy entry and polyfills");
 for (const name of legacy) {
   const code = extract(name).toString();
   parse(code, { ecmaVersion: 2016 });
-  check(!/Simulation mode|Pairing rejected or failed|02:00:00:00:00:0/.test(code),
+  check(!/Simulation mode|Pairing rejected or failed|02:00:00:00:00:0|Simulate unplug and PS|Simulated feature reports|ds3-reconnect/.test(code),
     "Mock data leaked into production");
 }
 const serviceFiles = ["index.js", "inventory-service.js", "package.json", "services.json"];

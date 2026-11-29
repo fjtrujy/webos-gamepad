@@ -2,8 +2,8 @@ import { BehaviorSubject, Observable, Subscriber, map } from "rxjs";
 import { TypeOfDevice, type Device } from "./interfaces/bluetooth-device.interface";
 import type { LunaTransport, NativeInput, PairingEvent } from "./management";
 
-export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error";
-export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error"];
+export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect";
+export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect"];
 
 function device(index: number, name: string, paired: boolean, connected: boolean): Device {
   return {
@@ -20,9 +20,10 @@ export class MockLuna implements LunaTransport {
   private pendingPair?: { address: string; subscriber: Subscriber<PairingEvent>; timer?: ReturnType<typeof setTimeout> };
   private watchers = 0;
   private readonly sampleCounts = new Map<string, number>();
+  private ds3Reconnected = false;
 
   constructor(readonly scenario: MockScenario = "default", private readonly latency = 150) {
-    const initial = ["empty", "usb", "stale-cache"].includes(scenario) ? [] : [
+    const initial = ["empty", "usb", "stale-cache", "ds3-reconnect"].includes(scenario) ? [] : [
       device(1, "DualShock 3", true, true),
       device(2, "DualShock 3", true, false),
       device(3, "DualSense", false, false),
@@ -34,6 +35,9 @@ export class MockLuna implements LunaTransport {
 
   get activeSubscriptions(): number { return this.watchers; }
   get discoveryActive(): boolean { return this.discovering; }
+  simulateDs3Reconnect(): void {
+    if (this.scenario === "ds3-reconnect") this.ds3Reconnected = true;
+  }
 
   private fail(errorText: string, errorCode = 1): never {
     throw { returnValue: false, errorText, errorCode };
@@ -67,6 +71,10 @@ export class MockLuna implements LunaTransport {
       physical: "mock-usb", sysfs: "/devices/mock/usb7/input/input7"
     };
     if (this.scenario === "usb" || this.scenario === "unavailable") return [usb];
+    if (this.scenario === "ds3-reconnect") return this.ds3Reconnected ? [{
+      ...usb, bus: 5, name: "Reconnected DualShock 3", unique: "02:00:00:00:00:07",
+      event: "event17", joystick: "js7", physical: "mock-bt7", sysfs: "/devices/mock/bt7/input/input17"
+    }] : [usb];
     if (this.scenario === "stale-cache") return [{
       ...usb, bus: 5, name: "Legacy Bluetooth DualShock 3",
       unique: "02:00:00:00:00:09", event: "event8", joystick: "js1",

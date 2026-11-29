@@ -154,3 +154,12 @@ driver operations and real TV browser/service execution remain pending.
   fixture results are not physical hardware evidence.
 - TV SSH timed out. Physical inspection, descriptor/driver compatibility,
   Luna caller permissions and eventual USB pairing writes remain pending.
+
+## Guided DS3 reconnect observation (2026-11-29)
+
+- 25 contract and 10 browser tests passed, zero type errors/warnings.
+- Simulated DS3 USB-to-Bluetooth transition, exact-address conflict
+  rejection, observation cancellation, native-only dashboard and
+  subsequent controller tester verified. No physical pairing claim.
+- Production IPK passes ABI/legacy JS/service smoke checks and excludes
+  the simulated unplug control. Actual target runtime remains pending.

@@ -212,7 +212,8 @@ namespace is isolated. Unified identity reconciliation and sampled controller
 state testing are implemented and hosted CI verified. M3 has a portable DS3
 report codec, fake-I/O pairing transaction and read-only USB inspection.
 Continue with physical inspection validation, verified write adapter,
-guided pairing and lifecycle. Logical player reservations
+guided pairing and lifecycle. A read-only guided reconnect observation
+flow is implemented locally. Logical player reservations
 and app-local profile persistence have been implemented and tested.
 Real TV service execution and Chromium 53
 validation remain pending; do not install without explicit approval.
@@ -348,5 +349,19 @@ validation remain pending; do not install without explicit approval.
   DS3 and USB candidate fixtures, ARM cross-build and IPK verification pass.
   An ARM format-truncation warning was fixed using bounded formatting.
   TV SSH unavailable; real USB descriptor/report behavior not yet tested.
+
+### Guided DS3 reconnect observation
+
+- Read-only USB inspection committed as b3b81a2. Native and frontend
+  jobs on hosted CI run 46313884756 passed.
+- User can observe an existing USB-to-Bluetooth transition using the F2
+  reported identity and native inventory without starting discovery or
+  changing pairing. A 30-second bounded observation stops on cancellation,
+  visibility loss, errors or conflicting identity. No connection or input
+  success claimed beyond native candidate presence.
+- Mock ds3-reconnect scenario simulates unplug/PS and stale cache.
+  25 contract and 10 browser tests pass, typecheck clean and IPK verified.
+  No production simulation controls. Real host adapter comparison,
+  pairing writes and physical input tests remain pending.
 
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

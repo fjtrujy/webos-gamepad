@@ -1,27 +1,90 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
   import { closeModal } from "svelte-modals";
-  import { manager, isMock } from "./backend";
+  import { manager, isMock, scenario, simulateDs3Reconnect } from "./backend";
   import { errorMessage, type NativeInput, type Ds3Inspection } from "./management";
+  import { observeDs3, type Ds3Observation } from "./ds3-observation";
 
   export let input: NativeInput;
   let info: Ds3Inspection;
   let busy = false;
   let error = "";
   let alive = false;
+  let observation: Ds3Observation;
+  let observing = false;
+  let observationError = "";
+  let deadline = 0;
+  let generation = 0;
+  let timer: ReturnType<typeof setTimeout>;
+  let deadlineTimer: ReturnType<typeof setTimeout>;
+  let polling = false;
+  function stopObservation() {
+    generation++;
+    observing = false;
+    clearTimeout(timer);
+    clearTimeout(deadlineTimer);
+  }
+  async function poll(token: number) {
+    if (!alive || !observing || token !== generation) return;
+    if (polling) { timer = setTimeout(() => poll(token), 100); return; }
+    if (Date.now() >= deadline) {
+      stopObservation();
+      observationError = "No matching Bluetooth controller observed within 30 seconds. Check its stored host and try again.";
+      return;
+    }
+    polling = true;
+    try {
+      const inputs = await manager.listNativeInputs();
+      if (!alive || token !== generation) return;
+      if (Date.now() >= deadline) {
+        stopObservation();
+        observationError = "Observation timed out. Try again.";
+        return;
+      }
+      observation = observeDs3(info.controllerAddress, input, inputs);
+      if (observation.state === "present" || observation.state === "conflict") {
+        stopObservation();
+        return;
+      }
+    } catch (failure) {
+      if (alive && token === generation) { stopObservation(); observationError = errorMessage(failure); }
+      return;
+    } finally { polling = false; }
+    if (alive && token === generation && observing) timer = setTimeout(() => poll(token), 500);
+  }
+  function startObservation() {
+    if (!info || busy || observing) return;
+    observing = true;
+    observation = undefined;
+    observationError = "";
+    deadline = Date.now() + 30000;
+    deadlineTimer = setTimeout(() => {
+      stopObservation();
+      observationError = "No matching Bluetooth controller observed within 30 seconds. Check its stored host and try again.";
+    }, 30000);
+    void poll(++generation);
+  }
+  function visibility() {
+    if (document.hidden && observing) {
+      stopObservation();
+      observationError = "Observation stopped while the app was hidden.";
+    }
+  }
   async function inspect() {
-    if (!alive || busy) return;
+    if (!alive || busy || observing || polling) return;
     busy = true;
     info = undefined;
     error = "";
+    observation = undefined;
+    observationError = "";
     try {
       const result = await manager.inspectDs3(input);
       if (alive) info = result;
     } catch (failure) { if (alive) error = errorMessage(failure); }
     finally { if (alive) busy = false; }
   }
-  onMount(() => { alive = true; void inspect(); });
-  onDestroy(() => { alive = false; });
+  onMount(() => { alive = true; document.addEventListener("visibilitychange", visibility); void inspect(); });
+  onDestroy(() => { alive = false; stopObservation(); document.removeEventListener("visibilitychange", visibility); });
   function back(event: KeyboardEvent) {
     if (event.key === "Escape" || event.keyCode === 461) { event.preventDefault(); closeModal(); }
   }
@@ -31,7 +94,7 @@
   {#if isMock}<p>Simulated feature reports (no hardware)</p>{/if}
   <p>Read the selected controller's reported Bluetooth identity and stored host. This does not pair, activate, authenticate or modify the controller.</p>
   <button class="focusable" on:click={() => closeModal()}>Back to devices</button>
-  <button class="focusable" aria-disabled={busy} on:click={inspect}>{busy ? "Reading" : "Read again"}</button>
+  <button class="focusable" aria-disabled={busy || observing} on:click={inspect}>{busy ? "Reading" : "Read again"}</button>
   {#if error}
     <p role="alert">{error}</p>
     <p>Check that the controller is connected with a USB data cable. An unsupported clone, driver, missing hidraw device or permission failure can prevent inspection.</p>
@@ -40,6 +103,21 @@
     <dt>Stored Bluetooth host</dt><dd>{info.previousHost}</dd></dl>
     <p role="status">Read complete. Host-address writes are disabled in this development build.</p>
     <p>USB host assignment and the TV's Bluetooth bond are separate. Forgetting the Bluetooth bond does not erase the controller's stored host.</p>
+    <h2>Observe an existing Bluetooth connection</h2>
+    <p>If this controller already stores the TV as its host, disconnect its USB cable and press PS. Observation does not start discovery or modify the Bluetooth bond.</p>
+    {#if observing}
+      <button class="focusable" on:click={stopObservation}>Cancel observation</button>
+      {#if isMock && scenario === "ds3-reconnect"}<button class="focusable" on:click={simulateDs3Reconnect}>Simulate unplug and PS</button>{/if}
+      <p>{observation?.state === "usb-present" ? "Selected USB controller is still present." : "Looking for the reported Bluetooth identity…"}</p>
+    {:else}
+      <button class="focusable" on:click={startObservation}>Observe Bluetooth connection</button>
+    {/if}
+    {#if observationError}<p role="alert">{observationError}</p>{/if}
+    {#if observation?.state === "present"}
+      <p role="status">Matching Bluetooth input candidate observed. Return to the dashboard and test its controls. Pairing and input activation have not been verified.</p>
+    {:else if observation?.state === "conflict"}
+      <p role="alert">Conflicting controller identity; no connection inferred.</p>
+    {/if}
   {:else}
     <p>Reading USB feature reports…</p>
   {/if}
