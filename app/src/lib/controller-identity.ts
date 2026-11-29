@@ -8,6 +8,7 @@ export interface Controller {
   native: NativeInput[];
   identity: "address" | "session";
   address?: string;
+  conflicted?: boolean;
 }
 
 export function canonicalAddress(value: string): string | undefined {
@@ -44,7 +45,7 @@ export function reconcileControllers(bluetooth: Device[], native: NativeInput[])
     const id = "address:" + address;
     if (!byId.has(id)) byId.set(id, {
       id, address, identity: "address", name: device.name || "Bluetooth controller",
-      bluetooth: device, native: []
+      bluetooth: device, native: [], conflicted: conflicting.has(address)
     });
   }
   for (const input of native) {

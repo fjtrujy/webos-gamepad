@@ -60,9 +60,15 @@ discovery and pairing operations, and distinguishes pairing from HID
 connection requests. A read-only Native input inventory modal uses the same
 typed API and mock/real transports. It reports USB/BT candidates, not proven
 input, and does not issue controller writes. USB-assisted DS3 pairing,
-persistence, continuous input events and driver readiness remain pending.
+continuous input events and driver readiness remain pending.
 The controller tester samples button and axis state for a selected native
 interface, not a continuous stream. It pauses when hidden.
+
+The app's versioned localStorage profile document reserves up to four
+logical player slots by reported, non-conflicting Bluetooth address. No
+session-only identity is persisted, no slot is silently stolen or released
+on disconnect, and malformed storage requires explicit reset. Preferences
+do not alter actual kernel ordering, physical LEDs or pairing state.
 
 ## Native service and package
 

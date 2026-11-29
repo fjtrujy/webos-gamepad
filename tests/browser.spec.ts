@@ -87,3 +87,39 @@ test("native-only controller tester samples independent controls and closes", as
   await page.keyboard.press("Escape");
   await expect(tester).toHaveCount(0);
 });
+
+test("logical player reservations persist across reloads and can be released", async ({ page }) => {
+  await page.goto("/?scenario=four");
+  await expect(page.getByRole("group", { name: /02:00:00:00:00:/ })).toHaveCount(4);
+  await page.getByRole("button", { name: "Player profiles" }).click();
+  const modal = page.getByRole("region", { name: "Player profiles" });
+  await modal.getByRole("button", { name: /DualShock 3 · 02:00:00:00:00:01/ }).click();
+  await modal.getByRole("button", { name: "Assign player 1" }).click();
+  await modal.getByRole("button", { name: /DualShock 3 · 02:00:00:00:00:02/ }).click();
+  await expect(modal.getByRole("button", { name: "Assign player 1" })).toHaveCount(0);
+  await modal.getByRole("button", { name: "Assign player 2" }).click();
+  await modal.getByRole("button", { name: "Back to devices" }).click();
+  await expect(page.getByRole("group", { name: "DualShock 3 02:00:00:00:00:01" })).toContainText("Logical player 1");
+  await page.reload();
+  await expect(page.getByRole("group", { name: "DualShock 3 02:00:00:00:00:02" })).toContainText("Logical player 2");
+  await page.goto("/?scenario=empty");
+  await page.getByRole("button", { name: "Player profiles" }).click();
+  await expect(modal.getByRole("group", { name: "Player 1" })).toContainText("Reserved · offline");
+  await modal.getByRole("button", { name: "Release player 1" }).click();
+  await expect(modal.getByRole("group", { name: "Player 1" })).toContainText("Available");
+});
+
+test("corrupt profile storage requires an explicit confirmed reset", async ({ page }) => {
+  await page.goto("/?scenario=four");
+  await page.evaluate(() => localStorage.setItem("webos-gamepad.profiles.v1", "invalid"));
+  await page.reload();
+  await page.getByRole("button", { name: "Player profiles" }).click();
+  const modal = page.getByRole("region", { name: "Player profiles" });
+  await expect(modal.getByText("Stored profiles could not be loaded", { exact: false })).toBeVisible();
+  await modal.getByRole("button", { name: "Reset stored profiles" }).click();
+  await modal.getByRole("button", { name: "Cancel reset" }).click();
+  expect(await page.evaluate(() => localStorage.getItem("webos-gamepad.profiles.v1"))).toBe("invalid");
+  await modal.getByRole("button", { name: "Reset stored profiles" }).click();
+  await modal.getByRole("button", { name: "Confirm reset of stored profiles" }).click();
+  await expect(modal.getByRole("group", { name: "Player 1" })).toContainText("Available");
+});

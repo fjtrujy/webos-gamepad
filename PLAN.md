@@ -211,7 +211,8 @@ Unsafe upstream recovery endpoints were removed and the development
 namespace is isolated. Unified identity reconciliation and sampled controller
 state testing are implemented and hosted CI verified. M3 has a portable DS3
 report codec and fake-I/O pairing transaction. Continue with the verified
-hardware adapter, guided pairing, profile persistence and lifecycle.
+hardware adapter, guided pairing and lifecycle. Logical player reservations
+and app-local profile persistence have been implemented and tested.
 Real TV service execution and Chromium 53
 validation remain pending; do not install without explicit approval.
 
@@ -318,5 +319,17 @@ validation remain pending; do not install without explicit approval.
 - macOS CTest 3/3 and Debian GCC ASan/UBSan DS3 fixture passed. The codec
   references BlueZ 5.81 and earlier target evidence; see docs/ds3.md.
   No live write adapter or LS2 pairing endpoint is enabled.
+
+### Persistent logical player profiles
+
+- Four explicit logical player reservations stored in versioned localStorage.
+  Disconnected controllers retain their reservations until explicitly released.
+  Duplicate slots, ambiguous/session identities and invalid storage are rejected.
+  A corrupt document requires an explicit confirmed reset before overwriting.
+- Dashboard and profile modal distinguish logical assignments from kernel
+  port order and physical LEDs; no hardware action or auto-reconnect.
+- Local typecheck, 22 contract tests, 8 browser tests passed. Browser tests
+  cover assignment, reload, offline reservations, release and confirmed reset.
+  TV SSH timed out; actual webOS storage persistence and hardware tests pending.
 
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

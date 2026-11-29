@@ -9,6 +9,8 @@
   import { errorMessage, type NativeInput } from "./lib/management";
   import { reconcileControllers } from "./lib/controller-identity";
   import NativeControllerCard from "./lib/NativeControllerCard.svelte";
+  import PlayerProfiles from "./lib/PlayerProfiles.svelte";
+  import { emptyProfiles, loadProfiles, storeProfiles, playerSlot, type Profiles } from "./lib/profiles";
   import { afterUpdate, onMount } from "svelte";
   import type { Subscription } from "rxjs";
 
@@ -21,6 +23,19 @@
   let nativeTimer: ReturnType<typeof setTimeout>;
   let error = "";
   let statusSubscription: Subscription;
+  let profiles = emptyProfiles();
+  let profileError = "";
+  let profileLoadFailed = false;
+  function saveProfiles(next: Profiles) {
+    if (profileLoadFailed) throw new Error("Stored profiles could not be loaded; reset them explicitly first");
+    profiles = storeProfiles(window.localStorage, next);
+    profileError = "";
+  }
+  function resetProfiles() {
+    profiles = storeProfiles(window.localStorage, emptyProfiles());
+    profileLoadFailed = false;
+    profileError = "";
+  }
 
   function subscribeDevices() {
     statusSubscription?.unsubscribe();
@@ -46,6 +61,8 @@
 
   onMount(() => {
     alive = true;
+    try { profiles = loadProfiles(window.localStorage); }
+    catch (failure) { profileError = errorMessage(failure); profileLoadFailed = true; }
     SpatialNavigation.init();
     SpatialNavigation.add("dashboard", { selector: ".focusableArea .focusable" });
     initialized = true;
@@ -92,19 +109,22 @@
       <p>No known gamepads. Select Add controller to discover one.</p>
     {/if}
     {#if nativeError}<p>Native inventory: {nativeError}</p>{/if}
+    {#if profileError}<p>Player profiles: {profileError}</p>{/if}
   </div>
   <div class="middle">
     <DeviceCard device={null} />
     {#each controllers as controller (controller.id)}
       {#if controller.bluetooth}
-        <DeviceCard device={controller.bluetooth} nativeInputs={controller.native} />
+        <DeviceCard device={controller.bluetooth} nativeInputs={controller.native} player={playerSlot(profiles, controller)} />
       {:else}
-        <NativeControllerCard {controller} />
+        <NativeControllerCard {controller} player={playerSlot(profiles, controller)} />
       {/if}
     {/each}
   </div>
   <div class="bottom">
     <button class="focusable" on:click={() => openModal(NativeInventory)}>Native input inventory</button>
+    <button class="focusable" on:click={() => openModal(PlayerProfiles, { controllers, profiles, save: saveProfiles,
+      loadFailed: profileLoadFailed, reset: resetProfiles })}>Player profiles</button>
   </div>
 </main>
 

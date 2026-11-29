@@ -12,6 +12,7 @@
 
   export let device: Device;
   export let nativeInputs: NativeInput[] = [];
+  export let player: number | undefined = undefined;
   let showMenu = false;
   let busy = false;
   let menu: HTMLButtonElement;
@@ -99,6 +100,7 @@
       {statusKnown && status.connected ? "Bluetooth connected" : device.paired ? "Paired" : "Not paired"}
       {#if !statusKnown}<div>HID status unavailable</div>{/if}
       {#if nativeInputs.length}<div>Native input present</div>{/if}
+      {#if player}<div>Logical player {player}</div>{/if}
     </div>
   {:else}
     <div class="add">

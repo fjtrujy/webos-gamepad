@@ -1,0 +1,87 @@
+<script lang="ts">
+  import { closeModal } from "svelte-modals";
+  import type { Controller } from "./controller-identity";
+  import { assignSlot, profileAddress, playerSlot, type Profiles } from "./profiles";
+  import { errorMessage } from "./management";
+
+  export let controllers: Controller[];
+  export let profiles: Profiles;
+  export let save: (value: Profiles) => void;
+  export let loadFailed = false;
+  export let reset: () => void;
+  let confirmReset = false;
+  let error = "";
+  let selected = "";
+  $: eligible = controllers.filter(controller => !!profileAddress(controller));
+  $: if (selected && !eligible.some(controller => profileAddress(controller) === selected)) selected = "";
+  function assign(address: string, slot: number) {
+    try {
+      const next = assignSlot(profiles, address, slot);
+      save(next);
+      profiles = next;
+      error = "";
+    } catch (failure) { error = errorMessage(failure); }
+  }
+  function exit() { closeModal(); }
+  function clearInvalid() {
+    if (!confirmReset) { confirmReset = true; return; }
+    try { reset(); loadFailed = false; confirmReset = false; error = ""; }
+    catch (failure) { error = errorMessage(failure); }
+  }
+  function back(event: KeyboardEvent) {
+    if (event.key === "Escape" || event.keyCode === 461) { event.preventDefault(); exit(); }
+  }
+</script>
+
+<section class="profiles focusableArea" aria-label="Player profiles">
+  <h1>Player profiles</h1>
+  <p>Reserve logical players 1–4. These preferences stay in this app; they do not change LEDs, Bluetooth bonds, or native game port order.</p>
+  <button class="focusable" on:click={exit}>Back to devices</button>
+  {#if error}<p role="alert">{error}</p>{/if}
+  {#if loadFailed}
+    <p>Stored profiles could not be loaded. Existing data will not be overwritten unless you reset it.</p>
+    <button class="focusable" on:click={clearInvalid}>{confirmReset ? "Confirm reset of stored profiles" : "Reset stored profiles"}</button>
+    {#if confirmReset}<button class="focusable" on:click={() => confirmReset = false}>Cancel reset</button>{/if}
+  {:else}
+  <div class="slots">
+    {#each [1, 2, 3, 4] as slot}
+      {@const entry = profiles.entries.find(item => item.slot === slot)}
+      {@const controller = entry && eligible.find(item => profileAddress(item) === entry.address)}
+      <div class="slot" role="group" aria-label={"Player " + slot}>
+        <strong>Player {slot}</strong>
+        {#if entry}
+          <span>{controller ? controller.name : "Reserved · offline or identity uncertain"}</span>
+          <span>{entry.address}</span>
+          <button class="focusable" on:click={() => assign(entry.address, 0)}>Release player {slot}</button>
+        {:else}
+          <span>Available</span>
+          {#if selected}<button class="focusable" on:click={() => assign(selected, slot)}>Assign player {slot}</button>{/if}
+        {/if}
+      </div>
+    {/each}
+  </div>
+  <h2>Select a controller</h2>
+  {#if eligible.length === 0}<p>No address-identified controllers available.</p>{/if}
+  {#each eligible as controller (controller.id)}
+    <button class="focusable select-pad" aria-pressed={selected === profileAddress(controller)}
+      on:click={() => selected = profileAddress(controller)}>
+      {controller.name} · {profileAddress(controller)}
+      {#if playerSlot(profiles, controller)} · Player {playerSlot(profiles, controller)}{/if}
+    </button>
+  {/each}
+  {#if controllers.length > eligible.length}
+    <p>Controllers with uncertain or session-only identities cannot reserve a persistent slot.</p>
+  {/if}
+  {/if}
+</section>
+<svelte:window on:keydown={back} />
+<style>
+  .profiles { position: absolute; z-index: 99999; top: 0; left: 0; right: 0; bottom: 0;
+    padding: 4vh 5vw; overflow: auto; color: #eee; background: #263238; text-align: left; }
+  h1 { font-size: 2em; }
+  button { color: #eee; background: #37474f; margin: 4px; }
+  .slots { display: flex; flex-wrap: wrap; margin-top: 12px; }
+  .slot { background: #37474f; padding: 12px; margin: 4px; flex: 1 1 20%; display: flex; flex-direction: column; }
+  .slot span { margin-top: 8px; overflow-wrap: break-word; }
+  .select-pad[aria-pressed="true"] { border-color: #77c8ff; }
+</style>

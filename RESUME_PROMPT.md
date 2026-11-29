@@ -52,7 +52,9 @@ candidate missed by the Bluetooth cache. No TV installation or privileged
 recovery. First hosted CI run 46312237646 passed; downloaded artifact checksum
 verified. Tester CI run 46312614240 also passed. Portable C DS3 report codec
 and fake-I/O pairing transaction pass local tests (docs/ds3.md); continue
-verified USB adapter, guided pairing, profiles and lifecycle.
+verified USB adapter, guided pairing and lifecycle. Four logical player
+reservations persist in validated localStorage; 22 contract and 8 browser
+tests passed, actual TV persistence pending.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

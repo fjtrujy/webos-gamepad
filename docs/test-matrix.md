@@ -132,3 +132,12 @@ driver operations and real TV browser/service execution remain pending.
 - DS3 portable report and fake-I/O transaction suite: macOS CTest 3/3
   (including inventory and snapshot), Debian GCC ASan/UBSan DS3 passed.
   See docs/ds3.md for protocol assumptions and pending physical validation.
+
+## Logical player profiles (2026-11-29)
+
+- 22 contract tests and 8 browser tests passed; typecheck 0 errors/warnings.
+- Local app storage retains unique slots across reloads; offline reservations
+  survive, session/conflicted identities cannot inherit reservations, corrupt
+  documents cannot be overwritten without confirmed reset.
+- No claim about native player ports, LEDs, TV reboot persistence or actual
+  controller connections. TV SSH was unavailable during this increment.

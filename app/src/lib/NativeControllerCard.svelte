@@ -4,6 +4,7 @@
   import InputTester from "./InputTester.svelte";
   import Gamepad from "svelte-material-icons/GoogleController.svelte";
   export let controller: Controller;
+  export let player: number | undefined = undefined;
 </script>
 
 <div class="native-card" role="group" aria-label={"Native " + controller.name}>
@@ -11,6 +12,7 @@
   <div class="symbol" aria-hidden="true"><Gamepad /></div>
   <div>{controller.native.some(d => d.bus === 3) ? "USB" : "Bluetooth"} · Native input present</div>
   <div>{controller.identity === "session" ? "Session identity only" : "Reported address"}</div>
+  {#if player}<div>Logical player {player}</div>{/if}
   {#if controller.native.some(d => d.bus === 5)}
     <div>Bluetooth cache unavailable; bond unknown</div>
   {/if}
