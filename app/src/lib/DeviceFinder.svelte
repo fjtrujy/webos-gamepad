@@ -166,6 +166,7 @@
         then select it in this list. <br /> <br />Devices that you have already
         paired with this TV can be found in the previous screen</em
       >
+      <p>For DualShock 3, connect a USB data cable first and use Inspect USB pairing on its dashboard card. Standard Bluetooth controllers should be put in their own pairing mode. USB-only controllers cannot be discovered by Bluetooth.</p>
       {#if error}<p role="alert">{error}</p>{/if}
     </div>
     <div class="action">

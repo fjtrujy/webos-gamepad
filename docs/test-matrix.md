@@ -186,3 +186,11 @@ driver operations and real TV browser/service execution remain pending.
   ARM IPK verified. Documented OSE Bluetooth2 adapter status schema
   used in fixtures; retail TV API behavior pending. Reconnect refuses
   to proceed if the reported host is not an unambiguous powered adapter.
+
+## Mixed native controller families (offline)
+
+- 29 contract and 12 browser tests passed; typecheck clean and ARM
+  IPK checks passed. Mixed native-only DS4, DualSense, Xbox USB and
+  Switch Pro fixtures have independent state, family labels and guidance.
+- Unknown and mismatched IDs fall back to generic behavior. Xbox USB
+  classification is not used to infer Bluetooth support.

@@ -6,6 +6,7 @@ import { reconcileControllers } from "../app/src/lib/controller-identity";
 import { axisPercent, stateChanged, validSnapshot } from "../app/src/lib/input-state";
 import { observeDs3 } from "../app/src/lib/ds3-observation";
 import { compareHost, parseAdapterStatus } from "../app/src/lib/adapter-status";
+import { controllerFamily } from "../app/src/lib/controller-family";
 
 test("correlates exact addresses, preserves unknown identical USB pads", async () => {
   const manager = new BluetoothGamepadManager(new MockLuna("four"));
@@ -90,5 +91,17 @@ test("adapter status must be a single valid powered adapter for host comparison"
   expect(compareHost(address, parseAdapterStatus([adapter, { ...adapter, adapterAddress: "02:00:00:00:00:05" }]))).toBe("ambiguous");
   for (const value of [null, {}, [null], [adapter, adapter], [{ ...adapter, powered: "true" }], [{ ...adapter, adapterAddress: "bad" }]]) {
     expect(() => parseAdapterStatus(value)).toThrow();
+  }
+});
+
+test("mixed controller families use reported IDs and never infer Xbox Bluetooth from USB", async () => {
+  const manager = new BluetoothGamepadManager(new MockLuna("mixed"));
+  const inputs = await manager.listNativeInputs();
+  expect(inputs.map(input => controllerFamily(input).id)).toEqual(["ds4", "dualsense", "xinput-usb", "switch-pro"]);
+  expect(controllerFamily({ ...inputs[2], bus: 5 }).id).toBe("generic");
+  expect(controllerFamily({ ...inputs[0], vendor: 1, name: "DualShock 4" }).id).toBe("generic");
+  for (const input of inputs) {
+    expect(validSnapshot(await manager.sampleInput(input))).toBe(true);
+    expect(stateChanged(await manager.sampleInput(input), await manager.sampleInput(input))).toBe(true);
   }
 });

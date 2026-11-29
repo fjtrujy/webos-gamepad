@@ -188,3 +188,18 @@ test("axis calibration previews and saves only the selected identified controlle
   await expect(preview.getByText(/Session preview only/)).toBeVisible();
   await expect(preview.getByRole("button", { name: "Save calibration" })).toHaveCount(0);
 });
+
+test("mixed native controller families are visible and independently testable", async ({ page }) => {
+  await page.goto("/?scenario=mixed");
+  await expect(page.getByRole("group", { name: /^Native Fixture/ })).toHaveCount(4);
+  await page.getByRole("button", { name: "Native input inventory" }).click();
+  const inventory = page.getByRole("region", { name: "Native input inventory" });
+  for (const family of ["DualShock 4 family", "DualSense family", "Xbox-compatible USB family", "Switch Pro family"])
+    await expect(inventory.getByText("Reported family: " + family)).toBeVisible();
+  await inventory.getByRole("button", { name: "Back to devices" }).click();
+  const xpad = page.getByRole("group", { name: "Native Fixture XInput USB" });
+  await xpad.getByRole("button", { name: "Test input" }).click();
+  const tester = page.getByRole("region", { name: "Controller input tester" });
+  await expect(tester.getByText(/USB identification does not imply Bluetooth support/)).toBeVisible();
+  await expect(tester.getByRole("status")).toContainText("Control changes observed");
+});

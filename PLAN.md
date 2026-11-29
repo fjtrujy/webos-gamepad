@@ -404,4 +404,14 @@ validation remain pending; do not install without explicit approval.
   11 browser journeys and verified ARM IPK pass. Retail TV response
   shape is not yet validated; no TV access while switched off.
 
+### Offline mixed controller families
+
+- Added exact reported VID/PID and bus family classification for DS3,
+  DS4, DualSense, selected Xbox USB and Switch Pro IDs. Unknown or
+  unsupported IDs retain generic testing; names do not authenticate a
+  model. Native inventory and tester explain model-specific limitations.
+- Added four-family mixed mock scenario and corrected the DS4 mock ID.
+  29 contract tests, 12 browser tests, clean typecheck and ARM IPK
+  verification passed. No additional hardware claims.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

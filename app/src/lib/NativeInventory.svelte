@@ -3,6 +3,7 @@
   import { closeModal } from "svelte-modals";
   import { manager } from "./backend";
   import { errorMessage, type NativeInput } from "./management";
+  import { controllerFamily } from "./controller-family";
 
   let devices: NativeInput[] = [];
   let busy = false;
@@ -51,6 +52,8 @@
         <li>
           <strong>{device.name || "Unnamed controller"}</strong>
           <span>{device.bus === 3 ? "USB" : "Bluetooth"} | {hex(device.vendor)}:{hex(device.product)}</span>
+          <span>Reported family: {controllerFamily(device).label}</span>
+          <span>{controllerFamily(device).guidance}</span>
           <span>{device.event}{device.joystick ? " / " + device.joystick : ""}</span>
         </li>
       {/each}

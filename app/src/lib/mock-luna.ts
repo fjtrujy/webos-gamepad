@@ -2,8 +2,8 @@ import { BehaviorSubject, Observable, Subscriber, map } from "rxjs";
 import { TypeOfDevice, type Device } from "./interfaces/bluetooth-device.interface";
 import type { LunaTransport, NativeInput, PairingEvent } from "./management";
 
-export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect";
-export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect"];
+export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed";
+export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed"];
 
 function device(index: number, name: string, paired: boolean, connected: boolean): Device {
   return {
@@ -23,7 +23,7 @@ export class MockLuna implements LunaTransport {
   private ds3Reconnected = false;
 
   constructor(readonly scenario: MockScenario = "default", private readonly latency = 150) {
-    const initial = ["empty", "usb", "stale-cache", "ds3-reconnect"].includes(scenario) ? [] : [
+    const initial = ["empty", "usb", "stale-cache", "ds3-reconnect", "mixed"].includes(scenario) ? [] : [
       device(1, "DualShock 3", true, true),
       device(2, "DualShock 3", true, false),
       device(3, "DualSense", false, false),
@@ -71,6 +71,12 @@ export class MockLuna implements LunaTransport {
       physical: "mock-usb", sysfs: "/devices/mock/usb7/input/input7"
     };
     if (this.scenario === "usb" || this.scenario === "unavailable") return [usb];
+    if (this.scenario === "mixed") return [
+      { ...usb, bus: 5, product: 0x05c4, name: "Fixture DS4", unique: "02:00:00:00:00:11", event: "event21", joystick: "js1", sysfs: "/devices/mock/ds4/input/input21" },
+      { ...usb, bus: 5, product: 0x0ce6, name: "Fixture DualSense", unique: "02:00:00:00:00:12", event: "event22", joystick: "js2", sysfs: "/devices/mock/ds5/input/input22" },
+      { ...usb, vendor: 0x045e, product: 0x028e, name: "Fixture XInput USB", event: "event23", joystick: "js3", sysfs: "/devices/mock/xpad/input/input23" },
+      { ...usb, vendor: 0x057e, product: 0x2009, name: "Fixture Switch Pro", event: "event24", joystick: "js4", sysfs: "/devices/mock/switch/input/input24" }
+    ];
     if (this.scenario === "ds3-reconnect") return this.ds3Reconnected ? [{
       ...usb, bus: 5, name: "Reconnected DualShock 3", unique: "02:00:00:00:00:07",
       event: "event17", joystick: "js7", physical: "mock-bt7", sysfs: "/devices/mock/bt7/input/input17"
@@ -83,7 +89,7 @@ export class MockLuna implements LunaTransport {
     const connected = this.devices.value.filter(d => d.connectedProfiles.includes("hid"));
     const inputs = connected.map(d => ({
       ...usb, bus: 5, name: d.name, unique: d.address,
-      product: d.name === "DualShock 3" ? 0x0268 : 0x0ce6,
+      product: d.name === "DualShock 3" ? 0x0268 : d.name === "Wireless Controller" ? 0x05c4 : 0x0ce6,
       physical: "mock-bt" + d.address.slice(-1), sysfs: "/devices/mock/bt" + d.address.slice(-1) + "/input/input" + (8 + Number(d.address.slice(-1))),
       event: "event" + (8 + Number(d.address.slice(-1))), joystick: "js" + Number(d.address.slice(-1))
     }));

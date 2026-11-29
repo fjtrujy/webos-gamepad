@@ -6,6 +6,7 @@
   import { axisName, axisPercent, stateChanged, type InputSnapshot, type InputAxis } from "./input-state";
   import { calibratedValue, calibrationKey, compatibleCalibration, defaultCalibration, loadCalibrations,
     saveCalibration, validCalibration, type AxisCalibration } from "./calibration";
+  import { controllerFamily } from "./controller-family";
 
   export let input: NativeInput;
   export let alternatives: NativeInput[] = [];
@@ -111,6 +112,7 @@
 
 <section class="tester focusableArea" aria-label="Controller input tester">
   <h1>Test {input.name || "controller"}</h1>
+  <p>Reported family: {controllerFamily(input).label}. {controllerFamily(input).guidance}</p>
   {#if isMock}<p>Simulated input sequence (no physical controller)</p>{/if}
   <p>Move a stick or hold a button. Sampled Linux control state; brief presses may be missed. No input grabbing or injection.</p>
   <button class="focusable" on:click={exit}>Back to devices</button>
