@@ -483,4 +483,18 @@ validation remain pending; do not install without explicit approval.
   ARM IPK. Native application remapping remains a separate integration
   and physical test requirement.
 
+### Offline suspend/resume and pairing ownership
+
+- Process-local pairing owner serializes cancellation across wizard
+  instances; stale owners cannot cancel a later pairing of the same
+  address. Unstarted reservations issue no cancellation. Failed
+  cancellation is surfaced; real adapter state still needs verification.
+- Dashboard discards stale Bluetooth and native inventory on visibility
+  loss, cancels its polling/subscriptions, and refreshes on visibility
+  return. Late callbacks from previous generations are ignored. Modal
+  transitions pause dashboard native polling.
+- 47 contract and 18 browser tests pass, including cross-wizard cleanup,
+  failed cancellation and visibility return; typecheck and ARM IPK
+  verification passed. Browser visibility is not a physical standby test.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

@@ -3,7 +3,7 @@
   import { closeModal } from "svelte-modals";
   import { Subject, type Subscription } from "rxjs";
   import type { Device } from "./interfaces/bluetooth-device.interface";
-  import { manager, discovery } from "./backend";
+  import { manager, discovery, pairingOwner } from "./backend";
   import { displayPasskey, errorMessage, validPin, validPasskey } from "./management";
 
   enum Step { Find, WaitingOn, DisplayCode, ConfirmCode, EnterPin, EnterPasskey, Success, Error }
@@ -24,6 +24,7 @@
   let deviceSub: Subscription;
   let pairing: Subscription;
   let pairTarget: string | undefined;
+  let pairLease: object | undefined;
   let cancelPending: Promise<void> = Promise.resolve();
   const cancelConnection = new Subject<void>();
 
@@ -80,6 +81,8 @@
     if (!alive || token !== generation) return;
     pairing?.unsubscribe();
     pairTarget = device.address;
+    const lease = {};
+    pairLease = lease;
     let terminal = false;
     function fail(failure: unknown) {
       if (!alive || token !== generation) return;
@@ -88,6 +91,9 @@
       void cancelPair();
     }
     try {
+      await pairingOwner.reserve(lease, device.address);
+      if (!alive || token !== generation) { await pairingOwner.cancel(lease); return; }
+      if (!pairingOwner.start(lease)) throw new Error("Pairing ownership lost");
       pairing = manager.pair(device.address).subscribe({
         next: async data => {
           if (!alive || token !== generation) return;
@@ -96,6 +102,8 @@
               if (terminal) return;
               terminal = true;
               pairTarget = undefined;
+              pairLease = undefined;
+              pairingOwner.finish(lease);
               try {
                 await manager.connect(device.address, cancelConnection);
                 if (alive && token === generation) step = Step.Success;
@@ -175,13 +183,15 @@
     entered = "";
     code = "";
     cancelConnection.next();
-    const target = pairTarget;
+    const lease = pairLease;
     pairTarget = undefined;
+    pairLease = undefined;
     pairing?.unsubscribe();
-    if (target) {
-      cancelPending = cancelPending.then(async () => {
-        try { await manager.cancelPair(target); }
-        catch (_) { /* Subscription cancellation may already have ended pairing. */ }
+    if (lease) {
+      // Queue cancellation immediately, before any subsequent wizard can
+      // reserve the same device. Stale owners cannot cancel a new pair.
+      cancelPending = pairingOwner.cancel(lease).catch(failure => {
+        if (alive) error = "Pairing cancellation not verified: " + errorMessage(failure);
       });
     }
     await cancelPending;

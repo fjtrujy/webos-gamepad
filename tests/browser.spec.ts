@@ -292,3 +292,41 @@ test("controller button mappings preview, reject conflicts and persist independe
   await expect(mapping.getByText(/Session preview only/)).toBeVisible();
   await expect(mapping.getByRole("button", { name: "Save button mapping" })).toHaveCount(0);
 });
+
+test("dashboard discards stale state when hidden and refreshes on visibility return", async ({ page }) => {
+  await page.goto("/?scenario=four");
+  const cards = page.getByRole("group", { name: /02:00:00:00:00:/ });
+  await expect(cards).toHaveCount(4);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(cards).toHaveCount(0);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(cards).toHaveCount(4);
+  await expect(page.getByRole("group", { name: "DualShock 3 02:00:00:00:00:01" })).toContainText("Native input present");
+});
+
+test("hiding the pairing wizard closes its work and a new wizard can pair", async ({ page }) => {
+  await page.goto("/?scenario=confirm");
+  await page.getByRole("group", { name: "Add controller" }).click();
+  await page.getByRole("button", { name: "DualSense", exact: true }).click();
+  await expect(page.getByText("123456")).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.getByText("123456")).toHaveCount(0);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.getByRole("group", { name: "Add controller" }).click();
+  await page.getByRole("button", { name: "DualSense", exact: true }).click();
+  await expect(page.getByText("123456")).toBeVisible();
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(page.getByText("Successfully paired DualSense!")).toBeVisible();
+});

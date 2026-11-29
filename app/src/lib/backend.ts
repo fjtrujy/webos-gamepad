@@ -4,6 +4,7 @@ import { WebOSService } from "./webos-service";
 import { activateDs3, type ActivationResult } from "./ds3-activation";
 import type { NativeInput } from "./management";
 import { DiscoveryCoordinator } from "./discovery";
+import { PairingOwner } from "./pairing-owner";
 
 export const isMock = import.meta.env.DEV && import.meta.env.MODE === "mock";
 const requested = isMock ? new URLSearchParams(location.search).get("scenario") : null;
@@ -25,3 +26,4 @@ export const manager = new BluetoothGamepadManager(
   mock || new WebOSService("com.fjtrujy.webosgamepad.service")
 );
 export const discovery = new DiscoveryCoordinator(manager);
+export const pairingOwner = new PairingOwner(manager);

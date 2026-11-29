@@ -234,3 +234,11 @@ driver operations and real TV browser/service execution remain pending.
   session-only ambiguous interfaces tested.
 - Preview is app-local; native game remapping and virtual devices
   are not implemented or validated.
+
+## Pairing ownership and visibility lifecycle (offline)
+
+- 47 contract and 18 browser tests passed; typecheck and ARM IPK
+  verification passed. Stale pairing owner, cancelled unstarted
+  reservation, failed cancellation, dashboard hide/return and
+  new wizard after hidden pairing tested.
+- Actual retail standby/wake and Luna backend behavior remain pending.

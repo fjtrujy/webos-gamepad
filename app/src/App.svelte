@@ -21,6 +21,9 @@
   let nativeError = "";
   let alive = false;
   let nativeTimer: ReturnType<typeof setTimeout>;
+  let nativeRunning = false;
+  let nativeGeneration = 0;
+  let statusGeneration = 0;
   let error = "";
   let statusSubscription: Subscription;
   let profiles = emptyProfiles();
@@ -39,24 +42,46 @@
 
   function subscribeDevices() {
     statusSubscription?.unsubscribe();
+    const token = ++statusGeneration;
+    if (!alive || document.hidden) return;
     error = "";
     statusSubscription = manager.watchDevices().subscribe({
-      next: value => { devices = value; },
-      error: failure => { devices = []; error = errorMessage(failure); }
+      next: value => { if (alive && token === statusGeneration) devices = value; },
+      error: failure => { if (alive && token === statusGeneration) { devices = []; error = errorMessage(failure); } }
     });
   }
 
   async function refreshNative() {
-    if (!alive) return;
-    if (!isModalShowing && !document.hidden) {
-      try {
-        const inputs = await manager.listNativeInputs();
-        if (alive) { nativeInputs = inputs; nativeError = ""; }
-      } catch (failure) {
-        if (alive) { nativeInputs = []; nativeError = errorMessage(failure); }
-      }
+    clearTimeout(nativeTimer);
+    if (!alive || isModalShowing || document.hidden || nativeRunning) return;
+    nativeRunning = true;
+    const token = nativeGeneration;
+    try {
+      const inputs = await manager.listNativeInputs();
+      if (alive && token === nativeGeneration) { nativeInputs = inputs; nativeError = ""; }
+    } catch (failure) {
+      if (alive && token === nativeGeneration) { nativeInputs = []; nativeError = errorMessage(failure); }
+    } finally {
+      nativeRunning = false;
+      if (alive && !isModalShowing && !document.hidden)
+        nativeTimer = setTimeout(refreshNative, token === nativeGeneration ? 2000 : 0);
     }
-    if (alive) nativeTimer = setTimeout(refreshNative, 2000);
+  }
+
+  function visibility() {
+    nativeGeneration++;
+    statusGeneration++;
+    clearTimeout(nativeTimer);
+    if (document.hidden) {
+      statusSubscription?.unsubscribe();
+      devices = [];
+      nativeInputs = [];
+      error = "";
+      nativeError = "";
+    } else {
+      subscribeDevices();
+      void refreshNative();
+    }
   }
 
   onMount(() => {
@@ -66,11 +91,18 @@
     SpatialNavigation.init();
     SpatialNavigation.add("dashboard", { selector: ".focusableArea .focusable" });
     initialized = true;
-    const modalSubscription = action.subscribe(value => { isModalShowing = value === "push"; });
+    const modalSubscription = action.subscribe(value => {
+      isModalShowing = value === "push";
+      nativeGeneration++;
+      clearTimeout(nativeTimer);
+      if (!isModalShowing) void refreshNative();
+    });
+    document.addEventListener("visibilitychange", visibility);
     subscribeDevices();
     void refreshNative();
     return () => {
       alive = false;
+      document.removeEventListener("visibilitychange", visibility);
       clearTimeout(nativeTimer);
       initialized = false;
       modalSubscription();
