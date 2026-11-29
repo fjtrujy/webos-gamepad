@@ -79,10 +79,13 @@ try {
     require("./index.js");
     const service = global.testService;
     assert.equal(service.id, "com.fjtrujy.webosgamepad.service");
-    assert.deepEqual(Object.keys(service.handlers).sort(), ["health", "input/list"]);
+    assert.deepEqual(Object.keys(service.handlers).sort(), ["health", "input/list", "input/snapshot"]);
+    service.handlers["input/snapshot"]({ sender: "unrelated.application", payload: {}, respond(result) {
+      assert.equal(result.errorCode, 6);
+    } });
     let responded = false;
     process.on("exit", () => assert.equal(responded, true));
-    service.handlers["input/list"]({ payload: {}, respond(result) {
+    service.handlers["input/list"]({ sender: "com.fjtrujy.webosgamepad", payload: {}, respond(result) {
       assert.deepEqual(result, { returnValue: true, devices: [{ name: "Fixture gamepad" }] });
       responded = true;
       console.log("Extracted service executed its adjacent helper successfully");

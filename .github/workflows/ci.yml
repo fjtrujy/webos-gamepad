@@ -17,13 +17,15 @@ jobs:
         include:
           - os: ubuntu-24.04
             sanitizers: 'ON'
+            evdev: 'ON'
           - os: macos-15
             sanitizers: 'OFF'
+            evdev: 'OFF'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Configure C tests
-        run: cmake -S . -B build/native -DBUILD_TESTING=ON -DGAMEPAD_SANITIZERS=${{ matrix.sanitizers }} -DCMAKE_BUILD_TYPE=Debug
+        run: cmake -S . -B build/native -DBUILD_TESTING=ON -DGAMEPAD_SANITIZERS=${{ matrix.sanitizers }} -DGAMEPAD_REQUIRE_EVDEV=${{ matrix.evdev }} -DCMAKE_BUILD_TYPE=Debug
       - run: cmake --build build/native --parallel
       - run: ctest --test-dir build/native --output-on-failure
 

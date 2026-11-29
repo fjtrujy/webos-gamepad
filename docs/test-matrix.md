@@ -106,5 +106,24 @@ driver operations and real TV browser/service execution remain pending.
   frontend checks and browser E2E; its ARM64 packaging job uses the pinned
   image. `npm run package:ci` builds an immutable committed snapshot and
   writes `build/ci/<commit>/` with IPK, SHA256SUMS, BUILD_COMMIT, BUILD_TOOLS.
-  Actual GitHub-hosted CI is not yet run (local commits only).
+  First hosted CI run 46312237646 passed all four jobs after authorized
+  push; artifact 15329708982 downloaded and SHA256SUMS verified.
   Release publication is disabled until hardware acceptance and approval.
+
+## Unified dashboard and sampled input (2026-11-29)
+
+- `npm run check`: 0 errors, 0 warnings, 4 legacy keyCode hints.
+- `npm test`: 19 contract tests. Address reconciliation, duplicate identity
+  conflicts, independent simulated input, stale selection and sender/
+  argument validation, bounded concurrency and error reporting.
+- `npm run test:e2e`: 6 browser tests including native-only dashboard
+  and input tester; mock state changes are not physical evidence.
+- macOS and Alpine portable CTest: inventory and snapshot. Debian GCC
+  ASan/UBSan: inventory, snapshot and injected Linux ioctl adapter.
+  Ubuntu CI requires evdev headers; Alpine host image lacks them.
+- ARM SDK cross-build requires evdev headers, ELF ABI and extracted service
+  smoke test passed. Service API v2 is read-only and manager-sender gated.
+- Target read-only inspection confirms the installed webos-service
+  message.js populates sender from applicationID (stripping WAM PID).
+  No new package deployed; real LS2 registration and permissions,
+  Chromium 53 runtime, physical button/axis delivery and DS3 writes pending.

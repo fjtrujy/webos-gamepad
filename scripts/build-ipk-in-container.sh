@@ -25,7 +25,7 @@ docker run --rm -i --platform linux/arm64 --entrypoint sh \
     cmake -S . -B /tmp/native -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Debug
     cmake --build /tmp/native --parallel
     ctest --test-dir /tmp/native --output-on-failure
-    cmake -S . -B /tmp/arm -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release \
+    cmake -S . -B /tmp/arm -DBUILD_TESTING=OFF -DGAMEPAD_REQUIRE_EVDEV=ON -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE="$WEBOS_SDK/share/buildroot/toolchainfile.cmake"
     cmake --build /tmp/arm --parallel
     sh scripts/verify-webos-elf.sh /tmp/arm/gamepad-inventory

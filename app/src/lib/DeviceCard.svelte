@@ -7,21 +7,24 @@
   import { toast } from "@zerodevx/svelte-toast";
   import { onMount, tick } from "svelte";
   import { manager } from "./backend";
-  import { errorMessage, type HidStatus } from "./management";
+  import { errorMessage, type HidStatus, type NativeInput } from "./management";
+  import InputTester from "./InputTester.svelte";
 
   export let device: Device;
+  export let nativeInputs: NativeInput[] = [];
   let showMenu = false;
   let busy = false;
   let menu: HTMLButtonElement;
   let card: HTMLDivElement;
   let alive = true;
   let status: HidStatus = { connected: false, connecting: false };
+  let statusKnown = false;
 
   onMount(() => {
     if (!device) return;
     const subscription = manager.watchConnection(device.address).subscribe({
-      next: data => { status = data; },
-      error: failure => { toast.push(errorMessage(failure)); }
+      next: data => { status = data; statusKnown = true; },
+      error: failure => { statusKnown = false; toast.push(errorMessage(failure)); }
     });
     return () => { alive = false; subscription.unsubscribe(); };
   });
@@ -47,7 +50,7 @@
 
   async function toggleConnect(event: MouseEvent) {
     event.stopPropagation();
-    if (busy) return;
+    if (busy || !statusKnown || status.connecting) return;
     busy = true;
     try {
       if (status.connected) await manager.disconnect(device.address);
@@ -55,6 +58,11 @@
     } catch (failure) {
       if (alive) toast.push(errorMessage(failure));
     } finally { if (alive) busy = false; }
+  }
+
+  function testInput(event: MouseEvent) {
+    event.stopPropagation();
+    if (nativeInputs.length) openModal(InputTester, { input: nativeInputs[0], alternatives: nativeInputs });
   }
 
   async function unpair(event: MouseEvent) {
@@ -88,7 +96,9 @@
     </div>
 
     <div class="details">
-      {status.connected ? "Bluetooth connected" : device.paired ? "Paired" : "Not paired"}
+      {statusKnown && status.connected ? "Bluetooth connected" : device.paired ? "Paired" : "Not paired"}
+      {#if !statusKnown}<div>HID status unavailable</div>{/if}
+      {#if nativeInputs.length}<div>Native input present</div>{/if}
     </div>
   {:else}
     <div class="add">
@@ -103,7 +113,7 @@
         tabindex="0"
         class="focusable"
         on:click={toggleConnect}
-        aria-disabled={busy || status.connecting}
+        aria-disabled={busy || status.connecting || !statusKnown}
         bind:this={menu}
       >
         {busy || status.connecting
@@ -115,6 +125,7 @@
       </button>
 
       <button tabindex="0" class="focusable" on:click={unpair} aria-disabled={busy}>Unpair</button>
+      {#if nativeInputs.length}<button class="focusable" on:click={testInput}>Test input</button>{/if}
     </div>
   {/if}
 </div>

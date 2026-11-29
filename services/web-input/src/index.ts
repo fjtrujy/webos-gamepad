@@ -4,10 +4,11 @@ import { join } from "path";
 import { registerInventoryService } from "./inventory-service";
 
 const service = new Service("com.fjtrujy.webosgamepad.service");
-registerInventoryService(service, done => {
-  execFile(join(__dirname, "gamepad-inventory"), [], {
+function run(args: string[], done: (error: Error | null, output: string) => void) {
+  execFile(join(__dirname, "gamepad-inventory"), args, {
     timeout: 3000,
     maxBuffer: 256 * 1024,
     encoding: "utf8",
   }, (error, stdout) => done(error, stdout));
-});
+}
+registerInventoryService(service, done => run([], done), run);

@@ -187,6 +187,12 @@ static void parse_line(record *r, const char *line, unsigned word_bits)
     } else if (strncmp(line, "U: Uniq=", 8) == 0) {
         if (!copy_field(r->device.unique, sizeof(r->device.unique), line + 8, strlen(line + 8)))
             r->malformed = true;
+    } else if (strncmp(line, "P: Phys=", 8) == 0) {
+        if (!copy_field(r->device.physical, sizeof(r->device.physical), line + 8, strlen(line + 8)))
+            r->malformed = true;
+    } else if (strncmp(line, "S: Sysfs=", 9) == 0) {
+        if (!copy_field(r->device.sysfs, sizeof(r->device.sysfs), line + 9, strlen(line + 9)))
+            r->malformed = true;
     } else if (strncmp(line, "H: Handlers=", 12) == 0) {
         if (!parse_handlers(r, line + 12))
             r->malformed = true;
@@ -301,6 +307,8 @@ gp_result gp_inventory_json(FILE *output, const gp_device *devices, size_t count
         const gp_device *d = &devices[i];
         if (!memchr(d->name, '\0', sizeof(d->name)) ||
             !memchr(d->unique, '\0', sizeof(d->unique)) ||
+            !memchr(d->physical, '\0', sizeof(d->physical)) ||
+            !memchr(d->sysfs, '\0', sizeof(d->sysfs)) ||
             !memchr(d->event, '\0', sizeof(d->event)) ||
             !memchr(d->joystick, '\0', sizeof(d->joystick)))
             return GP_INVALID_ARGUMENT;
@@ -315,6 +323,10 @@ gp_result gp_inventory_json(FILE *output, const gp_device *devices, size_t count
         json_string(output, d->name);
         fputs(",\"unique\":", output);
         json_string(output, d->unique);
+        fputs(",\"physical\":", output);
+        json_string(output, d->physical);
+        fputs(",\"sysfs\":", output);
+        json_string(output, d->sysfs);
         fputs(",\"event\":", output);
         json_string(output, d->event);
         fputs(",\"joystick\":", output);

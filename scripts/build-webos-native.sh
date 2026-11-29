@@ -9,7 +9,7 @@ mkdir -p "$output"
 docker run --rm --platform linux/arm64 --entrypoint sh \
     -v "$root:/src:ro" -v "$output:/out" "$image" -c '
     set -eu
-    cmake -S /src -B /tmp/build -DBUILD_TESTING=OFF \
+    cmake -S /src -B /tmp/build -DBUILD_TESTING=OFF -DGAMEPAD_REQUIRE_EVDEV=ON \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE="$WEBOS_SDK/share/buildroot/toolchainfile.cmake"
     cmake --build /tmp/build --parallel

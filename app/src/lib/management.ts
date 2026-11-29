@@ -1,5 +1,6 @@
 import { Observable, firstValueFrom, map, take, timeout } from "rxjs";
 import type { Device } from "./interfaces/bluetooth-device.interface";
+import { validSnapshot, type InputSnapshot } from "./input-state";
 
 export interface LunaTransport {
   request<T>(method: string, parameters?: Record<string, unknown>): Promise<T>;
@@ -30,6 +31,8 @@ export interface NativeInput {
   version: number;
   name: string;
   unique: string;
+  physical: string;
+  sysfs: string;
   event: string;
   joystick: string;
 }
@@ -37,6 +40,7 @@ export interface NativeInput {
 export interface GamepadManager {
   watchDevices(): Observable<Device[]>;
   listNativeInputs(): Promise<NativeInput[]>;
+  sampleInput(input: NativeInput): Promise<InputSnapshot>;
   watchConnection(address: string): Observable<HidStatus>;
   startDiscovery(): Promise<void>;
   stopDiscovery(): Promise<void>;
@@ -92,6 +96,17 @@ export class BluetoothGamepadManager implements GamepadManager {
     return result.devices;
   }
 
+  async sampleInput(input: NativeInput): Promise<InputSnapshot> {
+    if (!isNativeInput(input)) throw new Error("Invalid input identity");
+    const result = checked(await this.nativeLuna.request<LunaResult & InputSnapshot>("input/snapshot", {
+      event: input.event, bus: input.bus, vendor: input.vendor, product: input.product,
+      version: input.version, name: input.name, unique: input.unique,
+      physical: input.physical, sysfs: input.sysfs
+    }));
+    if (!validSnapshot(result)) throw new Error("Invalid controller snapshot");
+    return { buttons: result.buttons, axes: result.axes };
+  }
+
   watchConnection(address: string): Observable<HidStatus> {
     return this.luna.subscription<LunaResult & HidStatus>("hid/getStatus", addressParameters(address))
       .pipe(map(checked));
@@ -137,7 +152,8 @@ function isNativeInput(device: NativeInput): boolean {
   const isField = (value: string) => typeof value === "string" && value.length < 128;
   return !!device && (device.bus === 3 || device.bus === 5) &&
     isU16(device.vendor) && isU16(device.product) && isU16(device.version) &&
-    isField(device.name) && isField(device.unique) &&
+    isField(device.name) && isField(device.unique) && isField(device.physical) &&
+    typeof device.sysfs === "string" && device.sysfs.length < 512 &&
     typeof device.event === "string" && /^event[0-9]{1,26}$/.test(device.event) &&
     typeof device.joystick === "string" && /^(js[0-9]{1,29})?$/.test(device.joystick);
 }

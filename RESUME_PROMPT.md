@@ -36,21 +36,22 @@ Reuse and improve the existing Svelte/TypeScript application and its packaging/s
 
 Work in small verified increments. Prefer local host/browser testing to repeated TV deployments. Inspect all relevant code rather than guessing; keep a clear compatibility matrix and record actual results. Update PLAN.md checkboxes and progress notes, and maintain concise architecture/testing documentation. Use English for source comments, commit messages and project documentation. Keep unrelated repositories and existing user changes untouched. Do not claim tests were run or hardware features work unless observed. Do not push or publish without authorization.
 
-Current state (2026-11-29): M0 baseline/build gate passed; initial M1
-Bluetooth API/mock and M2 read-only native inventory are implemented.
+Current state (2026-11-29): M0 baseline/build gate passed; M1 mock and M2
+native inventory, unified dashboard and sampled input tester implemented.
 Read the latest PLAN.md progress and docs/test-matrix.md. User authorized
-local commits; first commit f733e08. Verify current Git state. The development
+incremental commits and non-force pushes to origin/alpha for CI. Verify current Git state. The development
 IPK uses separate com.fjtrujy.webosgamepad app/service IDs and the pinned
 existing ARM64 Alpine image; npm run package:ci builds committed HEAD.
 Unsafe upstream recovery code and Parcel were removed. The JS service is
-ES5 CommonJS, exposing only health and read-only input/list, with native
-ARM helper and verified package execution against fake LS2. 13 contract
-and 5 browser tests passed, native CTest and Linux sanitizer fixture passed.
+ES5 CommonJS, exposing health, manager-only input/list and input/snapshot,
+with native ARM helper and verified package execution against fake LS2.
+19 contract and 6 browser tests passed, native CTest and Linux sanitizer
+fixtures passed.
 Actual TV procfs snapshot correctly excludes LGE RCU and reports a BT DS3
-candidate missed by the Bluetooth cache. No TV installation, privileged
-recovery, or push was performed; GitHub workflow awaits an authorized push.
-Continue M1 with transport-independent identity and simulated input events,
-then M2 state/core and M3 DS3 protocol work. Obtain approval before TV
+candidate missed by the Bluetooth cache. No TV installation or privileged
+recovery. First hosted CI run 46312237646 passed; downloaded artifact checksum
+verified. Continue M3 DS3 protocol and transaction work, profiles and lifecycle.
+Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.
 Actually run builds and tests, report exact results and limitations, and ask

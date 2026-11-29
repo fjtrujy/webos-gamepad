@@ -1,0 +1,50 @@
+import { test, expect } from "@playwright/test";
+import { firstValueFrom } from "rxjs";
+import { BluetoothGamepadManager, type NativeInput } from "../app/src/lib/management";
+import { MockLuna } from "../app/src/lib/mock-luna";
+import { reconcileControllers } from "../app/src/lib/controller-identity";
+import { axisPercent, stateChanged, validSnapshot } from "../app/src/lib/input-state";
+
+test("correlates exact addresses, preserves unknown identical USB pads", async () => {
+  const manager = new BluetoothGamepadManager(new MockLuna("four"));
+  const bt = await firstValueFrom(manager.watchDevices());
+  const native = await manager.listNativeInputs();
+  expect(reconcileControllers(bt, native)).toHaveLength(4);
+  const usb: NativeInput = { ...native[0], bus: 3, unique: "", event: "event20" };
+  expect(reconcileControllers(bt, [usb, { ...usb, event: "event21" }, ...native])).toHaveLength(6);
+  const identifiedUsb = { ...usb, unique: native[0].unique.toLowerCase() };
+  const merged = reconcileControllers(bt, [identifiedUsb, ...native]);
+  expect(merged).toHaveLength(4);
+  expect(merged.find(d => d.address === native[0].unique)?.native).toHaveLength(2);
+});
+
+test("cache absence does not remove a native controller; conflicting IDs fail closed", async () => {
+  const manager = new BluetoothGamepadManager(new MockLuna("four"));
+  const native = await manager.listNativeInputs();
+  expect(reconcileControllers([], native)).toHaveLength(4);
+  const conflicting = { ...native[0], product: 999, event: "event22" };
+  const merged = reconcileControllers([], [native[0], conflicting]);
+  expect(merged).toHaveLength(2);
+  expect(merged.every(d => d.identity === "session")).toBe(true);
+});
+
+test("mock input is independent across pads and stale selections are rejected", async () => {
+  const manager = new BluetoothGamepadManager(new MockLuna("four"));
+  const [a, b] = await manager.listNativeInputs();
+  const first = await manager.sampleInput(a);
+  expect(validSnapshot(first)).toBe(true);
+  const changed = await manager.sampleInput(a);
+  expect(stateChanged(first, changed)).toBe(true);
+  expect(changed.buttons[0].pressed).toBe(true);
+  expect(axisPercent(changed.axes[0])).toBe(100);
+  expect(await manager.sampleInput(b)).toEqual(first);
+  await manager.disconnect(a.unique);
+  await expect(manager.sampleInput(a)).rejects.toMatchObject({ errorCode: 5 });
+});
+
+test("snapshot rejects unrelated key codes, duplicates and invalid axis ranges", () => {
+  expect(validSnapshot({ buttons: [{ code: 30, pressed: true }], axes: [] })).toBe(false);
+  expect(validSnapshot({ buttons: [{ code: 0x130, pressed: true }, { code: 0x130, pressed: false }], axes: [] })).toBe(false);
+  expect(validSnapshot({ buttons: [], axes: [{ code: 0, value: 0, minimum: 1, maximum: 1, flat: 0 }] })).toBe(false);
+  expect(axisPercent({ code: 0, value: 2147483647, minimum: -2147483648, maximum: 2147483647, flat: 0 })).toBe(100);
+});

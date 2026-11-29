@@ -5,7 +5,7 @@ test("discover, pair, connect, disconnect and forget a controller", async ({ pag
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/");
   await expect(page.getByText("Simulation mode: default")).toBeVisible();
-  await expect(page.getByRole("group", { name: /DualShock 3/ })).toHaveCount(2);
+  await expect(page.getByRole("group", { name: /^DualShock 3 02:/ })).toHaveCount(2);
   await page.getByRole("group", { name: "Add controller" }).click();
   await page.getByRole("button", { name: "DualSense", exact: true }).click();
   await expect(page.getByText("Successfully paired DualSense!")).toBeVisible();
@@ -58,18 +58,32 @@ test("four-controller dashboard and keyboard navigation", async ({ page }) => {
 
 test("native inventory identifies a USB controller and a Bluetooth cache miss", async ({ page }) => {
   await page.goto("/?scenario=usb");
+  await expect(page.getByRole("group", { name: "Native USB DualShock 3" })).toBeVisible();
   await page.getByRole("button", { name: "Native input inventory" }).click();
-  await expect(page.getByText("USB DualShock 3")).toBeVisible();
+  const inventory = page.getByRole("region", { name: "Native input inventory" });
+  await expect(inventory.getByText("USB DualShock 3")).toBeVisible();
   await expect(page.getByText("USB | 054c:0268")).toBeVisible();
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
-  await expect(page.getByText("USB DualShock 3")).toBeVisible();
+  await expect(inventory.getByText("USB DualShock 3")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("region", { name: "Native input inventory" })).toHaveCount(0);
   await page.goto("/?scenario=stale-cache");
   await page.getByRole("button", { name: "Native input inventory" }).click();
-  await expect(page.getByText("Legacy Bluetooth DualShock 3")).toBeVisible();
+  await expect(inventory.getByText("Legacy Bluetooth DualShock 3")).toBeVisible();
   await expect(page.getByText("Bluetooth | 054c:0268")).toBeVisible();
   await page.goto("/?scenario=native-error");
   await page.getByRole("button", { name: "Native input inventory" }).click();
   await expect(page.getByRole("alert")).toContainText("Native inventory unavailable");
+});
+
+test("native-only controller tester samples independent controls and closes", async ({ page }) => {
+  await page.goto("/?scenario=usb");
+  const card = page.getByRole("group", { name: "Native USB DualShock 3" });
+  await card.getByRole("button", { name: "Test input" }).click();
+  const tester = page.getByRole("region", { name: "Controller input tester" });
+  await expect(tester.getByText("Simulated input sequence", { exact: false })).toBeVisible();
+  await expect(tester.getByRole("status")).toContainText("Control changes observed");
+  await expect(tester.getByRole("meter", { name: "X", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tester).toHaveCount(0);
 });

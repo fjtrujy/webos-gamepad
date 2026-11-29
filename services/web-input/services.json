@@ -13,6 +13,10 @@
         {
           "name": "input/list",
           "description": "List native gamepad candidates without opening input devices"
+        },
+        {
+          "name": "input/snapshot",
+          "description": "Sample one verified controller for the manager application"
         }
       ]
     }

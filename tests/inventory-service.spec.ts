@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { registerInventoryService, type InventoryMessage } from "../services/web-input/src/inventory-service";
 
-function setup(run: Parameters<typeof registerInventoryService>[1]) {
+function setup(run: Parameters<typeof registerInventoryService>[1],
+  sample: Parameters<typeof registerInventoryService>[2] = (_args, done) => done(null, '{"returnValue":true,"buttons":[],"axes":[]}')) {
   const handlers: Record<string, (message: InventoryMessage) => void> = {};
-  registerInventoryService({ register: (name, handler) => { handlers[name] = handler; } }, run);
-  function request(name: string, payload: Record<string, unknown> = {}, isSubscription = false) {
+  registerInventoryService({ register: (name, handler) => { handlers[name] = handler; } }, run, sample);
+  function request(name: string, payload: Record<string, unknown> = {}, isSubscription = false, sender = "com.fjtrujy.webosgamepad") {
     return new Promise<Record<string, unknown>>(resolve => {
-      handlers[name]({ payload, isSubscription, respond: resolve });
+      handlers[name]({ payload, isSubscription, sender, respond: resolve });
     });
   }
   return { handlers, request };
@@ -14,8 +15,8 @@ function setup(run: Parameters<typeof registerInventoryService>[1]) {
 
 test("service exposes only health and read-only inventory", async () => {
   const { handlers, request } = setup(done => done(null, '{"returnValue":true,"devices":[]}'));
-  expect(Object.keys(handlers).sort()).toEqual(["health", "input/list"]);
-  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 1, readOnly: true });
+  expect(Object.keys(handlers).sort()).toEqual(["health", "input/list", "input/snapshot"]);
+  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 2, readOnly: true });
   expect(await request("input/list", { subscribe: false })).toEqual({ returnValue: true, devices: [] });
 });
 
@@ -51,4 +52,37 @@ test("synchronous execution failures cannot lock the service", async () => {
   const { request } = setup(() => { throw new Error("spawn failure"); });
   expect(await request("input/list")).toMatchObject({ errorCode: 3 });
   expect(await request("input/list")).toMatchObject({ errorCode: 3 });
+});
+
+test("snapshot requires verified sender and exact bounded identity", async () => {
+  const app = "com.fjtrujy.webosgamepad";
+  const payload = { event: "event7", bus: 3, vendor: 0x054c, product: 0x0268, version: 1,
+    name: "Controller; not a shell command", unique: "", physical: "", sysfs: "/devices/fixture/input/input7" };
+  const calls: string[][] = [];
+  const { request } = setup(done => done(null, '{"returnValue":true,"devices":[]}'), (args, done) => {
+    calls.push(args);
+    done(null, '{"returnValue":true,"buttons":[],"axes":[]}');
+  });
+  expect(await request("input/snapshot", payload, false, "")).toMatchObject({ errorCode: 6 });
+  expect(await request("input/snapshot", payload, false, "other.app")).toMatchObject({ errorCode: 6 });
+  for (const invalid of [{ ...payload, event: "../event0" }, { ...payload, bus: 1 },
+    { ...payload, vendor: 65536 }, { ...payload, unique: "a\0b" }, { ...payload, name: "é".repeat(64) },
+    { ...payload, sender: app }]) {
+    expect(await request("input/snapshot", invalid, false, app)).toMatchObject({ errorCode: 1 });
+  }
+  expect(await request("input/snapshot", payload, true, app)).toMatchObject({ errorCode: 1 });
+  expect(calls).toHaveLength(0);
+  expect(await request("input/list", {}, false, "other.app")).toMatchObject({ errorCode: 6 });
+  expect(await request("input/snapshot", payload, false, app)).toMatchObject({ returnValue: true });
+  expect(calls).toEqual([["--snapshot", "event7", "3", "1356", "616", "1", payload.name, "", "", payload.sysfs]]);
+});
+
+test("snapshot reports native disconnect instead of a successful neutral state", async () => {
+  const payload = { event: "event7", bus: 5, vendor: 0x054c, product: 0x0268, version: 1,
+    name: "Controller", unique: "02:00:00:00:00:01", physical: "", sysfs: "/devices/fixture/input/input7" };
+  const { request } = setup(() => {}, (_args, done) =>
+    done(null, '{"returnValue":false,"errorCode":12,"errorText":"Controller changed or disconnected"}'));
+  expect(await request("input/snapshot", payload, false, "com.fjtrujy.webosgamepad")).toEqual({
+    returnValue: false, errorCode: 12, errorText: "Controller changed or disconnected"
+  });
 });

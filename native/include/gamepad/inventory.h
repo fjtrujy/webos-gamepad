@@ -8,6 +8,7 @@
 #define GP_MAX_DEVICES 64
 #define GP_NAME_SIZE 128
 #define GP_ID_SIZE 128
+#define GP_SYSFS_SIZE 512
 #define GP_HANDLER_SIZE 32
 
 typedef struct {
@@ -17,6 +18,8 @@ typedef struct {
     uint16_t version;
     char name[GP_NAME_SIZE];
     char unique[GP_ID_SIZE];
+    char physical[GP_ID_SIZE];
+    char sysfs[GP_SYSFS_SIZE];
     char event[GP_HANDLER_SIZE];
     char joystick[GP_HANDLER_SIZE];
 } gp_device;

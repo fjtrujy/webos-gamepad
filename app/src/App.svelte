@@ -6,13 +6,19 @@
   import { SvelteToast } from "@zerodevx/svelte-toast";
   import type { Device } from "./lib/interfaces/bluetooth-device.interface";
   import { isMock, manager, scenario } from "./lib/backend";
-  import { errorMessage } from "./lib/management";
+  import { errorMessage, type NativeInput } from "./lib/management";
+  import { reconcileControllers } from "./lib/controller-identity";
+  import NativeControllerCard from "./lib/NativeControllerCard.svelte";
   import { afterUpdate, onMount } from "svelte";
   import type { Subscription } from "rxjs";
 
   let isModalShowing = false;
   let initialized = false;
   let devices: Device[] = [];
+  let nativeInputs: NativeInput[] = [];
+  let nativeError = "";
+  let alive = false;
+  let nativeTimer: ReturnType<typeof setTimeout>;
   let error = "";
   let statusSubscription: Subscription;
 
@@ -21,17 +27,34 @@
     error = "";
     statusSubscription = manager.watchDevices().subscribe({
       next: value => { devices = value; },
-      error: failure => { error = errorMessage(failure); }
+      error: failure => { devices = []; error = errorMessage(failure); }
     });
   }
 
+  async function refreshNative() {
+    if (!alive) return;
+    if (!isModalShowing && !document.hidden) {
+      try {
+        const inputs = await manager.listNativeInputs();
+        if (alive) { nativeInputs = inputs; nativeError = ""; }
+      } catch (failure) {
+        if (alive) { nativeInputs = []; nativeError = errorMessage(failure); }
+      }
+    }
+    if (alive) nativeTimer = setTimeout(refreshNative, 2000);
+  }
+
   onMount(() => {
+    alive = true;
     SpatialNavigation.init();
     SpatialNavigation.add("dashboard", { selector: ".focusableArea .focusable" });
     initialized = true;
     const modalSubscription = action.subscribe(value => { isModalShowing = value === "push"; });
     subscribeDevices();
+    void refreshNative();
     return () => {
+      alive = false;
+      clearTimeout(nativeTimer);
       initialized = false;
       modalSubscription();
       statusSubscription?.unsubscribe();
@@ -55,10 +78,7 @@
         !document.activeElement.classList.contains("focusable")) SpatialNavigation.focus();
   });
 
-  function getFilteredDevices(devices: Device[]): Device[] {
-    return devices.filter(d => d.paired || d.connectedProfiles?.includes("hid"))
-      .sort((a, b) => a.name.localeCompare(b.name) || a.address.localeCompare(b.address));
-  }
+  $: controllers = reconcileControllers(devices, nativeInputs);
 </script>
 
 <main class:focusableArea={!isModalShowing}>
@@ -68,14 +88,19 @@
     {#if error}
       <p role="alert">{error}</p>
       <button class="focusable" on:click={subscribeDevices}>Retry</button>
-    {:else if getFilteredDevices(devices).length === 0}
+    {:else if controllers.length === 0}
       <p>No known gamepads. Select Add controller to discover one.</p>
     {/if}
+    {#if nativeError}<p>Native inventory: {nativeError}</p>{/if}
   </div>
   <div class="middle">
     <DeviceCard device={null} />
-    {#each getFilteredDevices(devices) as device (device.address)}
-      <DeviceCard {device} />
+    {#each controllers as controller (controller.id)}
+      {#if controller.bluetooth}
+        <DeviceCard device={controller.bluetooth} nativeInputs={controller.native} />
+      {:else}
+        <NativeControllerCard {controller} />
+      {/if}
     {/each}
   </div>
   <div class="bottom">

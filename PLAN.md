@@ -186,7 +186,7 @@ Prefer small C fixtures/tools for native test harnesses. Use reproducible pinned
 
 ### M7 — Release quality and community
 - [ ] Polished TV UI, localization, accessible navigation, controller tester and concise guided troubleshooting.
-- [ ] CI for locked frontend dependencies, type checking, mock/browser tests, C tests on macOS/Linux, sanitizers, ARM IPK builds and artifact checksums/build provenance. Test packaging before publishing.
+- [x] CI for locked frontend dependencies, type checking, mock/browser tests, C tests on macOS/Linux, sanitizers, ARM IPK builds and artifact checksums/build provenance. First hosted run passed and artifact checksum verified. Publication remains gated.
 - [x] Decide development app/service namespace (prefer separate fork/test ID to avoid overwriting upstream installation, after auditing all hard-coded IDs); document migration and compatibility. Preserve upstream attribution. Development ID `com.fjtrujy.webosgamepad` and service `com.fjtrujy.webosgamepad.service`.
 - [ ] Clean release manifests and metadata, accurate root requirements, supported versions and limitations, install/update/uninstall instructions, rollback IPK; no secrets or real device addresses in releases.
 - [ ] Contribute portable improvements upstream where appropriate, keep meaningful commits and reviewable PRs. Publish only validated releases; explore Homebrew Channel distribution.
@@ -208,9 +208,10 @@ M0 baseline/build gate has been satisfied; initial M1 Bluetooth management
 flows and M2 read-only native inventory are implemented and tested locally.
 The development IPK is built using the pinned existing ARM64 Alpine SDK.
 Unsafe upstream recovery endpoints were removed and the development
-namespace is isolated. Continue M1 with normalized transport-independent
-identities and simulated input events, then M2 state/core integration and M3
-verified DS3 report handling. Real TV service execution and Chromium 53
+namespace is isolated. Unified identity reconciliation and sampled controller
+state testing are implemented locally. Continue with M3 verified DS3 report
+handling and transactional pairing, then profile persistence and lifecycle.
+Real TV service execution and Chromium 53
 validation remain pending; do not install without explicit approval.
 
 ### 2026-11-29 implementation progress
@@ -276,5 +277,32 @@ validation remain pending; do not install without explicit approval.
 - See docs/test-matrix.md for details; M1/M2/M7 acceptance gates remain
   incomplete. No TV installation, elevated service, device writes or
   physical support claim.
+
+### Unified dashboard, input tester and hosted CI
+
+- User authorized non-force pushes to fork origin/alpha for CI verification.
+  The first hosted run, 46312237646 at 2a801d9, completed all four jobs
+  successfully. Downloaded artifact 15329708982 and checked SHA256SUMS.
+- Dashboard reconciles reported addresses across native and Bluetooth
+  records, keeps unidentified USB devices distinct, detects conflicting
+  native instances, and displays native-only controllers even when the
+  Bluetooth cache is empty. No identity is authenticated by a reported MAC.
+- Native API v2 adds input/snapshot. Fresh procfs selection, FD identity and
+  capability checks, post-read instance recheck, bounded ioctl-only state
+  sampling; no event consumption, grabbing, injection or device writes.
+  Inventory and sampling require the manager's LS2 sender. Read-only
+  inspection of the TV's installed webos-service message.js confirmed
+  that sender derives from applicationID or senderServiceName. Actual
+  app-to-service permissions are not yet exercised.
+- Mock and native tester show button and axis state, change detection and
+  errors. Only the selected interface is sampled; polling pauses while
+  hidden and stops on close. Brief presses may be missed; not a streaming
+  latency measurement or verified physical input.
+- Portable CTest suites pass on macOS and Alpine; injected Linux ioctl
+  fixture passes with Debian GCC ASan/UBSan. Alpine host lacks linux/input.h,
+  so that fixture runs in Linux CI; the ARM SDK has the required header
+  and cross compilation fails if evdev is absent.
+- Local checks: 19 contract tests, 6 browser tests, no type errors/warnings,
+  verified ARM/IPK packaging. Real TV runtime and physical testing pending.
 
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

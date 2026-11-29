@@ -19,6 +19,7 @@ export class MockLuna implements LunaTransport {
   private discovering = false;
   private pendingPair?: { address: string; subscriber: Subscriber<PairingEvent>; timer?: ReturnType<typeof setTimeout> };
   private watchers = 0;
+  private readonly sampleCounts = new Map<string, number>();
 
   constructor(readonly scenario: MockScenario = "default", private readonly latency = 150) {
     const initial = ["empty", "usb", "stale-cache"].includes(scenario) ? [] : [
@@ -62,18 +63,21 @@ export class MockLuna implements LunaTransport {
     if (this.scenario === "empty") return [];
     const usb: NativeInput = {
       bus: 3, vendor: 0x054c, product: 0x0268, version: 0x0111,
-      name: "USB DualShock 3", unique: "", event: "event7", joystick: "js0"
+      name: "USB DualShock 3", unique: "", event: "event7", joystick: "js0",
+      physical: "mock-usb", sysfs: "/devices/mock/usb7/input/input7"
     };
     if (this.scenario === "usb" || this.scenario === "unavailable") return [usb];
     if (this.scenario === "stale-cache") return [{
       ...usb, bus: 5, name: "Legacy Bluetooth DualShock 3",
-      unique: "02:00:00:00:00:09", event: "event8", joystick: "js1"
+      unique: "02:00:00:00:00:09", event: "event8", joystick: "js1",
+      physical: "mock-bt9", sysfs: "/devices/mock/bt9/input/input8"
     }];
     const connected = this.devices.value.filter(d => d.connectedProfiles.includes("hid"));
-    const inputs = connected.map((d, index) => ({
+    const inputs = connected.map(d => ({
       ...usb, bus: 5, name: d.name, unique: d.address,
       product: d.name === "DualShock 3" ? 0x0268 : 0x0ce6,
-      event: "event" + (8 + index), joystick: "js" + (1 + index)
+      physical: "mock-bt" + d.address.slice(-1), sysfs: "/devices/mock/bt" + d.address.slice(-1) + "/input/input" + (8 + Number(d.address.slice(-1))),
+      event: "event" + (8 + Number(d.address.slice(-1))), joystick: "js" + Number(d.address.slice(-1))
     }));
     return this.scenario === "four" ? inputs : [usb, ...inputs];
   }
@@ -93,6 +97,24 @@ export class MockLuna implements LunaTransport {
   }
 
   async request<T>(method: string, parameters: Record<string, unknown> = {}): Promise<T> {
+    if (method === "input/snapshot") {
+      const input = this.nativeInputs().find(d => d.event === parameters.event &&
+        d.bus === parameters.bus && d.vendor === parameters.vendor && d.product === parameters.product &&
+        d.version === parameters.version && d.name === parameters.name && d.unique === parameters.unique &&
+        d.physical === parameters.physical && d.sysfs === parameters.sysfs);
+      if (!input || this.scenario === "native-error") return this.fail("Controller no longer available", 5);
+      const key = input.unique || input.event;
+      const count = this.sampleCounts.get(key) || 0;
+      this.sampleCounts.set(key, count + 1);
+      const phase = count % 4;
+      return { returnValue: true,
+        buttons: [{ code: 0x130, pressed: phase === 1 }, { code: 0x131, pressed: phase === 2 }],
+        axes: [0, 1, 3, 4].map(code => ({
+          code, value: phase === 1 && code === 0 ? 255 : phase === 2 && code === 1 ? 0 : 128,
+          minimum: 0, maximum: 255, flat: 0
+        }))
+      } as unknown as T;
+    }
     if (method === "input/list") {
       if (this.scenario === "native-error") return this.fail("Native inventory unavailable", 3);
       return { returnValue: true, devices: this.nativeInputs() } as unknown as T;

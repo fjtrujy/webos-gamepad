@@ -11,6 +11,8 @@ static const char usb[] =
     "I: Bus=0003 Vendor=054c Product=0268 Version=0111\n"
     "N: Name=\"Sony Controller\"\n"
     "U: Uniq=\n"
+    "P: Phys=usb-fixture/input0\n"
+    "S: Sysfs=/devices/fixture/input/input7\n"
     "H: Handlers=event7 js0 \n"
     "B: KEY=100000000 0 0 0 0\n";
 
@@ -71,6 +73,8 @@ int main(void)
     CHECK(count == 1 && devices[0].vendor == 0x054c && devices[0].product == 0x0268);
     CHECK(strcmp(devices[0].event, "event7") == 0);
     CHECK(strcmp(devices[0].joystick, "js0") == 0);
+    CHECK(strcmp(devices[0].physical, "usb-fixture/input0") == 0);
+    CHECK(strcmp(devices[0].sysfs, "/devices/fixture/input/input7") == 0);
     CHECK(parse(pad32, 32, devices, GP_MAX_DEVICES, &count) == GP_OK);
     CHECK(count == 1);
     CHECK(parse(remote, 64, devices, GP_MAX_DEVICES, &count) == GP_OK && count == 0);

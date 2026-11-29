@@ -1,23 +1,100 @@
 #include "gamepad/inventory.h"
+#include "gamepad/snapshot.h"
 
 #include <limits.h>
+#include <string.h>
+#include <stdlib.h>
 
-int main(void)
+static int report_error(gp_snapshot_result result)
 {
-    gp_device devices[GP_MAX_DEVICES];
-    size_t count;
+    const char *reason = "Could not read controller state";
+    switch (result) {
+    case GP_SNAPSHOT_INVALID: reason = "Invalid controller selection"; break;
+    case GP_SNAPSHOT_GONE: reason = "Controller changed or disconnected"; break;
+    case GP_SNAPSHOT_PERMISSION: reason = "Input device permission denied"; break;
+    case GP_SNAPSHOT_UNSUPPORTED: reason = "Unsupported controller capabilities"; break;
+    default: break;
+    }
+    printf("{\"returnValue\":false,\"errorCode\":%u,\"errorText\":\"%s\"}\n",
+           (unsigned)result + 10u, reason);
+    return 0;
+}
+
+static bool u16_arg(const char *value, uint16_t *out)
+{
+    unsigned long number;
+    size_t length = strlen(value), i;
+    if (!length || length > 5)
+        return false;
+    for (i = 0; i < length; ++i)
+        if (value[i] < '0' || value[i] > '9')
+            return false;
+    number = strtoul(value, NULL, 10);
+    if (number > UINT16_MAX)
+        return false;
+    *out = (uint16_t)number;
+    return true;
+}
+
+static bool string_arg(char *dest, size_t capacity, const char *value)
+{
+    if (strlen(value) >= capacity)
+        return false;
+    strcpy(dest, value);
+    return true;
+}
+
+static gp_result load_inventory(gp_device *devices, size_t *count)
+{
     gp_result result;
     FILE *input = fopen("/proc/bus/input/devices", "r");
-    if (!input) {
-        fputs("Cannot open Linux input inventory\n", stderr);
-        return 1;
-    }
+    if (!input)
+        return GP_IO_ERROR;
     result = gp_inventory_read(input, sizeof(unsigned long) * CHAR_BIT,
-                               devices, GP_MAX_DEVICES, &count);
+                               devices, GP_MAX_DEVICES, count);
     fclose(input);
+    return result;
+}
+
+int main(int argc, char **argv)
+{
+    gp_device devices[GP_MAX_DEVICES];
+    gp_device selected = {0};
+    size_t count;
+    size_t i;
+    gp_result result;
+    if (argc != 1 && (argc != 11 || strcmp(argv[1], "--snapshot") != 0 ||
+        !string_arg(selected.event, sizeof(selected.event), argv[2]) ||
+        !u16_arg(argv[3], &selected.bus) || !u16_arg(argv[4], &selected.vendor) ||
+        !u16_arg(argv[5], &selected.product) || !u16_arg(argv[6], &selected.version) ||
+        !string_arg(selected.name, sizeof(selected.name), argv[7]) ||
+        !string_arg(selected.unique, sizeof(selected.unique), argv[8]) ||
+        !string_arg(selected.physical, sizeof(selected.physical), argv[9]) ||
+        !string_arg(selected.sysfs, sizeof(selected.sysfs), argv[10]) || !selected.sysfs[0]))
+        return report_error(GP_SNAPSHOT_INVALID);
+    result = load_inventory(devices, &count);
     if (result != GP_OK) {
         fprintf(stderr, "Input inventory failed (%d)\n", result);
         return 1;
     }
-    return gp_inventory_json(stdout, devices, count) == GP_OK ? 0 : 1;
+    if (argc == 1)
+        return gp_inventory_json(stdout, devices, count) == GP_OK ? 0 : 1;
+    for (i = 0; i < count; ++i) {
+        gp_snapshot state;
+        gp_snapshot_result sampled;
+        if (!gp_device_matches(&selected, &devices[i]))
+            continue;
+        sampled = gp_linux_snapshot(&devices[i], &state);
+        if (sampled != GP_SNAPSHOT_OK)
+            return report_error(sampled);
+        /* Discard samples if the kernel's instance changed during the read.
+         * Never interpret the sysfs string as a caller-controlled pathname. */
+        if (load_inventory(devices, &count) != GP_OK)
+            return report_error(GP_SNAPSHOT_IO);
+        for (i = 0; i < count; ++i)
+            if (gp_device_matches(&selected, &devices[i]))
+                return gp_snapshot_json(stdout, &state) ? 0 : 1;
+        return report_error(GP_SNAPSHOT_GONE);
+    }
+    return report_error(GP_SNAPSHOT_GONE);
 }

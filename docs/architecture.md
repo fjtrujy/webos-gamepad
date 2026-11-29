@@ -51,28 +51,35 @@ a Bluetooth 054c:0268 gamepad with a joystick handler. The LGE RCU advertised
 almost all key bits and was initially a false positive; the parser now
 requires gamepad buttons plus a joystick handler, or paired ABS axes
 without keyboard/mouse handlers. The regression fixture and actual snapshot
-both exclude that remote. Native-only controllers are not yet reconciled
-with Bluetooth records.
+both exclude that remote. The dashboard now reconciles matching reported
+addresses and includes native-only records. Conflicting addresses or
+unidentified USB devices remain separate session identities.
 
 The UI uses stable keyed card ordering, cancellable subscriptions, bounded
 discovery and pairing operations, and distinguishes pairing from HID
 connection requests. A read-only Native input inventory modal uses the same
 typed API and mock/real transports. It reports USB/BT candidates, not proven
 input, and does not issue controller writes. USB-assisted DS3 pairing,
-persistence, input events and driver readiness remain pending.
+persistence, continuous input events and driver readiness remain pending.
+The controller tester samples button and axis state for a selected native
+interface, not a continuous stream. It pauses when hidden.
 
 ## Native service and package
 
 - `native/` provides a portable C99 core and CMake/CTest fixtures; the helper
-  reads only the fixed `/proc/bus/input/devices` metadata file. It never opens
-  event nodes or invokes shell commands. Metadata identity is ephemeral and
+  reads the fixed `/proc/bus/input/devices` metadata file. For a selected
+  controller snapshot it opens only a matching event node read-only,
+  validates the FD's identity/capabilities and samples ioctl state, then
+  checks the kernel instance again. No event reads, grabs, writes, or
+  shell commands. Metadata identity is ephemeral and
   is not logged or persisted. The conservative classifier can omit
   digital-only devices without joystick handlers.
 - `services/web-input/` contains a small ES5 CommonJS service exposing
-  `health` and `input/list` only. It invokes the adjacent ARM helper with
-  fixed arguments, a 3-second timeout, 256 KiB output bound and at most one
+  `health`, `input/list` and `input/snapshot`. Both input methods require the
+  manager's LS2 sender. It invokes the adjacent ARM helper with validated
+  arguments, a 3-second timeout, 256 KiB output bound and at most one
   in-flight operation; subscription and caller-supplied path/argument
-  requests are rejected. Destructive legacy commands, input readers and
+  requests are rejected. Destructive legacy commands, event readers and
   test subscriptions were removed. The remaining service requires actual
   LS2 registration/permissions and Node 0.12.2 execution validation on TV.
 - TypeScript compilation replaces Parcel, which incorrectly rewrote the
@@ -86,5 +93,6 @@ persistence, input events and driver readiness remain pending.
   contain no RPATH/RUNPATH and require no glibc symbol newer than 2.24.
 - `npm run package:ci` builds committed HEAD in the image. GitHub Actions
   runs host native/JS/browser tests before uploading an IPK and provenance.
+  Hosted run 46312237646 passed, and the downloaded artifact checksum matched.
   Release publication is disabled during development. The current
   development namespace is not advertised through the upstream feed.
