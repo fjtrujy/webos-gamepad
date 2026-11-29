@@ -15,6 +15,7 @@ interface LunaResult {
 }
 
 export interface PairingEvent extends LunaResult {
+  address?: string;
   request?: string;
   passkey?: number;
   pinCode?: string;
@@ -67,6 +68,8 @@ export interface GamepadManager {
   pair(address: string): Observable<PairingEvent>;
   cancelPair(address: string): Promise<void>;
   confirmPair(address: string, accept: boolean): Promise<void>;
+  supplyPin(address: string, pin: string): Promise<void>;
+  supplyPasskey(address: string, passkey: string): Promise<void>;
   connect(address: string): Promise<void>;
   disconnect(address: string): Promise<void>;
   forget(address: string): Promise<void>;
@@ -99,6 +102,21 @@ function addressParameters(address: string): { address: string } {
   if (!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(address))
     throw new Error("Invalid Bluetooth address");
   return { address };
+}
+
+export function validPin(pin: string): boolean {
+  // Classic Bluetooth PIN is at most 16 bytes; use printable ASCII here.
+  return typeof pin === "string" && /^[\x20-\x7e]{1,16}$/.test(pin);
+}
+
+export function validPasskey(passkey: string): boolean {
+  return typeof passkey === "string" && /^[0-9]{6}$/.test(passkey);
+}
+
+export function displayPasskey(passkey: number | undefined): string {
+  if (!Number.isInteger(passkey) || passkey < 0 || passkey > 999999)
+    throw new Error("Invalid Bluetooth passkey");
+  return ("000000" + passkey).slice(-6);
 }
 
 export class BluetoothGamepadManager implements GamepadManager {
@@ -152,7 +170,13 @@ export class BluetoothGamepadManager implements GamepadManager {
 
   pair(address: string): Observable<PairingEvent> {
     return this.luna.subscription<PairingEvent>("adapter/pair", addressParameters(address))
-      .pipe(timeout({ each: 60000 }), map(checked));
+      .pipe(timeout({ each: 60000 }), map(result => {
+        checked(result);
+        if (result.address !== undefined && (typeof result.address !== "string" ||
+            result.address.toUpperCase() !== address.toUpperCase()))
+          throw new Error("Pairing response addressed to another device");
+        return result;
+      }));
   }
 
   cancelPair(address: string): Promise<void> {
@@ -161,6 +185,16 @@ export class BluetoothGamepadManager implements GamepadManager {
 
   confirmPair(address: string, accept: boolean): Promise<void> {
     return this.request("adapter/supplyPasskeyConfirmation", { ...addressParameters(address), accept });
+  }
+
+  async supplyPin(address: string, pin: string): Promise<void> {
+    if (!validPin(pin)) throw new Error("PIN must contain 1–16 printable ASCII characters");
+    await this.request("adapter/supplyPinCode", { ...addressParameters(address), pin });
+  }
+
+  async supplyPasskey(address: string, passkey: string): Promise<void> {
+    if (!validPasskey(passkey)) throw new Error("Passkey must contain six digits");
+    await this.request("adapter/supplyPasskey", { ...addressParameters(address), passkey: Number(passkey) });
   }
 
   async connect(address: string): Promise<void> {

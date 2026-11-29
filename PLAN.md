@@ -414,4 +414,17 @@ validation remain pending; do not install without explicit approval.
   29 contract tests, 12 browser tests, clean typecheck and ARM IPK
   verification passed. No additional hardware claims.
 
+### Offline standard Bluetooth PIN/passkey entry
+
+- Implemented entered PIN/passkey steps using documented Bluetooth2
+  supplyPinCode and supplyPasskey methods. PIN preserves leading zeroes,
+  numeric passkeys require six digits, and displayed passkeys are padded.
+  Pairing response addresses must match the selected device when supplied.
+  Remote-friendly keypad, input validation, no persistent code storage,
+  terminal pairing outcome remains distinct from HID connection.
+- Mock fixtures cover PIN, passkey and incorrect PIN. 31 contract and
+  13 browser tests passed, zero type errors/warnings, verified ARM IPK.
+  Physical retail Bluetooth2 behavior and remote keyboard interaction
+  still unverified.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { firstValueFrom, filter } from "rxjs";
-import { BluetoothGamepadManager, isGamepad } from "../app/src/lib/management";
+import { BluetoothGamepadManager, displayPasskey, isGamepad, validPasskey, validPin } from "../app/src/lib/management";
 import { MockLuna, type MockScenario } from "../app/src/lib/mock-luna";
 
 function setup(scenario: MockScenario = "default", latency = 1) {
@@ -66,6 +66,51 @@ test("passkey confirmation completes pairing only on approval", async () => {
     });
   });
   expect((await firstValueFrom(manager.watchDevices())).find(d => d.address === third)?.paired).toBe(true);
+  expect(luna.activeSubscriptions).toBe(0);
+});
+
+test("PIN and passkey entry preserve leading zeroes and wait for terminal pairing result", async () => {
+  for (const [scenario, request, code] of [
+    ["enter-pin", "enterPinCode", "0123"], ["enter-passkey", "enterPasskey", "012345"]
+  ] as const) {
+    const { manager, luna } = setup(scenario);
+    await new Promise<void>((resolve, reject) => {
+      const sub = manager.pair(third).subscribe({
+        next: event => {
+          if (event.request === request)
+            void (scenario === "enter-pin" ? manager.supplyPin(third, code) : manager.supplyPasskey(third, code)).catch(reject);
+          if (event.request === "endPairing") { sub.unsubscribe(); resolve(); }
+        },
+        error: reject
+      });
+    });
+    expect((await firstValueFrom(manager.watchDevices())).find(d => d.address === third)?.paired).toBe(true);
+    expect(luna.activeSubscriptions).toBe(0);
+  }
+  expect(displayPasskey(12345)).toBe("012345");
+  expect(displayPasskey(0)).toBe("000000");
+  expect(validPin("0123")).toBe(true);
+  expect(validPin("")).toBe(false);
+  expect(validPin("a".repeat(17))).toBe(false);
+  expect(validPasskey("12345")).toBe(false);
+  expect(validPasskey("12345x")).toBe(false);
+  expect(() => displayPasskey(1000000)).toThrow();
+  await expect(setup().manager.supplyPin(third, "")).rejects.toThrow("PIN");
+  await expect(setup().manager.supplyPasskey(third, "12345")).rejects.toThrow("Passkey");
+});
+
+test("incorrect entered PIN never marks the controller paired", async () => {
+  const { manager, luna } = setup("enter-pin");
+  await expect(new Promise<void>((resolve, reject) => {
+    const sub = manager.pair(third).subscribe({
+      next: event => {
+        if (event.request === "enterPinCode") void manager.supplyPin(third, "9999").catch(reject);
+        if (event.request === "endPairing") { sub.unsubscribe(); resolve(); }
+      },
+      error: reject
+    });
+  })).rejects.toThrow("Pairing rejected or failed");
+  expect((await firstValueFrom(manager.watchDevices())).some(d => d.address === third)).toBe(false);
   expect(luna.activeSubscriptions).toBe(0);
 });
 

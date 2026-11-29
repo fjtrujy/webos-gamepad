@@ -194,3 +194,10 @@ driver operations and real TV browser/service execution remain pending.
   Switch Pro fixtures have independent state, family labels and guidance.
 - Unknown and mismatched IDs fall back to generic behavior. Xbox USB
   classification is not used to infer Bluetooth support.
+
+## Standard PIN/passkey pairing (offline)
+
+- 31 contract tests and 13 browser tests passed, typecheck clean.
+- Numeric keypad, leading zeroes, valid/invalid codes, pairing completion
+  and rejected PIN tested via mock. ARM IPK verified; retail runtime
+  not yet verified.

@@ -77,6 +77,8 @@ Retail TV status schema and physical behavior still pending.
 Mixed native controller families now have conservative exact-ID labels
 and diagnostics (DS4, DualSense, Xbox USB, Switch Pro, generic). 29
 contract and 12 browser tests pass, no hardware claims.
+Standard Bluetooth PIN/passkey entry and keypad now implemented; 31
+contract and 13 browser tests pass. No TV access while switched off.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

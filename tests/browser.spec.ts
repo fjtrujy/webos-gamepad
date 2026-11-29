@@ -203,3 +203,24 @@ test("mixed native controller families are visible and independently testable", 
   await expect(tester.getByText(/USB identification does not imply Bluetooth support/)).toBeVisible();
   await expect(tester.getByRole("status")).toContainText("Control changes observed");
 });
+
+test("PIN keypad and six-digit passkey entry complete standard pairing", async ({ page }) => {
+  await page.goto("/?scenario=enter-pin");
+  await page.getByRole("group", { name: "Add controller" }).click();
+  await page.getByRole("button", { name: "DualSense", exact: true }).click();
+  await expect(page.getByText("Enter the controller PIN")).toBeVisible();
+  for (const digit of "0123") await page.getByRole("button", { name: "Digit " + digit }).click();
+  await expect(page.getByRole("textbox", { name: "Pairing code" })).toHaveValue("0123");
+  await page.getByRole("button", { name: "Submit code" }).click();
+  await expect(page.getByText("Successfully paired DualSense!")).toBeVisible();
+  await page.goto("/?scenario=enter-passkey");
+  await page.getByRole("group", { name: "Add controller" }).click();
+  await page.getByRole("button", { name: "DualSense", exact: true }).click();
+  await expect(page.getByText("Enter the six-digit passkey")).toBeVisible();
+  const input = page.getByRole("textbox", { name: "Pairing code" });
+  await input.fill("12345");
+  await expect(page.getByRole("button", { name: "Submit code" })).toHaveAttribute("aria-disabled", "true");
+  await input.fill("012345");
+  await page.getByRole("button", { name: "Submit code" }).click();
+  await expect(page.getByText("Successfully paired DualSense!")).toBeVisible();
+});

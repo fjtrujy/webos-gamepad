@@ -57,7 +57,12 @@ unidentified USB devices remain separate session identities.
 
 The UI uses stable keyed card ordering, cancellable subscriptions, bounded
 discovery and pairing operations, and distinguishes pairing from HID
-connection requests. A read-only Native input inventory modal uses the same
+connection requests. The standard pairing wizard supports confirmation,
+display and entered PIN/passkey events using the documented Bluetooth2
+API; entered codes are transient and supplied only to the selected device.
+The numeric keypad is navigable without a physical keyboard. Retail API
+semantics remain a hardware test requirement.
+A read-only Native input inventory modal uses the same
 typed API and mock/real transports. It reports USB/BT candidates, not proven
 input, and does not issue controller writes. USB-assisted DS3 pairing,
 continuous input events and driver readiness remain pending.

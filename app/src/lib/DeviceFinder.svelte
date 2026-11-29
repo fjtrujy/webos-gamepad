@@ -4,13 +4,14 @@
   import type { Subscription } from "rxjs";
   import type { Device } from "./interfaces/bluetooth-device.interface";
   import { manager } from "./backend";
-  import { errorMessage } from "./management";
+  import { displayPasskey, errorMessage, validPin, validPasskey } from "./management";
 
-  enum Step { Find, WaitingOn, DisplayCode, ConfirmCode, Success, Error }
+  enum Step { Find, WaitingOn, DisplayCode, ConfirmCode, EnterPin, EnterPasskey, Success, Error }
   let pairables: Device[] = [];
   let targetDevice: Device = null;
   let error = "";
   let code = "";
+  let entered = "";
   let isSearching = false;
   let step = Step.Find;
   let alive = true;
@@ -58,6 +59,8 @@
     const token = ++generation;
     targetDevice = device;
     error = "";
+    entered = "";
+    code = "";
     step = Step.WaitingOn;
     await stopSearch();
     if (!alive || token !== generation) return;
@@ -81,19 +84,24 @@
               break;
             case "displayPinCode":
             case "displayPasskey":
-              code = data.pinCode ?? String(data.passkey ?? "");
+              try {
+                code = data.request === "displayPinCode" ? data.pinCode : displayPasskey(data.passkey);
+                if (data.request === "displayPinCode" && !validPin(code)) throw new Error("Invalid Bluetooth PIN");
+              } catch (failure) {
+                pairing?.unsubscribe(); error = errorMessage(failure); step = Step.Error; break;
+              }
               step = Step.DisplayCode;
               break;
             case "confirmPassKey":
             case "confirmPasskey":
-              code = String(data.passkey ?? "");
+              try { code = displayPasskey(data.passkey); }
+              catch (failure) { pairing?.unsubscribe(); error = errorMessage(failure); step = Step.Error; break; }
               step = Step.ConfirmCode;
               break;
             case "enterPinCode":
             case "enterPasskey":
-              pairing?.unsubscribe();
-              error = "Entering a PIN/passkey is not yet supported.";
-              step = Step.Error;
+              entered = "";
+              step = data.request === "enterPinCode" ? Step.EnterPin : Step.EnterPasskey;
               break;
           }
         },
@@ -115,10 +123,31 @@
     }
   }
 
+  async function submitCode() {
+    const pin = step === Step.EnterPin;
+    if (!(pin ? validPin(entered) : step === Step.EnterPasskey && validPasskey(entered))) return;
+    const token = generation;
+    const value = entered;
+    entered = "";
+    step = Step.WaitingOn;
+    try {
+      if (pin) await manager.supplyPin(targetDevice.address, value);
+      else await manager.supplyPasskey(targetDevice.address, value);
+    } catch (failure) {
+      if (alive && token === generation) {
+        pairing?.unsubscribe();
+        error = errorMessage(failure);
+        step = Step.Error;
+      }
+    }
+  }
+
   function exit() { closeModal(); }
 
   async function cancelPair() {
     generation++;
+    entered = "";
+    code = "";
     const active = pairing && !pairing.closed;
     pairing?.unsubscribe();
     if (active && targetDevice) {
@@ -217,6 +246,29 @@
 
     <div class="action">
       <button class="focusable" on:click={newSync} tabindex="0">Cancel</button>
+    </div>
+  {/if}
+
+  {#if step === Step.EnterPin || step === Step.EnterPasskey}
+    <div class="content">
+      <h1>Pairing {targetDevice.name}</h1>
+      <em>{step === Step.EnterPin ? "Enter the controller PIN" : "Enter the six-digit passkey"}</em>
+      <input class="focusable pairing-code" aria-label="Pairing code" type="text"
+        maxlength={step === Step.EnterPin ? 16 : 6} bind:value={entered} autocomplete="off" />
+      <p>Use the keypad or a keyboard. Codes are not stored.</p>
+    </div>
+    <div class="action keypad">
+      <div class="digits">
+        {#each ["1","2","3","4","5","6","7","8","9","0"] as digit}
+          <button class="focusable" aria-label={"Digit " + digit} on:click={() => {
+            if (entered.length < (step === Step.EnterPin ? 16 : 6)) entered += digit;
+          }}>{digit}</button>
+        {/each}
+      </div>
+      <button class="focusable" on:click={() => entered = entered.slice(0, -1)}>Delete digit</button>
+      <button class="focusable" aria-disabled={!(step === Step.EnterPin ? validPin(entered) : validPasskey(entered))}
+        on:click={submitCode}>Submit code</button>
+      <button class="focusable" on:click={newSync}>Cancel</button>
     </div>
   {/if}
 
@@ -339,6 +391,9 @@
       }
     }
   }
+  .keypad { padding-top: 6vh; overflow: auto; }
+  .digits { display: flex; flex-wrap: wrap; }
+  .digits button { width: 30%; margin: 3px; }
 
   @keyframes ellipsis {
     to {

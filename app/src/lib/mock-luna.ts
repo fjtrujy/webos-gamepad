@@ -2,8 +2,8 @@ import { BehaviorSubject, Observable, Subscriber, map } from "rxjs";
 import { TypeOfDevice, type Device } from "./interfaces/bluetooth-device.interface";
 import type { LunaTransport, NativeInput, PairingEvent } from "./management";
 
-export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed";
-export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed"];
+export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey";
+export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey"];
 
 function device(index: number, name: string, paired: boolean, connected: boolean): Device {
   return {
@@ -160,6 +160,13 @@ export class MockLuna implements LunaTransport {
         if (!this.pendingPair || this.pendingPair.address !== address) return this.fail("No active pairing");
         this.finishPair(parameters.accept === true);
         break;
+      case "adapter/supplyPinCode":
+      case "adapter/supplyPasskey":
+        if (!this.pendingPair || this.pendingPair.address !== address) return this.fail("No active pairing");
+        if (method === "adapter/supplyPinCode" && this.scenario === "enter-pin") this.finishPair(parameters.pin === "0123");
+        else if (method === "adapter/supplyPasskey" && this.scenario === "enter-passkey") this.finishPair(parameters.passkey === 12345);
+        else return this.fail("Unexpected pairing code type");
+        break;
       case "hid/disconnect":
         this.get(address);
         this.update(address, { connectedProfiles: [] });
@@ -203,6 +210,8 @@ export class MockLuna implements LunaTransport {
           this.pendingPair = pair;
           pair.timer = setTimeout(() => {
             if (this.scenario === "confirm") pair.subscriber.next({ returnValue: true, request: "confirmPasskey", passkey: 123456 });
+            else if (this.scenario === "enter-pin") pair.subscriber.next({ returnValue: true, request: "enterPinCode" });
+            else if (this.scenario === "enter-passkey") pair.subscriber.next({ returnValue: true, request: "enterPasskey" });
             else this.finishPair(this.scenario !== "pair-error");
           }, this.latency);
           return () => {
