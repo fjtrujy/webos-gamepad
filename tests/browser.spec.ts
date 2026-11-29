@@ -239,3 +239,23 @@ test("read-only capability screen reports battery and LEDs or unavailable metada
   await expect(screen.getByText("No owned battery metadata found")).toBeVisible();
   await expect(screen.getByText(/0 readable LED entries detected/)).toBeVisible();
 });
+
+test("DS3 simulated activation is explicit and distinguishes input from command success", async ({ page }) => {
+  for (const [scenario, outcome] of [
+    ["ds3-inactive", "Simulated control changes observed after activation."],
+    ["ds3-activation-error", "Simulated activation result uncertain. No automatic retry."],
+    ["ds3-no-input", "Simulated command completed, but no control changes observed."]
+  ]) {
+    await page.goto("/?scenario=" + scenario);
+    await page.getByRole("button", { name: "Simulate DS3 activation" }).click();
+    const modal = page.getByRole("region", { name: "DS3 activation simulation" });
+    await modal.getByRole("button", { name: "Prepare simulated activation" }).click();
+    await modal.getByRole("button", { name: "Cancel simulation" }).click();
+    await expect(modal.getByRole("status")).toContainText("Simulation cancelled");
+    await modal.getByRole("button", { name: "Prepare simulated activation" }).click();
+    await modal.getByRole("button", { name: "Confirm simulated activation" }).click();
+    await expect(modal.getByRole("status")).toContainText(outcome);
+    await modal.getByRole("button", { name: "Back to devices" }).click();
+    await expect(modal).toHaveCount(0);
+  }
+});

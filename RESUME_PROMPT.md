@@ -82,6 +82,9 @@ contract and 13 browser tests pass. No TV access while switched off.
 Read-only native API v4 input/capabilities and UI battery/LED inspection
 implemented. 33 contract, 14 browser and 6 macOS C tests pass. Unknown
 metadata is not unsupported hardware; no feedback writes.
+Offline DS3 activation simulation uses injected I/O, explicit confirmation,
+one report attempt, bounded post-state checks, and no automatic retry.
+36 contract and 15 browser tests pass. Production excludes simulation UI.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

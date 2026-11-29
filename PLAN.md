@@ -442,4 +442,17 @@ validation remain pending; do not install without explicit approval.
 - TV is off. Actual sysfs layout, battery accuracy and LED control remain
   hardware validation tasks.
 
+### Offline DS3 activation and recovery simulation
+
+- Added injected activation I/O workflow with explicit confirmation, exact
+  Bluetooth instance and identity revalidation, one activation report and
+  at most eight post-command state samples. Distinguishes uncertain command,
+  no input changes, instance changes, cancellation and observed control
+  changes; never retries a write automatically.
+- Mock-only activation UI exercises inactive DS3, uncertain command and
+  no-input outcomes. Production bundle excludes the simulation component
+  via a compile-time guarded dynamic import; package checks enforce this.
+- 36 contract and 15 browser tests pass, clean typecheck, ARM IPK verified.
+  Live activation and driver recovery remain disabled.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

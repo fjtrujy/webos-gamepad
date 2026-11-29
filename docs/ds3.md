@@ -59,3 +59,11 @@ overwriting evidence. CRC is corruption detection, not authentication.
 The deployment-specific private directory and recovery UI are not wired
 to the production service. Host fixtures test round-trip, corruption,
 permission failure, symlink rejection, and no-overwrite behavior.
+
+Offline activation workflow uses an injected transport and explicit
+confirmation. Before transmitting the known report, it checks the exact
+Bluetooth candidate, conflicts, initial state and fresh inventory. After
+one attempt it samples up to eight times and distinguishes changed input
+from an uncertain command, no input changes, cancellation or identity/
+capability change. No automatic write retry or real transport is provided.
+Only the mock app exposes the simulation; production excludes its UI.

@@ -210,3 +210,10 @@ driver operations and real TV browser/service execution remain pending.
   missing data from zero, and suppress ambiguous battery capacity.
 - Linux sanitizer fixture and ARM package verification passed.
 - Physical capability metadata, LED control and battery accuracy untested.
+
+## DS3 activation simulation (offline)
+
+- 36 contract tests and 15 browser tests pass, ARM IPK verified.
+- Exact-instance checks, cancellation, explicit confirmation, one write
+  attempt, uncertain result, unchanged input and changed capabilities
+  tested. Production package excludes simulation UI. No actual activation.

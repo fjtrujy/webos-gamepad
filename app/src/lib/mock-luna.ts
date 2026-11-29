@@ -2,8 +2,8 @@ import { BehaviorSubject, Observable, Subscriber, map } from "rxjs";
 import { TypeOfDevice, type Device } from "./interfaces/bluetooth-device.interface";
 import type { LunaTransport, NativeInput, PairingEvent } from "./management";
 
-export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey";
-export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey"];
+export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey" | "ds3-inactive" | "ds3-activation-error" | "ds3-no-input";
+export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey", "ds3-inactive", "ds3-activation-error", "ds3-no-input"];
 
 function device(index: number, name: string, paired: boolean, connected: boolean): Device {
   return {
@@ -21,9 +21,11 @@ export class MockLuna implements LunaTransport {
   private watchers = 0;
   private readonly sampleCounts = new Map<string, number>();
   private ds3Reconnected = false;
+  private activated = false;
+  activationAttempts = 0;
 
   constructor(readonly scenario: MockScenario = "default", private readonly latency = 150) {
-    const initial = ["empty", "usb", "stale-cache", "ds3-reconnect", "mixed"].includes(scenario) ? [] : [
+    const initial = ["empty", "usb", "stale-cache", "ds3-reconnect", "mixed", "ds3-inactive", "ds3-activation-error", "ds3-no-input"].includes(scenario) ? [] : [
       device(1, "DualShock 3", true, true),
       device(2, "DualShock 3", true, false),
       device(3, "DualSense", false, false),
@@ -37,6 +39,15 @@ export class MockLuna implements LunaTransport {
   get discoveryActive(): boolean { return this.discovering; }
   simulateDs3Reconnect(): void {
     if (this.scenario === "ds3-reconnect") this.ds3Reconnected = true;
+  }
+  async simulateActivation(input: NativeInput, report: readonly number[]): Promise<void> {
+    if (!["ds3-inactive", "ds3-activation-error", "ds3-no-input"].includes(this.scenario) ||
+        input.bus !== 5 || input.vendor !== 0x054c || input.product !== 0x0268 ||
+        !this.nativeInputs().some(candidate => JSON.stringify(candidate) === JSON.stringify(input)) ||
+        report.join(",") !== "244,66,3,0,0") throw new Error("Unsupported simulation selection");
+    ++this.activationAttempts;
+    if (this.scenario === "ds3-activation-error") throw new Error("Simulated ambiguous activation result");
+    this.activated = this.scenario !== "ds3-no-input";
   }
 
   private fail(errorText: string, errorCode = 1): never {
@@ -81,7 +92,7 @@ export class MockLuna implements LunaTransport {
       ...usb, bus: 5, name: "Reconnected DualShock 3", unique: "02:00:00:00:00:07",
       event: "event17", joystick: "js7", physical: "mock-bt7", sysfs: "/devices/mock/bt7/input/input17"
     }] : [usb];
-    if (this.scenario === "stale-cache") return [{
+    if (["stale-cache", "ds3-inactive", "ds3-activation-error", "ds3-no-input"].includes(this.scenario)) return [{
       ...usb, bus: 5, name: "Legacy Bluetooth DualShock 3",
       unique: "02:00:00:00:00:09", event: "event8", joystick: "js1",
       physical: "mock-bt9", sysfs: "/devices/mock/bt9/input/input8"
@@ -135,7 +146,8 @@ export class MockLuna implements LunaTransport {
       const key = input.unique || input.event;
       const count = this.sampleCounts.get(key) || 0;
       this.sampleCounts.set(key, count + 1);
-      const phase = count % 4;
+      const phase = ["ds3-inactive", "ds3-activation-error", "ds3-no-input"].includes(this.scenario) &&
+        !this.activated ? 0 : count % 4;
       return { returnValue: true,
         buttons: [{ code: 0x130, pressed: phase === 1 }, { code: 0x131, pressed: phase === 2 }],
         axes: [0, 1, 3, 4].map(code => ({
