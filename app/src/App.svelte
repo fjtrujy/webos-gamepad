@@ -10,7 +10,7 @@
   import { reconcileControllers } from "./lib/controller-identity";
   import NativeControllerCard from "./lib/NativeControllerCard.svelte";
   import PlayerProfiles from "./lib/PlayerProfiles.svelte";
-  import { emptyProfiles, loadProfiles, storeProfiles, playerSlot, type Profiles } from "./lib/profiles";
+  import { emptyProfiles, loadProfiles, storeProfiles, playerSlot, profileAddress, type Profiles } from "./lib/profiles";
   import { afterUpdate, onMount } from "svelte";
   import type { Subscription } from "rxjs";
 
@@ -115,7 +115,7 @@
     <DeviceCard device={null} />
     {#each controllers as controller (controller.id)}
       {#if controller.bluetooth}
-        <DeviceCard device={controller.bluetooth} nativeInputs={controller.native} player={playerSlot(profiles, controller)} />
+        <DeviceCard device={controller.bluetooth} nativeInputs={controller.native} player={playerSlot(profiles, controller)} calibrationAddress={profileAddress(controller)} />
       {:else}
         <NativeControllerCard {controller} player={playerSlot(profiles, controller)} />
       {/if}

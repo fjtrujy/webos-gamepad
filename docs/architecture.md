@@ -69,6 +69,11 @@ logical player slots by reported, non-conflicting Bluetooth address. No
 session-only identity is persisted, no slot is silently stolen or released
 on disconnect, and malformed storage requires explicit reset. Preferences
 do not alter actual kernel ordering, physical LEDs or pairing state.
+The tester has optional per-axis centered calibration preview. Settings
+are stored separately in a bounded versioned document, scoped to reported
+controller address, transport, VID/PID/version and axis code. Saved
+calibration is used only when the reported axis range matches; otherwise
+the tester defaults safely. No global input transformation is installed.
 
 ## Native service and package
 

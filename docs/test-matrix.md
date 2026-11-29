@@ -163,3 +163,11 @@ driver operations and real TV browser/service execution remain pending.
   subsequent controller tester verified. No physical pairing claim.
 - Production IPK passes ABI/legacy JS/service smoke checks and excludes
   the simulated unplug control. Actual target runtime remains pending.
+- Hosted reconnect CI run 46314148994 passed.
+
+## Calibration preview
+
+- 27 contract and 11 browser tests passed; typecheck 0 errors/warnings.
+- Asymmetric normalization, center/deadzone/inversion, mismatched ranges,
+  clamping, scoped storage, malformed storage and session-only preview
+  exercised. ARM IPK checks passed. No native remapping or TV test.

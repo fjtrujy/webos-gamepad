@@ -155,3 +155,33 @@ test("guided DS3 reconnect observes a native-only candidate without pairing or d
   await card.getByRole("button", { name: "Test input" }).click();
   await expect(page.getByRole("region", { name: "Controller input tester" }).getByRole("status")).toContainText("Control changes observed");
 });
+
+test("axis calibration previews and saves only the selected identified controller", async ({ page }) => {
+  await page.goto("/?scenario=four");
+  const card = page.getByRole("group", { name: "DualShock 3 02:00:00:00:00:01" });
+  await expect(card).toContainText("Native input present");
+  await card.click();
+  await card.getByRole("button", { name: "Test input" }).click();
+  const tester = page.getByRole("region", { name: "Controller input tester" });
+  await tester.getByRole("button", { name: "Calibrate X", exact: true }).click();
+  const preview = tester.getByRole("region", { name: "Axis calibration preview" });
+  await preview.getByRole("button", { name: "Increase deadzone" }).click();
+  await preview.getByRole("button", { name: "Invert axis" }).click();
+  await preview.getByRole("button", { name: "Save calibration" }).click();
+  await expect(preview.getByText("Calibration saved")).toBeVisible();
+  await page.reload();
+  await expect(card).toContainText("Native input present");
+  await card.click();
+  await card.getByRole("button", { name: "Test input" }).click();
+  await tester.getByRole("button", { name: "Calibrate X", exact: true }).click();
+  await expect(preview.getByText("Saved calibration loaded")).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Invert axis" })).toHaveAttribute("aria-pressed", "true");
+  await expect(preview.getByText(/Deadzone: 5%/)).toBeVisible();
+  await preview.getByRole("button", { name: "Remove saved calibration" }).click();
+  await expect(preview.getByText("Saved calibration removed")).toBeVisible();
+  await page.goto("/?scenario=usb");
+  await page.getByRole("group", { name: "Native USB DualShock 3" }).getByRole("button", { name: "Test input" }).click();
+  await tester.getByRole("button", { name: "Calibrate X", exact: true }).click();
+  await expect(preview.getByText(/Session preview only/)).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Save calibration" })).toHaveCount(0);
+});

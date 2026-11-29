@@ -63,6 +63,9 @@ Guided DS3 reconnect observation uses a bounded, cancellable native
 inventory poll; 25 contract and 10 browser tests passed. No discovery or
 write is initiated; next implement verified host comparison and write
 adapter only after physical read-only inspection is validated.
+User confirmed TV is off; do not attempt SSH/deployment. Offline tester
+calibration preview and scoped persistence implemented; 27 contract and
+11 browser tests passed, package verified. No system-wide remapping.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

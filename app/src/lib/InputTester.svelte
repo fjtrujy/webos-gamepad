@@ -3,10 +3,54 @@
   import { closeModal } from "svelte-modals";
   import { manager, isMock } from "./backend";
   import { errorMessage, type NativeInput } from "./management";
-  import { axisName, axisPercent, stateChanged, type InputSnapshot } from "./input-state";
+  import { axisName, axisPercent, stateChanged, type InputSnapshot, type InputAxis } from "./input-state";
+  import { calibratedValue, calibrationKey, compatibleCalibration, defaultCalibration, loadCalibrations,
+    saveCalibration, validCalibration, type AxisCalibration } from "./calibration";
 
   export let input: NativeInput;
   export let alternatives: NativeInput[] = [];
+  export let calibrationAddress: string | undefined = undefined;
+  let selectedCode: number | undefined;
+  let calibration: AxisCalibration | undefined;
+  let calibrationMessage = "";
+  let calibrationError = "";
+  $: selectedAxis = state?.axes.find(axis => axis.code === selectedCode);
+  $: key = selectedCode === undefined ? undefined : calibrationKey(input, calibrationAddress, selectedCode);
+  $: preview = selectedAxis && calibration && compatibleCalibration(selectedAxis, calibration) ?
+    calibratedValue(selectedAxis, calibration) : undefined;
+  function chooseAxis(axis: InputAxis) {
+    selectedCode = axis.code;
+    calibration = defaultCalibration(axis);
+    calibrationMessage = "";
+    calibrationError = "";
+    try {
+      const id = calibrationKey(input, calibrationAddress, axis.code);
+      if (id) {
+        const saved = loadCalibrations(window.localStorage).entries.find(entry => entry.key === id);
+        if (saved && compatibleCalibration(axis, saved.settings)) {
+          calibration = saved.settings;
+          calibrationMessage = "Saved calibration loaded";
+        } else if (saved) calibrationError = "Saved calibration range differs; preview uses default settings.";
+      }
+    } catch (failure) { calibrationError = errorMessage(failure); }
+  }
+  function changeCalibration(change: Partial<AxisCalibration>) {
+    if (!calibration || !selectedAxis || !compatibleCalibration(selectedAxis, calibration)) return;
+    const next = { ...calibration, ...change };
+    if (!validCalibration(next)) { calibrationError = "Center must be strictly inside the axis range."; return; }
+    calibration = next;
+    calibrationError = "";
+    calibrationMessage = "Unsaved preview";
+  }
+  function persistCalibration(remove = false) {
+    if (!key || !calibration || !selectedAxis || !compatibleCalibration(selectedAxis, calibration)) return;
+    try {
+      saveCalibration(window.localStorage, key, remove ? undefined : calibration);
+      if (remove) calibration = defaultCalibration(selectedAxis);
+      calibrationMessage = remove ? "Saved calibration removed" : "Calibration saved";
+      calibrationError = "";
+    } catch (failure) { calibrationError = errorMessage(failure); }
+  }
   let state: InputSnapshot;
   let error = "";
   let changed = false;
@@ -15,7 +59,10 @@
   let timer: ReturnType<typeof setTimeout>;
   let running = false;
   let generation = 0;
-  function reset() { state = undefined; changed = false; samples = 0; error = ""; }
+  function reset() {
+    state = undefined; changed = false; samples = 0; error = "";
+    selectedCode = undefined; calibration = undefined; calibrationMessage = ""; calibrationError = "";
+  }
   async function sample() {
     if (!alive || running || document.hidden) return;
     const token = generation;
@@ -97,9 +144,37 @@
             <span style={"width:" + axisPercent(axis) + "%"} />
           </div>
           <span>{axis.value} / [{axis.minimum}, {axis.maximum}]</span>
+          {#if defaultCalibration(axis)}
+            <button class="focusable" on:click={() => chooseAxis(axis)}>Calibrate {axisName(axis.code)}</button>
+          {/if}
         </div>
       {/each}
     </div>
+    {#if selectedAxis && calibration}
+      <section class="calibration" aria-label="Axis calibration preview">
+        <h2>Calibration preview · {axisName(selectedAxis.code)}</h2>
+        <p>For centered axes only. These settings affect this tester preview, not native games or the operating system.</p>
+        {#if preview !== undefined}
+          <p>Normalized value: {preview.toFixed(3)} · Center: {calibration.center} · Deadzone: {calibration.deadzone}%</p>
+          <div class="buttons">
+            <button class="focusable" on:click={() => changeCalibration({ center: selectedAxis.value })}>Capture center</button>
+            <button class="focusable" on:click={() => changeCalibration({ deadzone: Math.max(0, calibration.deadzone - 5) })}>Decrease deadzone</button>
+            <button class="focusable" on:click={() => changeCalibration({ deadzone: Math.min(50, calibration.deadzone + 5) })}>Increase deadzone</button>
+            <button class="focusable" aria-pressed={calibration.inverted} on:click={() => changeCalibration({ inverted: !calibration.inverted })}>Invert axis</button>
+            <button class="focusable" on:click={() => { calibration = defaultCalibration(selectedAxis); calibrationMessage = "Unsaved preview"; calibrationError = ""; }}>Reset preview</button>
+            {#if key}
+              <button class="focusable" on:click={() => persistCalibration()}>Save calibration</button>
+              <button class="focusable" on:click={() => persistCalibration(true)}>Remove saved calibration</button>
+            {/if}
+          </div>
+          {#if !key}<p>Session preview only: no reliable persistent identity for this interface.</p>{/if}
+        {:else}
+          <p role="alert">Axis range changed. Select the axis again before calibrating.</p>
+        {/if}
+        {#if calibrationMessage}<p>{calibrationMessage}</p>{/if}
+        {#if calibrationError}<p role="alert">{calibrationError}</p>{/if}
+      </section>
+    {/if}
   {:else}
     <p>Reading selected controller…</p>
   {/if}
@@ -119,4 +194,5 @@
   .axis { width: 40%; margin: 8px; padding: 10px; background: #37474f; }
   .track { height: 14px; background: #263238; margin: 8px 0; }
   .track span { display: block; height: 100%; background: #77c8ff; }
+  .calibration { background: #37474f; padding: 16px; margin: 12px 0; }
 </style>

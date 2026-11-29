@@ -364,4 +364,17 @@ validation remain pending; do not install without explicit approval.
   No production simulation controls. Real host adapter comparison,
   pairing writes and physical input tests remain pending.
 
+### Offline calibration preview
+
+- User confirmed TV is switched off; do not contact it during offline work.
+- Guided reconnect commit 3e26e76 passed hosted CI run 46314148994.
+- Tester supports explicit centered-axis preview, capture center, 0-50%
+  deadzone, inversion, normalization with separate positive/negative spans
+  and clamping. Raw Linux values remain visible. Address-identified
+  non-conflicting interfaces can save versioned settings scoped to
+  address, transport, model, version and axis; unidentifiable interfaces
+  use session-only preview. Changed axis ranges reject saved settings.
+- 27 contract tests, 11 browser tests, clean typecheck and verified ARM
+  IPK. No virtual devices, global remapping or physical calibration claim.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

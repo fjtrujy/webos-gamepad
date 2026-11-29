@@ -14,6 +14,7 @@
   export let device: Device;
   export let nativeInputs: NativeInput[] = [];
   export let player: number | undefined = undefined;
+  export let calibrationAddress: string | undefined = undefined;
   $: ds3 = nativeInputs.find(isUsbDs3);
   let showMenu = false;
   let busy = false;
@@ -65,7 +66,7 @@
 
   function testInput(event: MouseEvent) {
     event.stopPropagation();
-    if (nativeInputs.length) openModal(InputTester, { input: nativeInputs[0], alternatives: nativeInputs });
+    if (nativeInputs.length) openModal(InputTester, { input: nativeInputs[0], alternatives: nativeInputs, calibrationAddress });
   }
 
   async function unpair(event: MouseEvent) {
