@@ -171,3 +171,11 @@ driver operations and real TV browser/service execution remain pending.
 - Asymmetric normalization, center/deadzone/inversion, mismatched ranges,
   clamping, scoped storage, malformed storage and session-only preview
   exercised. ARM IPK checks passed. No native remapping or TV test.
+
+## DS3 backup library (offline)
+
+- macOS CTest 5/5; Debian GCC ASan/UBSan backup fixture passed.
+- Backup binary codec rejects every single-byte mutation and truncated
+  records; POSIX storage verifies private directory, no overwrite and
+  symlink rejection. ARM cross-build passes. The storage library is
+  not linked into an operational hardware-write endpoint.

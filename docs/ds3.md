@@ -42,3 +42,15 @@ behavior, handle clone uncertainty, persist backups safely, and verify adapter
 selection and actual LS2/runtime before enabling writes. No global Bluetooth
 security relaxation or generic driver workaround is included. This is not a
 hardware support claim or an operational pairing endpoint.
+
+The native backup library implements the storage portion independently of
+hardware. A 26-byte record contains a version marker, controller identity,
+previous host (including zero), intended host and CRC-32. Decoding validates
+the record but never creates a prepared transaction. A POSIX adapter accepts
+an already opened directory FD, requires owner-only permissions, uses
+exclusive 0600 file creation without symlinks, then syncs the file and
+directory. A duplicate or incomplete backup blocks the operation rather than
+overwriting evidence. CRC is corruption detection, not authentication.
+The deployment-specific private directory and recovery UI are not wired
+to the production service. Host fixtures test round-trip, corruption,
+permission failure, symlink rejection, and no-overwrite behavior.

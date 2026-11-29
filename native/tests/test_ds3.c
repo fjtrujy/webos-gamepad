@@ -13,6 +13,7 @@ static const gp_bt_address new_host = {{2, 0, 0, 0, 0, 3}};
 typedef struct {
     gp_bt_address controller, host;
     bool supported, backup_ok, ignore_write, disconnect_on_write, swap_on_backup;
+    bool change_host_on_backup, fail_write, disconnect_after_f2, malformed_f5;
     unsigned reads, writes, backups;
 } fixture;
 
@@ -30,11 +31,13 @@ static int get(void *context, uint8_t id, uint8_t *data, size_t size)
     fixture *f = context;
     f->reads++;
     CHECK(data[0] == id);
-    if (id == 0xf2 && size == GP_DS3_F2_LENGTH)
+    if (id == 0xf2 && size == GP_DS3_F2_LENGTH) {
         memcpy(data + 4, f->controller.bytes, 6);
-    else if (id == 0xf5 && size == GP_DS3_F5_LENGTH)
+        if (f->disconnect_after_f2) f->supported = false;
+    } else if (id == 0xf5 && size == GP_DS3_F5_LENGTH) {
         memcpy(data + 2, f->host.bytes, 6);
-    else
+        if (f->malformed_f5) return (int)size - 1;
+    } else
         return -1;
     return (int)size;
 }
@@ -48,7 +51,7 @@ static int set(void *context, const uint8_t *data, size_t size)
         memcpy(f->host.bytes, data + 2, 6);
     if (f->disconnect_on_write)
         f->supported = false;
-    return (int)size;
+    return f->fail_write ? -1 : (int)size;
 }
 
 static bool backup(void *context, const gp_ds3_pair_plan *plan)
@@ -58,6 +61,8 @@ static bool backup(void *context, const gp_ds3_pair_plan *plan)
     CHECK(memcmp(plan->previous_host.bytes, f->host.bytes, 6) == 0);
     if (f->swap_on_backup)
         f->controller.bytes[5]++;
+    if (f->change_host_on_backup)
+        f->host.bytes[5]++;
     return f->backup_ok;
 }
 
@@ -109,6 +114,18 @@ int main(void)
     CHECK(gp_ds3_commit(&io, &plan, true) == GP_DS3_WRITE_UNCERTAIN && f.writes == 1);
     f = fresh(); f.supported = false;
     CHECK(gp_ds3_prepare(&io, &new_host, &plan) == GP_DS3_UNSUPPORTED && f.reads == 0);
+    f = fresh(); f.disconnect_after_f2 = true;
+    CHECK(gp_ds3_prepare(&io, &new_host, &plan) == GP_DS3_CHANGED && f.reads == 1 && f.writes == 0);
+    f = fresh(); f.malformed_f5 = true;
+    CHECK(gp_ds3_prepare(&io, &new_host, &plan) == GP_DS3_READ_FAILED && !plan.prepared);
+    f = fresh(); f.change_host_on_backup = true;
+    CHECK(gp_ds3_prepare(&io, &new_host, &plan) == GP_DS3_OK);
+    CHECK(gp_ds3_commit(&io, &plan, true) == GP_DS3_CHANGED && f.writes == 0);
+    f = fresh(); f.fail_write = true;
+    CHECK(gp_ds3_prepare(&io, &new_host, &plan) == GP_DS3_OK);
+    CHECK(gp_ds3_commit(&io, &plan, true) == GP_DS3_OK && f.writes == 1);
+    f = fresh();
+    CHECK(gp_ds3_prepare(&io, &controller, &plan) == GP_DS3_INVALID && !plan.prepared && f.writes == 0);
     puts("DS3 report and pairing transaction tests passed");
     return 0;
 }

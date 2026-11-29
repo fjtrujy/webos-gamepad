@@ -66,6 +66,10 @@ adapter only after physical read-only inspection is validated.
 User confirmed TV is off; do not attempt SSH/deployment. Offline tester
 calibration preview and scoped persistence implemented; 27 contract and
 11 browser tests passed, package verified. No system-wide remapping.
+DS3 backup library implements versioned CRC records and private exclusive
+file creation with durable sync; macOS CTest 5/5, Debian sanitizer
+backup fixture and ARM cross-build pass. Still no production pairing
+write endpoint or TV deployment.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

@@ -377,4 +377,19 @@ validation remain pending; do not install without explicit approval.
 - 27 contract tests, 11 browser tests, clean typecheck and verified ARM
   IPK. No virtual devices, global remapping or physical calibration claim.
 
+### Offline DS3 backup storage
+
+- Added fixed-version 26-byte DS3 host backup records with CRC-32 and
+  strict decoding; decoding cannot authorize a transaction. POSIX storage
+  accepts a private directory FD, exclusive 0600 creation, file/directory
+  fsync, no overwrite, no symlink following. Partial/duplicate backup
+  remains evidence and blocks subsequent writes pending recovery.
+- Native fixtures exercise corruption, truncation, permissions, symlink,
+  duplicate writes and durable readback; transaction fixtures add
+  disconnect between reads, malformed F5, host change after backup and
+  ambiguous write return with successful readback.
+- Portable macOS CTest 5/5, Debian sanitizer backup fixture and ARM
+  cross-build passed. No production service write or backup endpoint.
+  Directory selection and recovery still require target verification.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.
