@@ -34,10 +34,10 @@ function snapshotArgs(payload: Record<string, unknown> | undefined): string[] | 
 export function registerInventoryService(service: InventoryRegistrar, run: RunInventory, sample: RunSnapshot): void {
   let busy = false;
   service.register("health", message => {
-    message.respond({ returnValue: true, apiVersion: 3, readOnly: true });
+    message.respond({ returnValue: true, apiVersion: 4, readOnly: true });
   });
 
-  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3"): void {
+  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities"): void {
     if (busy) {
       message.respond({ returnValue: false, errorCode: 2, errorText: "Inventory already running" });
       return;
@@ -67,7 +67,13 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
             !Array.isArray(result.axes) || result.axes.length > 64 : mode === "ds3" ?
             !address(result.controllerAddress) || result.controllerAddress === "00:00:00:00:00:00" ||
             result.controllerAddress === "FF:FF:FF:FF:FF:FF" ||
-            !address(result.previousHost) || result.writeEnabled !== false :
+            !address(result.previousHost) || result.writeEnabled !== false : mode === "capabilities" ?
+            typeof result.batteryPresent !== "boolean" ||
+            !(result.capacity === null || (isU16(result.capacity) && result.capacity <= 100)) ||
+            typeof result.charge !== "string" ||
+            ["unknown", "charging", "discharging", "full", "not-charging"].indexOf(result.charge) < 0 ||
+            (!result.batteryPresent && (result.capacity !== null || result.charge !== "unknown")) ||
+            !isU16(result.ledCount) || result.ledCount > 256 || result.writeEnabled !== false :
             !Array.isArray(result.devices) || result.devices.length > 64)
           throw new Error("Invalid native result");
       } catch (_) {
@@ -122,5 +128,18 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
     }
     args[0] = "--ds3-inspect";
     invoke(message, done => sample(args, done), "ds3");
+  });
+  service.register("input/capabilities", message => {
+    if (message.sender !== APP_ID) {
+      message.respond({ returnValue: false, errorCode: 6, errorText: "Controller capabilities caller not authorized" });
+      return;
+    }
+    const args = !message.isSubscription && snapshotArgs(message.payload);
+    if (!args) {
+      message.respond({ returnValue: false, errorCode: 1, errorText: "Invalid controller selection" });
+      return;
+    }
+    args[0] = "--capabilities";
+    invoke(message, done => sample(args, done), "capabilities");
   });
 }

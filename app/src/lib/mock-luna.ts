@@ -111,12 +111,20 @@ export class MockLuna implements LunaTransport {
   }
 
   async request<T>(method: string, parameters: Record<string, unknown> = {}): Promise<T> {
-    if (method === "input/snapshot" || method === "ds3/inspect") {
+    if (method === "input/snapshot" || method === "ds3/inspect" || method === "input/capabilities") {
       const input = this.nativeInputs().find(d => d.event === parameters.event &&
         d.bus === parameters.bus && d.vendor === parameters.vendor && d.product === parameters.product &&
         d.version === parameters.version && d.name === parameters.name && d.unique === parameters.unique &&
         d.physical === parameters.physical && d.sysfs === parameters.sysfs);
       if (!input || this.scenario === "native-error") return this.fail("Controller no longer available", 5);
+      if (method === "input/capabilities") {
+        const battery = input.bus === 5 || input.vendor === 0x054c;
+        return { returnValue: true, batteryPresent: battery,
+          capacity: battery ? (input.bus === 3 ? 67 : 84) : null,
+          charge: battery ? (input.bus === 3 ? "charging" : "discharging") : "unknown",
+          ledCount: input.vendor === 0x054c && input.product === 0x0268 ? 4 : 0,
+          writeEnabled: false } as unknown as T;
+      }
       if (method === "ds3/inspect") {
         if (input.bus !== 3 || input.vendor !== 0x054c || input.product !== 0x0268)
           return this.fail("Unsupported USB controller");

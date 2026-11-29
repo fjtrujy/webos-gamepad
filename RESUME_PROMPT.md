@@ -79,6 +79,9 @@ and diagnostics (DS4, DualSense, Xbox USB, Switch Pro, generic). 29
 contract and 12 browser tests pass, no hardware claims.
 Standard Bluetooth PIN/passkey entry and keypad now implemented; 31
 contract and 13 browser tests pass. No TV access while switched off.
+Read-only native API v4 input/capabilities and UI battery/LED inspection
+implemented. 33 contract, 14 browser and 6 macOS C tests pass. Unknown
+metadata is not unsupported hardware; no feedback writes.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

@@ -7,6 +7,7 @@ import { axisPercent, stateChanged, validSnapshot } from "../app/src/lib/input-s
 import { observeDs3 } from "../app/src/lib/ds3-observation";
 import { compareHost, parseAdapterStatus } from "../app/src/lib/adapter-status";
 import { controllerFamily } from "../app/src/lib/controller-family";
+import { validCapabilities } from "../app/src/lib/capabilities";
 
 test("correlates exact addresses, preserves unknown identical USB pads", async () => {
   const manager = new BluetoothGamepadManager(new MockLuna("four"));
@@ -104,4 +105,17 @@ test("mixed controller families use reported IDs and never infer Xbox Bluetooth 
     expect(validSnapshot(await manager.sampleInput(input))).toBe(true);
     expect(stateChanged(await manager.sampleInput(input), await manager.sampleInput(input))).toBe(true);
   }
+});
+
+test("controller capability metadata distinguishes absent data and real zero capacity", async () => {
+  const manager = new BluetoothGamepadManager(new MockLuna("mixed"));
+  const inputs = await manager.listNativeInputs();
+  const ds4 = await manager.readCapabilities(inputs[0]);
+  const xbox = await manager.readCapabilities(inputs[2]);
+  expect(ds4).toMatchObject({ batteryPresent: true, capacity: 84, writeEnabled: false });
+  expect(xbox).toEqual({ batteryPresent: false, capacity: null, charge: "unknown", ledCount: 0, writeEnabled: false });
+  expect(validCapabilities({ ...ds4, capacity: 0 })).toBe(true);
+  expect(validCapabilities({ ...xbox, capacity: 0 })).toBe(false);
+  expect(validCapabilities({ ...ds4, ledCount: -1 })).toBe(false);
+  await expect(manager.readCapabilities({ ...inputs[0], event: "event99" })).rejects.toBeDefined();
 });

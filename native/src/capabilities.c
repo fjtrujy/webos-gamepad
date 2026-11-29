@@ -1,0 +1,157 @@
+#define _DARWIN_C_SOURCE
+#define _XOPEN_SOURCE 700
+#include "gamepad/capabilities.h"
+#include <dirent.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+
+static bool component(const char *name)
+{
+    return name && *name && strcmp(name, ".") && strcmp(name, "..") &&
+        !strchr(name, '/') && strlen(name) <= 255;
+}
+
+static bool parent_path(const gp_device *device, char *out, size_t size)
+{
+    const char *suffix, *p;
+    size_t n;
+    if (!device || (device->bus != 3 && device->bus != 5) ||
+        !memchr(device->sysfs, 0, sizeof(device->sysfs)) ||
+        strncmp(device->sysfs, "/devices/", 9) ||
+        strstr(device->sysfs, "/../") || strstr(device->sysfs, "/./") ||
+        strstr(device->sysfs, "//"))
+        return false;
+    suffix = strstr(device->sysfs, "/input/input");
+    if (!suffix || !suffix[12])
+        return false;
+    for (p = suffix + 12; *p; ++p)
+        if (*p < '0' || *p > '9') return false;
+    n = (size_t)(suffix - device->sysfs);
+    if (n >= size) return false;
+    memcpy(out, device->sysfs, n);
+    out[n] = 0;
+    return true;
+}
+
+/* Only exact, direct instance-owned class children; never traverse another
+ * HID parent, USB sibling, system battery, or an arbitrary symlink. */
+static bool owned_child(const char *resolved, const char *parent, const char *kind)
+{
+    size_t n = strlen(parent), k = strlen(kind);
+    return !strncmp(resolved, parent, n) && resolved[n] == '/' &&
+        !strncmp(resolved + n + 1, kind, k) && resolved[n + 1 + k] == '/' &&
+        component(resolved + n + k + 2);
+}
+
+static bool attribute(const char *dir, const char *name, char *out, size_t size)
+{
+    char path[PATH_MAX], resolved[PATH_MAX];
+    FILE *file;
+    size_t n;
+    if (snprintf(path, sizeof(path), "%s/%s", dir, name) >= (int)sizeof(path) ||
+        !realpath(path, resolved) || strcmp(path, resolved)) return false;
+    file = fopen(path, "r");
+    if (!file) return false;
+    n = fread(out, 1, size - 1, file);
+    if (ferror(file) || fgetc(file) != EOF || !n || memchr(out, 0, n)) {
+        fclose(file);
+        return false;
+    }
+    fclose(file);
+    if (out[n - 1] == '\n') --n;
+    out[n] = 0;
+    return n > 0;
+}
+
+static int number(const char *text, int max)
+{
+    unsigned long value;
+    const char *p;
+    if (!*text) return -1;
+    for (p = text; *p; ++p) if (*p < '0' || *p > '9') return -1;
+    errno = 0;
+    value = strtoul(text, NULL, 10);
+    return errno || value > (unsigned long)max ? -1 : (int)value;
+}
+
+static gp_charge_status charge(const char *text)
+{
+    if (!strcmp(text, "Charging")) return GP_CHARGE_CHARGING;
+    if (!strcmp(text, "Discharging")) return GP_CHARGE_DISCHARGING;
+    if (!strcmp(text, "Full")) return GP_CHARGE_FULL;
+    if (!strcmp(text, "Not charging")) return GP_CHARGE_NOT_CHARGING;
+    return GP_CHARGE_UNKNOWN;
+}
+
+static bool scan(const char *root, const char *parent, const char *kind, gp_capabilities *out)
+{
+    char dir[PATH_MAX], link[PATH_MAX], resolved[PATH_MAX], buf[64];
+    struct dirent *entry;
+    unsigned visited = 0, batteries = 0;
+    bool battery = !strcmp(kind, "power_supply"), ok = true;
+    DIR *d;
+    if (snprintf(dir, sizeof(dir), "%s/class/%s", root, kind) >= (int)sizeof(dir))
+        return false;
+    d = opendir(dir);
+    if (!d) return errno == ENOENT;
+    for (;;) {
+        errno = 0;
+        entry = readdir(d);
+        if (!entry) { if (errno) ok = false; break; }
+        if (++visited > 256) { ok = false; break; }
+        if (!component(entry->d_name) ||
+            snprintf(link, sizeof(link), "%s/%s", dir, entry->d_name) >= (int)sizeof(link) ||
+            !realpath(link, resolved) || !owned_child(resolved, parent, kind))
+            continue;
+        if (battery) {
+            if (!attribute(resolved, "type", buf, sizeof(buf)) || strcmp(buf, "Battery")) continue;
+            ++batteries;
+            out->battery_present = true;
+            out->capacity = attribute(resolved, "capacity", buf, sizeof(buf)) ? number(buf, 100) : -1;
+            out->charge = attribute(resolved, "status", buf, sizeof(buf)) ? charge(buf) : GP_CHARGE_UNKNOWN;
+        } else {
+            int max, current;
+            max = attribute(resolved, "max_brightness", buf, sizeof(buf)) ? number(buf, INT_MAX) : -1;
+            current = attribute(resolved, "brightness", buf, sizeof(buf)) ? number(buf, INT_MAX) : -1;
+            if (max > 0 && current >= 0 && current <= max) ++out->leds;
+        }
+    }
+    closedir(d);
+    if (batteries > 1) { out->capacity = -1; out->charge = GP_CHARGE_UNKNOWN; }
+    return ok;
+}
+
+gp_snapshot_result gp_read_capabilities(const char *root, const gp_device *device, gp_capabilities *out)
+{
+    char relative[GP_SYSFS_SIZE], expected[PATH_MAX], parent[PATH_MAX], canonical[PATH_MAX];
+    gp_capabilities caps = {-1, GP_CHARGE_UNKNOWN, 0, false};
+    if (!root || !out || !parent_path(device, relative, sizeof(relative)))
+        return GP_SNAPSHOT_UNSUPPORTED;
+    if (!realpath(root, canonical) ||
+        snprintf(expected, sizeof(expected), "%s%s", canonical, relative) >= (int)sizeof(expected) ||
+        !realpath(expected, parent) || strcmp(expected, parent))
+        return GP_SNAPSHOT_GONE;
+    if (!scan(canonical, parent, "power_supply", &caps) ||
+        !scan(canonical, parent, "leds", &caps))
+        return GP_SNAPSHOT_IO;
+    if (!realpath(expected, canonical) || strcmp(canonical, parent))
+        return GP_SNAPSHOT_GONE;
+    *out = caps;
+    return GP_SNAPSHOT_OK;
+}
+
+bool gp_capabilities_json(FILE *out, const gp_capabilities *caps)
+{
+    const char *names[] = {"unknown", "charging", "discharging", "full", "not-charging"};
+    if (!out || !caps || caps->capacity < -1 || caps->capacity > 100 ||
+        (unsigned)caps->charge >= sizeof(names) / sizeof(names[0]) || caps->leds > 256)
+        return false;
+    fprintf(out, "{\"returnValue\":true,\"batteryPresent\":%s,\"capacity\":",
+        caps->battery_present ? "true" : "false");
+    if (caps->capacity < 0) fputs("null", out); else fprintf(out, "%d", caps->capacity);
+    fprintf(out, ",\"charge\":\"%s\",\"ledCount\":%u,\"writeEnabled\":false}\n",
+        names[caps->charge], caps->leds);
+    return !ferror(out);
+}

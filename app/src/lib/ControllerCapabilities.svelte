@@ -1,0 +1,46 @@
+<script lang="ts">
+  import { onMount, onDestroy } from "svelte";
+  import { closeModal } from "svelte-modals";
+  import { manager, isMock } from "./backend";
+  import { errorMessage, type NativeInput } from "./management";
+  import type { Capabilities } from "./capabilities";
+  export let input: NativeInput;
+  let caps: Capabilities;
+  let error = "";
+  let busy = false;
+  let alive = false;
+  async function refresh() {
+    if (busy || !alive) return;
+    busy = true; caps = undefined; error = "";
+    try { const result = await manager.readCapabilities(input); if (alive) caps = result; }
+    catch (failure) { if (alive) error = errorMessage(failure); }
+    finally { if (alive) busy = false; }
+  }
+  onMount(() => { alive = true; void refresh(); });
+  onDestroy(() => { alive = false; });
+  function back(event: KeyboardEvent) {
+    if (event.key === "Escape" || event.keyCode === 461) { event.preventDefault(); closeModal(); }
+  }
+</script>
+<section class="capabilities focusableArea" aria-label="Controller capabilities">
+  <h1>{input.name} capabilities</h1>
+  {#if isMock}<p>Simulated battery and LED metadata</p>{/if}
+  <p>Read-only metadata from the selected native device. Missing entries do not prove that the hardware lacks a feature.</p>
+  <button class="focusable" on:click={() => closeModal()}>Back to devices</button>
+  <button class="focusable" aria-disabled={busy} on:click={refresh}>{busy ? "Reading" : "Refresh"}</button>
+  {#if error}<p role="alert">{error}</p>
+  {:else if caps}
+    <h2>Battery</h2>
+    <p>{caps.batteryPresent ? (caps.capacity === null ? "Capacity unavailable" : caps.capacity + "%") : "No owned battery metadata found"}</p>
+    {#if caps.batteryPresent}<p>Charge status: {caps.charge}</p>{/if}
+    <h2>LEDs</h2>
+    <p>{caps.ledCount} readable LED entries detected. Player assignment and LED writes are not enabled.</p>
+    <p>Rumble and other feedback have not been verified.</p>
+  {:else}<p>Reading selected controller capabilities…</p>{/if}
+</section>
+<svelte:window on:keydown={back} />
+<style>
+  .capabilities { position: absolute; z-index: 99999; inset: 0; top: 0; left: 0; right: 0; bottom: 0;
+    padding: 5vh 7vw; overflow: auto; color: #eee; background: #263238; text-align: left; }
+  button { color: #eee; background: #37474f; margin: 4px; }
+</style>

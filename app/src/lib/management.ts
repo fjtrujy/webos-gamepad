@@ -2,6 +2,7 @@ import { Observable, firstValueFrom, map, take, timeout } from "rxjs";
 import type { Device } from "./interfaces/bluetooth-device.interface";
 import { validSnapshot, type InputSnapshot } from "./input-state";
 import { parseAdapterStatus, type AdapterStatus } from "./adapter-status";
+import { validCapabilities, type Capabilities } from "./capabilities";
 
 export interface LunaTransport {
   request<T>(method: string, parameters?: Record<string, unknown>): Promise<T>;
@@ -61,6 +62,7 @@ export interface GamepadManager {
   watchDevices(): Observable<Device[]>;
   listNativeInputs(): Promise<NativeInput[]>;
   sampleInput(input: NativeInput): Promise<InputSnapshot>;
+  readCapabilities(input: NativeInput): Promise<Capabilities>;
   inspectDs3(input: NativeInput): Promise<Ds3Inspection>;
   watchConnection(address: string): Observable<HidStatus>;
   startDiscovery(): Promise<void>;
@@ -144,6 +146,13 @@ export class BluetoothGamepadManager implements GamepadManager {
     const result = checked(await this.nativeLuna.request<LunaResult & InputSnapshot>("input/snapshot", selection(input)));
     if (!validSnapshot(result)) throw new Error("Invalid controller snapshot");
     return { buttons: result.buttons, axes: result.axes };
+  }
+
+  async readCapabilities(input: NativeInput): Promise<Capabilities> {
+    const result = checked(await this.nativeLuna.request<LunaResult & Capabilities>("input/capabilities", selection(input)));
+    if (!validCapabilities(result)) throw new Error("Invalid controller capabilities");
+    const { batteryPresent, capacity, charge, ledCount, writeEnabled } = result;
+    return { batteryPresent, capacity, charge, ledCount, writeEnabled };
   }
 
   async inspectDs3(input: NativeInput): Promise<Ds3Inspection> {

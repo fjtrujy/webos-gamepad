@@ -10,6 +10,7 @@
   import { errorMessage, isUsbDs3, type HidStatus, type NativeInput } from "./management";
   import InputTester from "./InputTester.svelte";
   import Ds3Inspection from "./Ds3Inspection.svelte";
+  import ControllerCapabilities from "./ControllerCapabilities.svelte";
 
   export let device: Device;
   export let nativeInputs: NativeInput[] = [];
@@ -131,6 +132,7 @@
 
       <button tabindex="0" class="focusable" on:click={unpair} aria-disabled={busy}>Unpair</button>
       {#if nativeInputs.length}<button class="focusable" on:click={testInput}>Test input</button>{/if}
+      {#if nativeInputs.length}<button class="focusable" on:click={event => { event.stopPropagation(); openModal(ControllerCapabilities, { input: nativeInputs[0] }); }}>Capabilities</button>{/if}
       {#if ds3}<button class="focusable" on:click={event => { event.stopPropagation(); openModal(Ds3Inspection, { input: ds3 }); }}>Inspect USB pairing</button>{/if}
     </div>
   {/if}

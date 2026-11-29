@@ -201,3 +201,12 @@ driver operations and real TV browser/service execution remain pending.
 - Numeric keypad, leading zeroes, valid/invalid codes, pairing completion
   and rejected PIN tested via mock. ARM IPK verified; retail runtime
   not yet verified.
+
+## Battery and LED metadata (offline)
+
+- 33 contract tests, 14 browser tests and macOS CTest 6/6 passed.
+- POSIX fixtures with Linux-style sysfs class links exclude unrelated
+  batteries, reject malformed capacity and attribute symlinks, distinguish
+  missing data from zero, and suppress ambiguous battery capacity.
+- Linux sanitizer fixture and ARM package verification passed.
+- Physical capability metadata, LED control and battery accuracy untested.

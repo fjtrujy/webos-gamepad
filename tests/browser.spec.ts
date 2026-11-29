@@ -224,3 +224,18 @@ test("PIN keypad and six-digit passkey entry complete standard pairing", async (
   await page.getByRole("button", { name: "Submit code" }).click();
   await expect(page.getByText("Successfully paired DualSense!")).toBeVisible();
 });
+
+test("read-only capability screen reports battery and LEDs or unavailable metadata", async ({ page }) => {
+  await page.goto("/?scenario=usb");
+  await page.getByRole("group", { name: "Native USB DualShock 3" }).getByRole("button", { name: "Capabilities" }).click();
+  const screen = page.getByRole("region", { name: "Controller capabilities" });
+  await expect(screen.getByText("67%", { exact: true })).toBeVisible();
+  await expect(screen.getByText("Charge status: charging")).toBeVisible();
+  await expect(screen.getByText(/4 readable LED entries detected/)).toBeVisible();
+  await screen.getByRole("button", { name: "Refresh" }).click();
+  await expect(screen.getByText("67%", { exact: true })).toBeVisible();
+  await page.goto("/?scenario=mixed");
+  await page.getByRole("group", { name: "Native Fixture XInput USB" }).getByRole("button", { name: "Capabilities" }).click();
+  await expect(screen.getByText("No owned battery metadata found")).toBeVisible();
+  await expect(screen.getByText(/0 readable LED entries detected/)).toBeVisible();
+});

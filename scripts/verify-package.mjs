@@ -79,7 +79,7 @@ try {
     require("./index.js");
     const service = global.testService;
     assert.equal(service.id, "com.fjtrujy.webosgamepad.service");
-    assert.deepEqual(Object.keys(service.handlers).sort(), ["ds3/inspect", "health", "input/list", "input/snapshot"]);
+    assert.deepEqual(Object.keys(service.handlers).sort(), ["ds3/inspect", "health", "input/capabilities", "input/list", "input/snapshot"]);
     service.handlers["input/snapshot"]({ sender: "unrelated.application", payload: {}, respond(result) {
       assert.equal(result.errorCode, 6);
     } });

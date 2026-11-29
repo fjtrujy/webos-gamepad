@@ -4,6 +4,7 @@
   import InputTester from "./InputTester.svelte";
   import Gamepad from "svelte-material-icons/GoogleController.svelte";
   import Ds3Inspection from "./Ds3Inspection.svelte";
+  import ControllerCapabilities from "./ControllerCapabilities.svelte";
   import { isUsbDs3 } from "./management";
   import { profileAddress } from "./profiles";
   export let controller: Controller;
@@ -21,6 +22,7 @@
     <div>Bluetooth cache unavailable; bond unknown</div>
   {/if}
   <button class="focusable" on:click={() => openModal(InputTester, { input: controller.native[0], alternatives: controller.native, calibrationAddress: profileAddress(controller) })}>Test input</button>
+  <button class="focusable" on:click={() => openModal(ControllerCapabilities, { input: controller.native[0] })}>Capabilities</button>
   {#if ds3}<button class="focusable" on:click={() => openModal(Ds3Inspection, { input: ds3 })}>Inspect USB pairing</button>{/if}
 </div>
 

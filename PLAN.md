@@ -427,4 +427,19 @@ validation remain pending; do not install without explicit approval.
   Physical retail Bluetooth2 behavior and remote keyboard interaction
   still unverified.
 
+### Offline battery and LED capability inspection
+
+- Native API v4 adds read-only input/capabilities for a freshly matched
+  selected controller. Fixed sysfs class traversal accepts only direct
+  battery/LED entries under its exact kernel input parent; no arbitrary
+  paths or device writes. Capacity unavailable is null, not zero;
+  ambiguous batteries do not produce a guessed percentage. LEDs are
+  readable entries, not a claim about player assignment or controllability.
+- Capability screen and mock fixtures expose battery presence, capacity,
+  charge and LED count. Unknown metadata stays distinct from unsupported
+  hardware. 33 contract and 14 browser tests, macOS CTest 6/6, Linux
+  sanitizer capability fixture and ARM IPK checks passed.
+- TV is off. Actual sysfs layout, battery accuracy and LED control remain
+  hardware validation tasks.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.
