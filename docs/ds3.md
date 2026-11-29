@@ -35,7 +35,12 @@ or start Bluetooth discovery. It waits for the selected USB instance to
 disappear and a non-conflicting DS3 native Bluetooth candidate with the
 same reported identity to appear. Cancellation, timeout and app visibility
 stop polling; actual button delivery must still be checked in the tester.
-The host address is not compared automatically with the TV adapter yet.
+Before starting, the manager compares the stored host with the sole
+reported powered Bluetooth adapter from `adapter/getStatus` and repeats
+the comparison while observing. An unavailable, malformed, ambiguous or
+different adapter prevents this guided flow. The status shape follows
+[webOS OSE Bluetooth2 documentation](https://www.webosose.org/docs/reference/ls2-api/com-webos-service-bluetooth2/#adaptergetstatus);
+the exact retail-TV response still requires validation.
 
 A future production write adapter must validate supported report
 behavior, handle clone uncertainty, persist backups safely, and verify adapter

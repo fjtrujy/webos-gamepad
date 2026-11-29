@@ -131,6 +131,8 @@ test("USB DS3 inspection is explicitly read-only", async ({ page }) => {
   const modal = page.getByRole("region", { name: "USB DualShock 3 inspection" });
   await expect(modal.getByText("02:00:00:00:00:07")).toBeVisible();
   await expect(modal.getByText("02:00:00:00:FF:01")).toBeVisible();
+  await expect(modal.getByText(/The stored host differs/)).toBeVisible();
+  await expect(modal.getByRole("button", { name: "Observe Bluetooth connection" })).toHaveAttribute("aria-disabled", "true");
   await expect(modal.getByRole("status")).toContainText("Host-address writes are disabled");
   await expect(modal.getByRole("button", { name: /write|pair now|confirm/i })).toHaveCount(0);
   await modal.getByRole("button", { name: "Read again" }).click();
@@ -143,6 +145,7 @@ test("guided DS3 reconnect observes a native-only candidate without pairing or d
   await page.goto("/?scenario=ds3-reconnect");
   await page.getByRole("group", { name: "Native USB DualShock 3" }).getByRole("button", { name: "Inspect USB pairing" }).click();
   const modal = page.getByRole("region", { name: "USB DualShock 3 inspection" });
+  await expect(modal.getByText(/The stored host matches/)).toBeVisible();
   await modal.getByRole("button", { name: "Observe Bluetooth connection" }).click();
   await expect(modal.getByText("Selected USB controller is still present.")).toBeVisible();
   await modal.getByRole("button", { name: "Cancel observation" }).click();

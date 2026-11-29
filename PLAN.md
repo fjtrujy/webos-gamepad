@@ -392,4 +392,16 @@ validation remain pending; do not install without explicit approval.
   cross-build passed. No production service write or backup endpoint.
   Directory selection and recovery still require target verification.
 
+### Offline adapter host comparison
+
+- DS3 inspection queries Bluetooth2 adapter/getStatus independently from
+  F2/F5 reads. Strict status parser validates unique address and powered
+  fields, requires a sole powered adapter, and compares stored host
+  before guided reconnect and during observation. Unknown, differing,
+  ambiguous or unavailable host cannot start the guided flow.
+- Contract fixtures cover matching/different host, powered-off adapter,
+  missing/duplicate/malformed/multiple adapters. 28 contract tests,
+  11 browser journeys and verified ARM IPK pass. Retail TV response
+  shape is not yet validated; no TV access while switched off.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

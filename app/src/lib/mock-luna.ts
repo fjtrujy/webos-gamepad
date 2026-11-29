@@ -115,7 +115,8 @@ export class MockLuna implements LunaTransport {
         if (input.bus !== 3 || input.vendor !== 0x054c || input.product !== 0x0268)
           return this.fail("Unsupported USB controller");
         return { returnValue: true, controllerAddress: "02:00:00:00:00:07",
-          previousHost: "02:00:00:00:FF:01", writeEnabled: false } as unknown as T;
+          previousHost: this.scenario === "ds3-reconnect" ? "02:00:00:00:FF:FF" : "02:00:00:00:FF:01",
+          writeEnabled: false } as unknown as T;
       }
       const key = input.unique || input.event;
       const count = this.sampleCounts.get(key) || 0;
@@ -136,6 +137,8 @@ export class MockLuna implements LunaTransport {
     if (this.scenario === "unavailable") return this.fail("Bluetooth adapter unavailable");
     const address = String(parameters.address || "");
     switch (method) {
+      case "adapter/getStatus":
+        return { returnValue: true, adapters: [{ adapterAddress: "02:00:00:00:FF:FF", powered: true }] } as unknown as T;
       case "adapter/startDiscovery":
         this.discovering = true;
         this.devices.next(this.devices.value);

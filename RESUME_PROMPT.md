@@ -70,6 +70,10 @@ DS3 backup library implements versioned CRC records and private exclusive
 file creation with durable sync; macOS CTest 5/5, Debian sanitizer
 backup fixture and ARM cross-build pass. Still no production pairing
 write endpoint or TV deployment.
+DS3 host comparison now uses strict Bluetooth2 adapter/getStatus
+parsing; reconnect requires a single matching powered adapter and
+revalidates it while observing. 28 contract and 11 browser tests pass.
+Retail TV status schema and physical behavior still pending.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

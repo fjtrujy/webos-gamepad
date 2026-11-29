@@ -179,3 +179,10 @@ driver operations and real TV browser/service execution remain pending.
   records; POSIX storage verifies private directory, no overwrite and
   symlink rejection. ARM cross-build passes. The storage library is
   not linked into an operational hardware-write endpoint.
+
+## Adapter host comparison (offline)
+
+- 28 contract tests and 11 browser tests passed; typecheck clean and
+  ARM IPK verified. Documented OSE Bluetooth2 adapter status schema
+  used in fixtures; retail TV API behavior pending. Reconnect refuses
+  to proceed if the reported host is not an unambiguous powered adapter.

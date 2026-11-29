@@ -5,6 +5,7 @@ import { MockLuna } from "../app/src/lib/mock-luna";
 import { reconcileControllers } from "../app/src/lib/controller-identity";
 import { axisPercent, stateChanged, validSnapshot } from "../app/src/lib/input-state";
 import { observeDs3 } from "../app/src/lib/ds3-observation";
+import { compareHost, parseAdapterStatus } from "../app/src/lib/adapter-status";
 
 test("correlates exact addresses, preserves unknown identical USB pads", async () => {
   const manager = new BluetoothGamepadManager(new MockLuna("four"));
@@ -65,6 +66,7 @@ test("guided reconnect correlates only the selected DS3 address and rejects conf
   const manager = new BluetoothGamepadManager(luna);
   const [usb] = await manager.listNativeInputs();
   const info = await manager.inspectDs3(usb);
+  expect(compareHost(info.previousHost, await manager.listAdapters())).toBe("matches");
   expect(observeDs3(info.controllerAddress, usb, [usb])).toEqual({ state: "usb-present" });
   expect(observeDs3(info.controllerAddress, usb, [])).toEqual({ state: "waiting" });
   luna.simulateDs3Reconnect();
@@ -75,4 +77,18 @@ test("guided reconnect correlates only the selected DS3 address and rejects conf
   expect(observeDs3(info.controllerAddress, usb, [{ ...bt, unique: "02:00:00:00:00:08" }])).toEqual({ state: "waiting" });
   expect(observeDs3(info.controllerAddress, usb, [bt, { ...bt, product: 999 }])).toEqual({ state: "conflict" });
   expect(observeDs3(info.controllerAddress, usb, [bt, { ...bt, sysfs: "/devices/another/input/input8", event: "event8" }])).toEqual({ state: "conflict" });
+});
+
+test("adapter status must be a single valid powered adapter for host comparison", () => {
+  const address = "02:00:00:00:FF:FF";
+  const adapter = { adapterAddress: address.toLowerCase(), powered: true };
+  const parsed = parseAdapterStatus([adapter]);
+  expect(compareHost(address, parsed)).toBe("matches");
+  expect(compareHost("00:00:00:00:00:00", parsed)).toBe("different");
+  expect(compareHost(address, [])).toBe("unavailable");
+  expect(compareHost(address, parseAdapterStatus([{ ...adapter, powered: false }]))).toBe("unavailable");
+  expect(compareHost(address, parseAdapterStatus([adapter, { ...adapter, adapterAddress: "02:00:00:00:00:05" }]))).toBe("ambiguous");
+  for (const value of [null, {}, [null], [adapter, adapter], [{ ...adapter, powered: "true" }], [{ ...adapter, adapterAddress: "bad" }]]) {
+    expect(() => parseAdapterStatus(value)).toThrow();
+  }
 });

@@ -4,12 +4,16 @@
   import { manager, isMock, scenario, simulateDs3Reconnect } from "./backend";
   import { errorMessage, type NativeInput, type Ds3Inspection } from "./management";
   import { observeDs3, type Ds3Observation } from "./ds3-observation";
+  import { compareHost, type AdapterStatus, type HostComparison } from "./adapter-status";
 
   export let input: NativeInput;
   let info: Ds3Inspection;
   let busy = false;
   let error = "";
   let alive = false;
+  let adapters: AdapterStatus[] = [];
+  let hostComparison: HostComparison = "unavailable";
+  let adapterError = "";
   let observation: Ds3Observation;
   let observing = false;
   let observationError = "";
@@ -34,6 +38,13 @@
     }
     polling = true;
     try {
+      const current = await manager.listAdapters();
+      if (!alive || token !== generation) return;
+      if (compareHost(info.previousHost, current) !== "matches") {
+        stopObservation();
+        observationError = "TV Bluetooth adapter changed or became unavailable. Read the controller again.";
+        return;
+      }
       const inputs = await manager.listNativeInputs();
       if (!alive || token !== generation) return;
       if (Date.now() >= deadline) {
@@ -53,7 +64,7 @@
     if (alive && token === generation && observing) timer = setTimeout(() => poll(token), 500);
   }
   function startObservation() {
-    if (!info || busy || observing) return;
+    if (!info || busy || observing || hostComparison !== "matches") return;
     observing = true;
     observation = undefined;
     observationError = "";
@@ -75,11 +86,19 @@
     busy = true;
     info = undefined;
     error = "";
+    adapters = [];
+    hostComparison = "unavailable";
+    adapterError = "";
     observation = undefined;
     observationError = "";
     try {
       const result = await manager.inspectDs3(input);
-      if (alive) info = result;
+      if (!alive) return;
+      info = result;
+      try {
+        const status = await manager.listAdapters();
+        if (alive) { adapters = status; hostComparison = compareHost(result.previousHost, status); }
+      } catch (failure) { if (alive) adapterError = errorMessage(failure); }
     } catch (failure) { if (alive) error = errorMessage(failure); }
     finally { if (alive) busy = false; }
   }
@@ -101,6 +120,17 @@
   {:else if info}
     <dl><dt>Controller address (reported)</dt><dd>{info.controllerAddress}</dd>
     <dt>Stored Bluetooth host</dt><dd>{info.previousHost}</dd></dl>
+    {#if busy}
+      <p>Checking the TV's Bluetooth adapter…</p>
+    {:else if hostComparison === "matches"}
+      <p>The stored host matches the reported powered TV adapter: {adapters[0].address}.</p>
+    {:else if hostComparison === "different"}
+      <p>The stored host differs from the reported TV adapter: {adapters[0].address}. USB pairing is required before this guided reconnection.</p>
+    {:else if hostComparison === "ambiguous"}
+      <p>Multiple Bluetooth adapters reported. The manager cannot select a host safely.</p>
+    {:else}
+      <p>TV Bluetooth adapter unavailable or not verified. {adapterError}</p>
+    {/if}
     <p role="status">Read complete. Host-address writes are disabled in this development build.</p>
     <p>USB host assignment and the TV's Bluetooth bond are separate. Forgetting the Bluetooth bond does not erase the controller's stored host.</p>
     <h2>Observe an existing Bluetooth connection</h2>
@@ -110,7 +140,7 @@
       {#if isMock && scenario === "ds3-reconnect"}<button class="focusable" on:click={simulateDs3Reconnect}>Simulate unplug and PS</button>{/if}
       <p>{observation?.state === "usb-present" ? "Selected USB controller is still present." : "Looking for the reported Bluetooth identity…"}</p>
     {:else}
-      <button class="focusable" on:click={startObservation}>Observe Bluetooth connection</button>
+      <button class="focusable" aria-disabled={busy || hostComparison !== "matches"} on:click={startObservation}>Observe Bluetooth connection</button>
     {/if}
     {#if observationError}<p role="alert">{observationError}</p>{/if}
     {#if observation?.state === "present"}

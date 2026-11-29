@@ -1,6 +1,7 @@
 import { Observable, firstValueFrom, map, take, timeout } from "rxjs";
 import type { Device } from "./interfaces/bluetooth-device.interface";
 import { validSnapshot, type InputSnapshot } from "./input-state";
+import { parseAdapterStatus, type AdapterStatus } from "./adapter-status";
 
 export interface LunaTransport {
   request<T>(method: string, parameters?: Record<string, unknown>): Promise<T>;
@@ -55,6 +56,7 @@ function selection(input: NativeInput) {
 }
 
 export interface GamepadManager {
+  listAdapters(): Promise<AdapterStatus[]>;
   watchDevices(): Observable<Device[]>;
   listNativeInputs(): Promise<NativeInput[]>;
   sampleInput(input: NativeInput): Promise<InputSnapshot>;
@@ -101,6 +103,12 @@ function addressParameters(address: string): { address: string } {
 
 export class BluetoothGamepadManager implements GamepadManager {
   constructor(private readonly luna: LunaTransport, private readonly nativeLuna = luna) {}
+
+  async listAdapters(): Promise<AdapterStatus[]> {
+    const result = checked(await this.luna.request<LunaResult & { adapters: unknown }>("adapter/getStatus"));
+    if (result.returnValue !== true) throw new Error("Invalid Bluetooth adapter response");
+    return parseAdapterStatus(result.adapters);
+  }
 
   watchDevices(): Observable<Device[]> {
     return this.luna.subscription<LunaResult & { devices: Device[] }>("device/getStatus")
