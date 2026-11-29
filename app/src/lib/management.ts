@@ -23,8 +23,20 @@ export interface HidStatus {
   connecting: boolean;
 }
 
+export interface NativeInput {
+  bus: number;
+  vendor: number;
+  product: number;
+  version: number;
+  name: string;
+  unique: string;
+  event: string;
+  joystick: string;
+}
+
 export interface GamepadManager {
   watchDevices(): Observable<Device[]>;
+  listNativeInputs(): Promise<NativeInput[]>;
   watchConnection(address: string): Observable<HidStatus>;
   startDiscovery(): Promise<void>;
   stopDiscovery(): Promise<void>;
@@ -66,11 +78,18 @@ function addressParameters(address: string): { address: string } {
 }
 
 export class BluetoothGamepadManager implements GamepadManager {
-  constructor(private readonly luna: LunaTransport) {}
+  constructor(private readonly luna: LunaTransport, private readonly nativeLuna = luna) {}
 
   watchDevices(): Observable<Device[]> {
     return this.luna.subscription<LunaResult & { devices: Device[] }>("device/getStatus")
       .pipe(map(result => checked(result).devices.filter(isGamepad)));
+  }
+
+  async listNativeInputs(): Promise<NativeInput[]> {
+    const result = checked(await this.nativeLuna.request<LunaResult & { devices: NativeInput[] }>("input/list"));
+    if (!Array.isArray(result.devices) || result.devices.length > 64 ||
+        !result.devices.every(isNativeInput)) throw new Error("Invalid native inventory response");
+    return result.devices;
   }
 
   watchConnection(address: string): Observable<HidStatus> {
@@ -111,4 +130,14 @@ export class BluetoothGamepadManager implements GamepadManager {
   forget(address: string): Promise<void> {
     return this.request("adapter/unpair", addressParameters(address));
   }
+}
+
+function isNativeInput(device: NativeInput): boolean {
+  const isU16 = (value: number) => Number.isInteger(value) && value >= 0 && value <= 0xffff;
+  const isField = (value: string) => typeof value === "string" && value.length < 128;
+  return !!device && (device.bus === 3 || device.bus === 5) &&
+    isU16(device.vendor) && isU16(device.product) && isU16(device.version) &&
+    isField(device.name) && isField(device.unique) &&
+    typeof device.event === "string" && /^event[0-9]{1,26}$/.test(device.event) &&
+    typeof device.joystick === "string" && /^(js[0-9]{1,29})?$/.test(device.joystick);
 }

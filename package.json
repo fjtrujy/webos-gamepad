@@ -7,16 +7,17 @@
     "dev": "npm run dev:mock",
     "dev:mock": "vite app --mode mock",
     "build:app": "vite build app",
-    "build:service": "parcel build services/web-input && cp services/web-input/package.json services/web-input/services.json dist/services/web-input ",
+    "build:service": "node scripts/build-service.mjs",
     "preview:app": "vite preview app",
     "check": "svelte-check --workspace app --tsconfig ./tsconfig.json",
     "test": "playwright test --config tests/contract.config.ts",
     "test:e2e": "playwright test --config tests/browser.config.ts",
-    "package": "npm run build:app && npm run build:service && npx ares-package ./dist/app ./dist/services/web-input -o dist/"
+    "build:native:webos": "sh scripts/build-webos-native.sh",
+    "package:ci": "sh scripts/build-ipk-in-container.sh",
+    "package": "npm run build:app && npm run build:service && node scripts/package.mjs"
   },
   "devDependencies": {
     "@google/semantic-release-replace-plugin": "^1.1.0",
-    "@parcel/transformer-typescript-tsc": "^2.7.0",
     "@playwright/test": "1.65.1",
     "@procot/webostv": "^1.2.5",
     "@semantic-release/changelog": "^6.0.1",
@@ -27,38 +28,28 @@
     "@semantic-release/release-notes-generator": "^10.0.3",
     "@sveltejs/vite-plugin-svelte": "^1.0.1",
     "@tsconfig/svelte": "^3.0.0",
+    "@types/node": "18.0.5",
     "@types/webos-service": "^0.4.2",
     "@webosose/ares-cli": "^2.3.1",
     "@zerodevx/svelte-toast": "^0.7.2",
+    "acorn": "8.7.1",
     "cheerio": "^1.0.0-rc.12",
-    "fs-promise": "^2.0.3",
-    "input-event": "^1.2.6",
-    "parcel": "^2.7.0",
-    "parcel-resolver-tspaths": "^0.0.9",
-    "reflect-metadata": "^0.1.13",
     "semantic-release": "^19.0.3",
     "semantic-release-mirror-version": "^1.1.2",
-    "source-map-support": "^0.5.21",
     "svelte": "^3.49.0",
     "svelte-check": "^2.8.0",
     "svelte-preprocess": "^4.10.7",
-    "ts-node": "^10.9.1",
     "tslib": "^2.4.0",
-    "typedi": "^0.10.0",
     "typescript": "^4.6.4",
     "vite": "^3.0.0",
-    "vite-tsconfig-paths": "^3.5.0",
-    "webos-typings": "^1.1.0"
+    "vite-tsconfig-paths": "^3.5.0"
   },
   "dependencies": {
     "@vitejs/plugin-legacy": "^2.0.0",
     "rxjs": "7.5.6",
     "sass": "^1.54.0",
-    "spatial-navigation-js": "^1.0.0",
     "spatial-navigation-ts": "^1.0.8",
     "svelte-material-icons": "^2.0.4",
-    "svelte-modals": "^1.1.0",
-    "ts-morph": "^15.1.0",
-    "webostv-as-promised": "^1.1.1"
+    "svelte-modals": "^1.1.0"
   }
 }

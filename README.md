@@ -1,11 +1,13 @@
-# WebOS Bluetooth HID
+# webOS Gamepad Manager (development)
 
-WebOS App to pair with a Bluetooth HID (mouse, keyboard, gamepad...)
+Development fork of [Superd22/webos-gamepad](https://github.com/Superd22/webos-gamepad),
+licensed under GPL-3.0. The aim is a reliable TV-first controller manager.
 
 ![Index](./screenshots/index.jpg)
 ![Pairing a device](./screenshots/pair.jpg)
 
-Currently in alpha. Curious minds can start testing the app by downloading the IPK from [Github releases](https://github.com/Superd22/webos-gamepad/releases) before the initial release on the homebrew channel
+The screenshots above are from the upstream alpha. The upstream releases
+remain separate from this development fork.
 
 ## Fork development
 
@@ -22,18 +24,41 @@ npm run test:e2e
 
 The mock mode does not contact a TV. See [test matrix](docs/test-matrix.md),
 [architecture](docs/architecture.md), and [compatibility](docs/compatibility.md).
-The development IPK is not yet safe to install: legacy service recovery
-endpoints must be replaced and hardware compatibility validated first.
+The development IPK has a separate app/service ID, and the original unsafe
+recovery endpoints have been removed. Actual TV installation, Luna access,
+Chromium 53 execution and controller acceptance tests are still pending.
 
-## Features
+## Development IPK
 
-- [x] Pair new devices
-  - [x] Direct pairing
-  - [ ] Confirmation code/passkey
-- [x] Find your currently paired devices
-- [x] Unpair devices
-- [x] Connect to a paired devices
-- [x] Disconnect from a paired device
-- [~] HID can be used in natives app listing inputs (moonlight, retroarch...)
-  - [ ] Gamepads sometimes work sometimes don't
-- [ ] HID can be used in all apps (including web apps)
+GitHub Actions' **Build and test gamepad manager** workflow runs host
+tests and produces an artifact named `webos-gamepad-ipk-<commit>`, containing
+the IPK, SHA256SUMS, BUILD_COMMIT and BUILD_TOOLS. It does not publish releases.
+
+On a Docker-capable ARM64 host, reproduce the committed-HEAD artifact locally:
+
+```sh
+npm run package:ci
+```
+
+Or build the current working tree using host Node and the Docker ARM SDK:
+
+```sh
+npm ci
+npm run package
+```
+
+The first command writes to `build/ci/<commit>/`; the second writes to
+`dist/com.fjtrujy.webosgamepad_1.0.0_all.ipk`. Verify and test the
+development package before any deployment. The existing upstream installation
+is not replaced by this ID.
+
+## Current implementation
+
+- Bluetooth discovery, pairing confirmation, connect/disconnect and forget:
+  verified against the local mock, not yet validated on the target TV.
+- Read-only USB and Bluetooth gamepad candidate inventory: C tests and
+  real TV metadata snapshot verified; on-TV service execution pending.
+- DS3 activation, USB-assisted pairing, input tester, persistent player
+  assignment and broader controller support: planned.
+
+See [PLAN.md](PLAN.md) for milestones and acceptance gates.

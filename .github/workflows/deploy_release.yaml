@@ -1,17 +1,16 @@
-on: 
-  workflow_dispatch
+name: Release publication (disabled during development)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  build-release:
-    runs-on: ubuntu-latest
+  release-status:
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v1
-      - uses: actions/setup-node@v3
-        with:
-          node-version: 16
-          cache: 'npm'
-      - run: npm ci
-      - name: Release
-        run: npx semantic-release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publication gate
+        run: |
+          echo "Release publication is disabled until real TV acceptance tests and explicit approval."
+          echo "Use the Build and test gamepad manager workflow for downloadable IPKs."

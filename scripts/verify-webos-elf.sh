@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+
+binary=$1
+export LC_ALL=C
+header=$(readelf -h "$binary")
+printf '%s\n' "$header" | grep -Eq 'Class:.*ELF32'
+printf '%s\n' "$header" | grep -Eq 'Machine:.*ARM$'
+printf '%s\n' "$header" | grep -Eq 'Flags:.*Version5 EABI, soft-float ABI'
+readelf -l "$binary" | grep -F '[Requesting program interpreter: /lib/ld-linux.so.3]'
+dynamic=$(readelf -d "$binary")
+if printf '%s\n' "$dynamic" | grep -Eq '\((RPATH|RUNPATH)\)'; then
+    echo "Unexpected runtime library path" >&2
+    exit 1
+fi
+needed=$(printf '%s\n' "$dynamic" | sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p')
+if [ "$needed" != "libc.so.6" ]; then
+    echo "Unexpected dynamic dependencies: $needed" >&2
+    exit 1
+fi
+# The primary target provides glibc 2.24. Reject newer or private symbols.
+readelf -V "$binary" | awk '
+    /Name: GLIBC_/ {
+        for (i = 1; i < NF; i++) if ($i == "Name:") {
+            version = $(i+1)
+            if (version !~ /^GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?$/) exit 1
+            sub(/^GLIBC_/, "", version)
+            split(version, part, ".")
+            if (part[1]+0 > 2 || (part[1]+0 == 2 && part[2]+0 > 24)) exit 1
+            seen = 1
+        }
+    }
+    END { if (!seen) exit 1 }
+'
+echo "Verified ARM EABI5 soft-float, libc only, glibc <= 2.24: $binary"

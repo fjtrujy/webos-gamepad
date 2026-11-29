@@ -1,9 +1,10 @@
 # Architecture
 
-The fork retains the upstream GPL-3.0 Svelte/TypeScript application, app ID
-`com.superd22.bluetoothhid`, JS service ID `com.superd22.bluetoothhid.service3`,
-Vite 3 and Parcel 2. The current target is webOS 4.x / Chromium 53. webOS 3.x
-and a possible SDL2 frontend are deferred.
+The fork retains the upstream GPL-3.0 Svelte/TypeScript application and Vite 3.
+The development app ID is now `com.fjtrujy.webosgamepad` and its service is
+`com.fjtrujy.webosgamepad.service`, so the original Superd22 GamePads
+installation is not overwritten. The current target is webOS 4.x /
+Chromium 53. webOS 3.x and a possible SDL2 frontend are deferred.
 
 ## Baseline audit (2026-11-29)
 
@@ -13,9 +14,9 @@ Bluetooth cache entries are not represented. Card and discovery components call
 Bluetooth2 directly. Some subscriptions/timers have no cancellation, pairing
 confirmation has no UI, and connect success is not evidence of HID input.
 
-The service is bundled with Node 0.10 as its declared target. A read-only
+The original service was bundled with Node 0.10 as its declared target. A read-only
 target inventory confirmed Node v0.12.2, ARMv7l, glibc 2.24 and
-`/lib/ld-linux.so.3`. The external `webos-service` ABI and bundled service
+`/lib/ld-linux.so.3`. The external `webos-service` ABI and target service
 execution remain unverified. `services.json` advertises
 `inputs/list` and `inputs/get`, but decorators register `input/init`,
 `input/ensure`, `input/registerWeb`, `input/list`, `web/keydown`, and a test
@@ -25,31 +26,65 @@ does not model full gamepad input. Do not deploy the baseline service: its
 `input/init` can remove event nodes, and `input/ensure` can change permissions.
 Neither is an acceptable recovery strategy for a household TV.
 
-## Intended boundary
+## Current boundary
 
 The UI now talks only to the initial typed `GamepadManager` API in
 `app/src/lib/management.ts`. `BluetoothGamepadManager` maps calls to an
 injectable `LunaTransport`; `WebOSService` uses real Luna and `MockLuna`
 implements the same transport in Vite mock mode. Production
-must not silently fall back to mock data. Later a portable C core owns device
+must not silently fall back to mock data. The C core begins with portable
+procfs inventory parsing and a read-only Linux CLI. Later it will own device
 identity, capabilities and operation state; native Linux/webOS adapters own
-validated hardware I/O. The existing JS service can bridge the API only after
-runtime, privilege and lifecycle verification. Bluetooth bond, transport,
+validated hardware I/O. Bluetooth bond, transport,
 HID readiness, activation and recent input are distinct facts, not synonyms.
 
 No destructive recovery, firmware changes, privileged startup, or unverified
 hardware writes are needed for local development.
 
-The initial contract is intentionally Bluetooth-only and uses addresses and
-Bluetooth device records. The dashboard admits Bluetooth peripheral joystick
+Bluetooth operations initially use addresses and Bluetooth device records.
+The dashboard admits Bluetooth peripheral joystick
 and gamepad class codes, rather than exposing arbitrary remote/keyboard
 pairing and unpairing operations. The target's read-only Bluetooth2 status
 query returned one adapter and 14 cached devices, none matching this class
-filter at the time of the query. This is not a hardware support result:
-controllers missing from the cache or with ambiguous classes require native
-HID inventory/reconciliation before they can be managed reliably.
+filter at the time of the query. A later read-only procfs snapshot contained
+a Bluetooth 054c:0268 gamepad with a joystick handler. The LGE RCU advertised
+almost all key bits and was initially a false positive; the parser now
+requires gamepad buttons plus a joystick handler, or paired ABS axes
+without keyboard/mouse handlers. The regression fixture and actual snapshot
+both exclude that remote. Native-only controllers are not yet reconciled
+with Bluetooth records.
 
 The UI uses stable keyed card ordering, cancellable subscriptions, bounded
 discovery and pairing operations, and distinguishes pairing from HID
-connection requests. Native input, USB-assisted DS3 pairing, persistence,
-input events and driver readiness are not yet represented by this API.
+connection requests. A read-only Native input inventory modal uses the same
+typed API and mock/real transports. It reports USB/BT candidates, not proven
+input, and does not issue controller writes. USB-assisted DS3 pairing,
+persistence, input events and driver readiness remain pending.
+
+## Native service and package
+
+- `native/` provides a portable C99 core and CMake/CTest fixtures; the helper
+  reads only the fixed `/proc/bus/input/devices` metadata file. It never opens
+  event nodes or invokes shell commands. Metadata identity is ephemeral and
+  is not logged or persisted. The conservative classifier can omit
+  digital-only devices without joystick handlers.
+- `services/web-input/` contains a small ES5 CommonJS service exposing
+  `health` and `input/list` only. It invokes the adjacent ARM helper with
+  fixed arguments, a 3-second timeout, 256 KiB output bound and at most one
+  in-flight operation; subscription and caller-supplied path/argument
+  requests are rejected. Destructive legacy commands, input readers and
+  test subscriptions were removed. The remaining service requires actual
+  LS2 registration/permissions and Node 0.12.2 execution validation on TV.
+- TypeScript compilation replaces Parcel, which incorrectly rewrote the
+  installed helper path. No runtime Node package is bundled; webOS provides
+  `webos-service`. The IPK verifier executes extracted JS with a fake
+  LS2 registrar and adjacent host fixture, in addition to static syntax,
+  namespace, service, and ARM executable checks.
+- `scripts/webos-image.txt` pins the existing ARM64 Alpine webOSdev image.
+  The SDK's CMake toolchain supplies the correct sysroot. The ARMv7 ELF
+  must be EABI5 soft-float, use ld-linux.so.3, depend only on libc.so.6,
+  contain no RPATH/RUNPATH and require no glibc symbol newer than 2.24.
+- `npm run package:ci` builds committed HEAD in the image. GitHub Actions
+  runs host native/JS/browser tests before uploading an IPK and provenance.
+  Release publication is disabled during development. The current
+  development namespace is not advertised through the upstream feed.

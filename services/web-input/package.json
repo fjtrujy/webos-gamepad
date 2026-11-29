@@ -1,24 +1,10 @@
 {
-  "name": "com.superd22.bluetoothhid.service3",
-  "source": "src/index.ts",
+  "name": "com.fjtrujy.webosgamepad.service",
   "main": "index.js",
   "peerDependencies": {
     "webos-service": "1.0.0"
   },
-  "alias": {
-    "webos-service-wrapper": "../webos-service-wrapper"
-  },
-  "targets": {
-    "main": false,
-    "default": {
-      "optimize": true,
-      "includeNodeModules": {
-        "webos-service": false
-      },
-      "engines": {
-        "node": "0.10"
-      },
-      "distDir": "../../dist/services/web-input"
-    }
+  "engines": {
+    "node": ">=0.10"
   }
 }

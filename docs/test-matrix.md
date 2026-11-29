@@ -2,17 +2,17 @@
 
 | Layer | Planned verification | Status |
 | --- | --- | --- |
-| Dependencies | Clean locked install on macOS ARM64 | Pass after removing node-sass; legacy dependency warnings remain |
+| Dependencies | Clean locked install on macOS ARM64 and pinned Alpine image | Pass; node-sass and obsolete Parcel stack removed |
 | UI build | Chromium 53 legacy-only entry and syntax check | Pass static inspection; actual Chromium 53 execution pending |
-| JS service | Parcel build and legacy Node syntax/runtime audit | Pass ES5 parse; actual target execution pending |
+| JS service | ES5 CommonJS build and extracted-IPK execution | Pass with fake LS2/helper; actual target execution pending |
 | Package | Inspect IPK contents without installation | Pass |
-| Local mock | Discovery, pairing, multiple pads, connect, disconnect, forget, errors and cancellation | 7/7 contract tests pass |
-| Browser | Chrome navigation and management journeys | 4/4 browser tests pass |
-| Native core | CMake/CTest, Linux sanitizers, ARM ABI | M2 pending |
+| Local mock/service | Bluetooth flows, native USB/cache miss/error inventory and bounded service | 13/13 contract tests pass |
+| Browser | Chrome navigation, management and native inventory journeys | 5/5 browser tests pass |
+| Native core | CMake/CTest, Linux sanitizers, ARM ABI | Inventory fixtures pass on macOS/Linux; ARM static ABI pass |
 | Target | Read-only inventory, then approved isolated hardware tests | Inventory pass; controller tests pending |
 
-Record exact commands and observed results here. No TV deployment is permitted
-until the hazardous baseline recovery commands and privileges are reviewed.
+Record exact commands and observed results here. No TV deployment without
+explicit approval and a safe isolated test plan.
 
 ## 2026-11-29: M0 and initial M1 verification
 
@@ -58,12 +58,53 @@ npm run package
 
 Open the Vite URL (normally http://localhost:5173). Append
 `?scenario=empty`, `?scenario=four`, `?scenario=pair-error`,
-`?scenario=confirm`, or `?scenario=unavailable`. The default scenario
+`?scenario=confirm`, `?scenario=unavailable`, `?scenario=usb`,
+`?scenario=stale-cache`, or `?scenario=native-error`. The default scenario
 contains two known DS3s and two discoverable controllers. All addresses
 are synthetic. No actual Bluetooth radio is involved.
 
 Browser tests use installed Google Chrome by default. Set
 `PLAYWRIGHT_CHROME_CHANNEL=chromium` to use a Playwright Chromium channel
 if installed. Host tools use modern Node; the target service retains its
-legacy build target. Mock input events, USB devices, persistence, native
-core, Linux/ARM tests and real TV browser validation remain pending.
+legacy ES5 build target. Mock input events, USB-assisted pairing, persistence,
+driver operations and real TV browser/service execution remain pending.
+
+## 2026-11-29: CI-ready native inventory increment
+
+- Initial M0/M1 was committed locally as `f733e08`; user authorized
+  incremental commits. No push or release publication.
+- ARM64 Alpine image pinned in `scripts/webos-image.txt`:
+  `ghcr.io/fjtrujy/webosdev@sha256:9696f5f8c477775a9f0d16df7439c36996bfbf7f30d022b41b3e7404232db2c0`.
+  Node 24.22.3, npm 11.19.1, cross-GCC 12.2.0. Original image-based
+  npm ci failed because Parcel's native watcher needed node-gyp/Python.
+  Parcel also rewrote the helper's runtime path incorrectly. Replaced
+  it with direct ES5 CommonJS TypeScript compilation, removed obsolete
+  unsafe service code and unused dependencies, and verified clean npm ci,
+  type checks, contract tests and full IPK packaging in the pinned image.
+  Host package count decreased from 1155 to 984.
+- CMake/CTest inventory fixtures passed on macOS and Alpine Linux. Direct
+  GCC 12 ASan/UBSan fixture execution in the Debian glibc image passed.
+  Alpine lacks sanitizer runtime libraries; an experimental macOS ASan
+  run hung and was interrupted. CI uses normal CTest on macOS and
+  sanitizer-enabled Linux CTest. CTest has a 20-second timeout.
+- Read-only real TV snapshot streamed to the host fixture parser, without
+  storing raw input records or identifiers. The initial result had an
+  LGE RCU false positive (0001:0001); tightened gamepad key + joystick/ABS
+  requirements and added regression tests. Re-running on the TV snapshot
+  returned only Bluetooth 054c:0268 with a joystick handler. No actual
+  input events were consumed, no TV files written, no package installed.
+- `npm run check`: 0 errors/0 warnings; 3 legacy keyCode hints.
+  `npm test`: 13/13. `npm run test:e2e`: 5/5 with installed Chrome.
+  Native inventory mock covers USB-only, Bluetooth cache miss, four
+  devices, empty inventory, adapter outage and native service failure.
+- `npm run package`: development IPK with distinct app/service IDs,
+  embedded executable ARMv7 helper, ES2016 legacy app entry and ES5 JS
+  service. ELF32 EABI5 soft-float, ld-linux.so.3, libc.so.6 only,
+  GLIBC_2.4 symbols, no RPATH/RUNPATH. Static package checks and execution
+  of extracted JS against fake LS2 and an adjacent host helper passed.
+- CI workflow `.github/workflows/ci.yml` builds after Linux/macOS C tests,
+  frontend checks and browser E2E; its ARM64 packaging job uses the pinned
+  image. `npm run package:ci` builds an immutable committed snapshot and
+  writes `build/ci/<commit>/` with IPK, SHA256SUMS, BUILD_COMMIT, BUILD_TOOLS.
+  Actual GitHub-hosted CI is not yet run (local commits only).
+  Release publication is disabled until hardware acceptance and approval.

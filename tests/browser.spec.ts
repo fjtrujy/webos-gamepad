@@ -55,3 +55,21 @@ test("four-controller dashboard and keyboard navigation", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.getByText("Pick a new device to sync with")).toHaveCount(0);
 });
+
+test("native inventory identifies a USB controller and a Bluetooth cache miss", async ({ page }) => {
+  await page.goto("/?scenario=usb");
+  await page.getByRole("button", { name: "Native input inventory" }).click();
+  await expect(page.getByText("USB DualShock 3")).toBeVisible();
+  await expect(page.getByText("USB | 054c:0268")).toBeVisible();
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByText("USB DualShock 3")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("region", { name: "Native input inventory" })).toHaveCount(0);
+  await page.goto("/?scenario=stale-cache");
+  await page.getByRole("button", { name: "Native input inventory" }).click();
+  await expect(page.getByText("Legacy Bluetooth DualShock 3")).toBeVisible();
+  await expect(page.getByText("Bluetooth | 054c:0268")).toBeVisible();
+  await page.goto("/?scenario=native-error");
+  await page.getByRole("button", { name: "Native input inventory" }).click();
+  await expect(page.getByRole("alert")).toContainText("Native inventory unavailable");
+});

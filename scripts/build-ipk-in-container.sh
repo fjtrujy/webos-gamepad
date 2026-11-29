@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+image=$(cat "$root/scripts/webos-image.txt")
+commit=$(git -C "$root" rev-parse HEAD)
+output="$root/build/ci/$commit"
+mkdir -p "$output"
+archive=$(mktemp "${TMPDIR:-/tmp}/webos-gamepad.XXXXXX")
+trap 'rm -f "$archive"' EXIT
+trap 'exit 1' HUP INT TERM
+git -C "$root" archive "$commit" > "$archive"
+
+# Build an immutable committed snapshot; no host node_modules or credentials.
+docker run --rm -i --platform linux/arm64 --entrypoint sh \
+    -e BUILD_COMMIT="$commit" -e BUILD_IMAGE="$image" \
+    -v "$output:/out" "$image" -c '
+    set -eu
+    mkdir -p /tmp/project
+    cd /tmp/project
+    tar -xf -
+    npm ci --no-audit --no-fund
+    npm run check
+    npm test
+    cmake -S . -B /tmp/native -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Debug
+    cmake --build /tmp/native --parallel
+    ctest --test-dir /tmp/native --output-on-failure
+    cmake -S . -B /tmp/arm -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_TOOLCHAIN_FILE="$WEBOS_SDK/share/buildroot/toolchainfile.cmake"
+    cmake --build /tmp/arm --parallel
+    sh scripts/verify-webos-elf.sh /tmp/arm/gamepad-inventory
+    WEBOS_NATIVE_BINARY=/tmp/arm/gamepad-inventory npm run package
+    ipk=$(node -p "const a=require(\"./dist/app/appinfo.json\"); a.id+\"_\"+a.version+\"_all.ipk\"")
+    cp "dist/$ipk" "/out/$ipk"
+    printf "%s\n" "$BUILD_COMMIT" > /out/BUILD_COMMIT
+    {
+        printf "image=%s\n" "$BUILD_IMAGE"
+        printf "node=%s\n" "$(node -v)"
+        printf "npm=%s\n" "$(npm -v)"
+        arm-webos-linux-gnueabi-gcc --version | head -1
+    } > /out/BUILD_TOOLS
+    cd /out
+    sha256sum "$ipk" > SHA256SUMS
+    sha256sum -c SHA256SUMS
+    ' < "$archive"
+printf 'Verified IPK and provenance: %s\n' "$output"

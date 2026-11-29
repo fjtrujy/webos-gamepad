@@ -187,7 +187,7 @@ Prefer small C fixtures/tools for native test harnesses. Use reproducible pinned
 ### M7 — Release quality and community
 - [ ] Polished TV UI, localization, accessible navigation, controller tester and concise guided troubleshooting.
 - [ ] CI for locked frontend dependencies, type checking, mock/browser tests, C tests on macOS/Linux, sanitizers, ARM IPK builds and artifact checksums/build provenance. Test packaging before publishing.
-- [ ] Decide development app/service namespace (prefer separate fork/test ID to avoid overwriting upstream installation, after auditing all hard-coded IDs); document migration and compatibility. Preserve upstream attribution.
+- [x] Decide development app/service namespace (prefer separate fork/test ID to avoid overwriting upstream installation, after auditing all hard-coded IDs); document migration and compatibility. Preserve upstream attribution. Development ID `com.fjtrujy.webosgamepad` and service `com.fjtrujy.webosgamepad.service`.
 - [ ] Clean release manifests and metadata, accurate root requirements, supported versions and limitations, install/update/uninstall instructions, rollback IPK; no secrets or real device addresses in releases.
 - [ ] Contribute portable improvements upstream where appropriate, keep meaningful commits and reviewable PRs. Publish only validated releases; explore Homebrew Channel distribution.
 - Gate: clean install/update/uninstall, reproducible artifact, known compatibility matrix, documented recovery and verified real hardware tests on the primary LG model. A release must not claim webOS 3.0 support until validated on the 55UH650V; that compatibility work is deferred and does not block the current release.
@@ -204,13 +204,14 @@ Prefer small C fixtures/tools for native test harnesses. Use reproducible pinned
 
 ## 8. Immediate next steps
 
-M0 baseline/build gate has been satisfied and initial M1 Bluetooth management
-flows are implemented and tested locally. Continue M1 with normalized
-transport-independent device identities, simulated USB/DS3 and controller input
-events, additional lifecycle/error tests, and an isolated legacy-browser
-compatibility strategy. Begin M2 portable C core and safe integration before
-considering installation on the TV. Do not deploy the current IPK: upstream
-privileged recovery endpoints have not yet been replaced.
+M0 baseline/build gate has been satisfied; initial M1 Bluetooth management
+flows and M2 read-only native inventory are implemented and tested locally.
+The development IPK is built using the pinned existing ARM64 Alpine SDK.
+Unsafe upstream recovery endpoints were removed and the development
+namespace is isolated. Continue M1 with normalized transport-independent
+identities and simulated input events, then M2 state/core integration and M3
+verified DS3 report handling. Real TV service execution and Chromium 53
+validation remain pending; do not install without explicit approval.
 
 ### 2026-11-29 implementation progress
 
@@ -242,5 +243,38 @@ privileged recovery endpoints have not yet been replaced.
   docs/test-matrix.md. M1 is partially complete, not a hardware support
   claim. Physical tests, native input, persistence and safe privileged
   service redesign remain pending.
+
+### 2026-11-29 CI and native inventory increment
+
+- User authorized incremental local commits. Initial M0/M1 committed as
+  `f733e08`. Prioritize downloadable CI IPKs; no push or release
+  publication without authorization.
+- Existing ARM64 Alpine webosdev image pinned by digest. Full package
+  installation originally failed on legacy Parcel watcher, and Parcel
+  incorrectly rewrote the native helper path. Replaced service bundling
+  with direct ES5 CommonJS TypeScript and removed obsolete dependencies.
+  Entire locked build now succeeds in the image.
+- First CMake/CTest native core: bounded procfs inventory parser with
+  32/64-bit bitmap fixtures, read-only CLI and host fixture tool. Actual
+  TV metadata stream identified LGE RCU false positive; added capability
+  filtering and regression fixture. Re-run returned only BT 054c:0268
+  gamepad candidate, proving the cache-only UI is insufficient.
+- Native inventory modal and same-API mock scenarios for USB-only,
+  stale Bluetooth cache and unavailable native helper. Bluetooth/native
+  identities are not yet merged. Service exposes health/input/list only;
+  removes unsafe recovery code, bounds subprocess arguments/output/time/
+  concurrency, no event reads or writes. Actual LS2/Node runtime pending.
+- Isolated development app/service IDs; ARM ELF verified with correct
+  loader, soft-float EABI5 and compatible glibc symbols. Package verifier
+  tests archive, legacy syntax, namespace, native executable and extracted
+  service execution using fake LS2 and adjacent helper. CI workflow builds
+  downloadable IPK/checksum/provenance after tests. Publication disabled.
+- 13/13 contract and 5/5 browser tests, 0 type errors/warnings, CTest on
+  macOS/Linux, Linux ASan/UBSan direct fixture execution, pinned-image
+  package verified. Mac sanitizer hung; CI uses normal macOS CTest and
+  Linux sanitizers. Actual GitHub-hosted run pending local push approval.
+- See docs/test-matrix.md for details; M1/M2/M7 acceptance gates remain
+  incomplete. No TV installation, elevated service, device writes or
+  physical support claim.
 
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

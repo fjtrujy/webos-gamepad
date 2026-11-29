@@ -1,0 +1,62 @@
+name: Build and test gamepad manager
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Native tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            sanitizers: 'ON'
+          - os: macos-15
+            sanitizers: 'OFF'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure C tests
+        run: cmake -S . -B build/native -DBUILD_TESTING=ON -DGAMEPAD_SANITIZERS=${{ matrix.sanitizers }} -DCMAKE_BUILD_TYPE=Debug
+      - run: cmake --build build/native --parallel
+      - run: ctest --test-dir build/native --output-on-failure
+
+  frontend:
+    name: Frontend and service contract tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env:
+          PLAYWRIGHT_CHROME_CHANNEL: chromium
+
+  package:
+    name: Downloadable development IPK
+    needs: [native, frontend]
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh scripts/build-ipk-in-container.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webos-gamepad-ipk-${{ github.sha }}
+          path: |
+            build/ci/${{ github.sha }}/com.fjtrujy.webosgamepad_*.ipk
+            build/ci/${{ github.sha }}/SHA256SUMS
+            build/ci/${{ github.sha }}/BUILD_COMMIT
+            build/ci/${{ github.sha }}/BUILD_TOOLS
+          if-no-files-found: error

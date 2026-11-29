@@ -1,18 +1,18 @@
 {
-  "id": "com.superd22.bluetoothhid.service3",
-  "description": "Helper service to manager bluetooth hid",
+  "id": "com.fjtrujy.webosgamepad.service",
+  "description": "Read-only native gamepad inventory",
   "services": [
     {
-      "name": "com.superd22.bluetoothhid.service3",
-      "description": "Helper service to manager bluetooth hid",
+      "name": "com.fjtrujy.webosgamepad.service",
+      "description": "Read-only native gamepad inventory",
       "commands": [
         {
-          "name": "inputs/list",
-          "description": "Sample helloworld service"
+          "name": "health",
+          "description": "Report service API version"
         },
         {
-          "name": "inputs/get",
-          "description": "Sample helloworld service"
+          "name": "input/list",
+          "description": "List native gamepad candidates without opening input devices"
         }
       ]
     }

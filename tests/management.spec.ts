@@ -93,3 +93,18 @@ test("four independent pads, empty adapter and unavailable adapter", async () =>
     errorText: "Bluetooth adapter unavailable"
   });
 });
+
+test("native USB inventory works independently of Bluetooth cache and errors", async () => {
+  const usb = setup("usb").manager;
+  expect(await firstValueFrom(usb.watchDevices())).toHaveLength(0);
+  expect(await usb.listNativeInputs()).toMatchObject([{ bus: 3, vendor: 0x054c, product: 0x0268 }]);
+  const stale = setup("stale-cache").manager;
+  expect(await firstValueFrom(stale.watchDevices())).toHaveLength(0);
+  expect(await stale.listNativeInputs()).toMatchObject([{ bus: 5, name: "Legacy Bluetooth DualShock 3" }]);
+  expect(await setup("unavailable").manager.listNativeInputs()).toMatchObject([{ bus: 3 }]);
+  expect(await setup("four").manager.listNativeInputs()).toHaveLength(4);
+  expect(await setup("empty").manager.listNativeInputs()).toHaveLength(0);
+  await expect(setup("native-error").manager.listNativeInputs()).rejects.toMatchObject({
+    errorText: "Native inventory unavailable"
+  });
+});

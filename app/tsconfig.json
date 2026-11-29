@@ -18,15 +18,7 @@
      */
     "allowJs": true,
     "checkJs": true,
-    "isolatedModules": true,
-    "paths": {
-      "webos-service-wrapper": [
-        "../services/webos-service-wrapper"
-      ],
-      "webos-service-wrapper/*": [
-        "../services/webos-service-wrapper/*"
-      ]
-    }
+    "isolatedModules": true
   },
   "include": [
     "src/**/*.d.ts",
@@ -37,9 +29,6 @@
   "references": [
     {
       "path": "./tsconfig.node.json"
-    },
-    {
-      "path": "../services/webos-service-wrapper/tsconfig.json"
     }
   ]
 }

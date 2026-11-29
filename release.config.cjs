@@ -73,7 +73,7 @@ module.exports = {
             "label": "WebOS App Manifest"
           },
           {
-            "path": "dist/com.superd22.bluetoothhid_*.ipk",
+            "path": "dist/com.fjtrujy.webosgamepad_*.ipk",
             "label": "WebOS IPK"
           }
         ]

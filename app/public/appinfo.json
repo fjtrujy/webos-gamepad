@@ -1,10 +1,10 @@
 {
-  "id": "com.superd22.bluetoothhid",
+  "id": "com.fjtrujy.webosgamepad",
   "version": "1.0.0",
   "vendor": "Superd22",
   "type": "web",
   "main": "index.html",
-  "title": "GamePads",
+  "title": "Gamepad Manager (Dev)",
   "icon": "icon.png",
   "disableBackHistoryAPI": true
 }

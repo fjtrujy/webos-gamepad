@@ -1,7 +1,8 @@
 <script lang="ts">
   import SpatialNavigation from "spatial-navigation-ts";
   import DeviceCard from "./lib/DeviceCard.svelte";
-  import { Modals, action } from "svelte-modals";
+  import { Modals, action, openModal } from "svelte-modals";
+  import NativeInventory from "./lib/NativeInventory.svelte";
   import { SvelteToast } from "@zerodevx/svelte-toast";
   import type { Device } from "./lib/interfaces/bluetooth-device.interface";
   import { isMock, manager, scenario } from "./lib/backend";
@@ -77,7 +78,9 @@
       <DeviceCard {device} />
     {/each}
   </div>
-  <div class="bottom" />
+  <div class="bottom">
+    <button class="focusable" on:click={() => openModal(NativeInventory)}>Native input inventory</button>
+  </div>
 </main>
 
 <SvelteToast />
@@ -110,5 +113,12 @@
     justify-content: center;
     flex-wrap: wrap;
     overflow: auto;
+  }
+  .bottom {
+    padding: 12px;
+  }
+  .bottom button {
+    color: #eee;
+    background: #37474f;
   }
 </style>

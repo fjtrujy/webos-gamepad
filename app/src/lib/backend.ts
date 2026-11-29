@@ -6,6 +6,8 @@ export const isMock = import.meta.env.DEV && import.meta.env.MODE === "mock";
 const requested = isMock ? new URLSearchParams(location.search).get("scenario") : null;
 export const scenario = mockScenarios.includes(requested as MockScenario) ? requested as MockScenario : "default";
 
+const mock = isMock ? new MockLuna(scenario) : undefined;
 export const manager = new BluetoothGamepadManager(
-  isMock ? new MockLuna(scenario) : new WebOSService("com.webos.service.bluetooth2")
+  mock || new WebOSService("com.webos.service.bluetooth2"),
+  mock || new WebOSService("com.fjtrujy.webosgamepad.service")
 );

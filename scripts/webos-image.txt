@@ -1,0 +1,1 @@
+ghcr.io/fjtrujy/webosdev@sha256:9696f5f8c477775a9f0d16df7439c36996bfbf7f30d022b41b3e7404232db2c0

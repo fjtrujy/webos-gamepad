@@ -1,9 +1,9 @@
 import { BehaviorSubject, Observable, Subscriber, map } from "rxjs";
 import { TypeOfDevice, type Device } from "./interfaces/bluetooth-device.interface";
-import type { LunaTransport, PairingEvent } from "./management";
+import type { LunaTransport, NativeInput, PairingEvent } from "./management";
 
-export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable";
-export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable"];
+export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error";
+export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error"];
 
 function device(index: number, name: string, paired: boolean, connected: boolean): Device {
   return {
@@ -21,7 +21,7 @@ export class MockLuna implements LunaTransport {
   private watchers = 0;
 
   constructor(readonly scenario: MockScenario = "default", private readonly latency = 150) {
-    const initial = scenario === "empty" ? [] : [
+    const initial = ["empty", "usb", "stale-cache"].includes(scenario) ? [] : [
       device(1, "DualShock 3", true, true),
       device(2, "DualShock 3", true, false),
       device(3, "DualSense", false, false),
@@ -58,6 +58,26 @@ export class MockLuna implements LunaTransport {
       .map(d => ({ ...d, connectedProfiles: d.connectedProfiles.slice() }));
   }
 
+  private nativeInputs(): NativeInput[] {
+    if (this.scenario === "empty") return [];
+    const usb: NativeInput = {
+      bus: 3, vendor: 0x054c, product: 0x0268, version: 0x0111,
+      name: "USB DualShock 3", unique: "", event: "event7", joystick: "js0"
+    };
+    if (this.scenario === "usb" || this.scenario === "unavailable") return [usb];
+    if (this.scenario === "stale-cache") return [{
+      ...usb, bus: 5, name: "Legacy Bluetooth DualShock 3",
+      unique: "02:00:00:00:00:09", event: "event8", joystick: "js1"
+    }];
+    const connected = this.devices.value.filter(d => d.connectedProfiles.includes("hid"));
+    const inputs = connected.map((d, index) => ({
+      ...usb, bus: 5, name: d.name, unique: d.address,
+      product: d.name === "DualShock 3" ? 0x0268 : 0x0ce6,
+      event: "event" + (8 + index), joystick: "js" + (1 + index)
+    }));
+    return this.scenario === "four" ? inputs : [usb, ...inputs];
+  }
+
   private finishPair(accepted: boolean) {
     const pair = this.pendingPair;
     if (!pair) return;
@@ -73,6 +93,10 @@ export class MockLuna implements LunaTransport {
   }
 
   async request<T>(method: string, parameters: Record<string, unknown> = {}): Promise<T> {
+    if (method === "input/list") {
+      if (this.scenario === "native-error") return this.fail("Native inventory unavailable", 3);
+      return { returnValue: true, devices: this.nativeInputs() } as unknown as T;
+    }
     if (this.scenario === "unavailable") return this.fail("Bluetooth adapter unavailable");
     const address = String(parameters.address || "");
     switch (method) {
