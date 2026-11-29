@@ -217,3 +217,11 @@ driver operations and real TV browser/service execution remain pending.
 - Exact-instance checks, cancellation, explicit confirmation, one write
   attempt, uncertain result, unchanged input and changed capabilities
   tested. Production package excludes simulation UI. No actual activation.
+
+## Bluetooth lifecycle coordination (offline)
+
+- 41 contracts and 15 browser tests, clean typecheck and ARM package
+  passed. Delayed discovery acquisition/release, stale owner, failed
+  cleanup, duplicate acquisition and cancelled HID connection tested.
+- Real retail LS2 cancellation, standby/wake and auto-reconnect remain
+  unverified. No automatic reconnect or adapter reset.

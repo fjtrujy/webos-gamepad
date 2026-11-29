@@ -3,6 +3,7 @@ import { MockLuna, mockScenarios, type MockScenario } from "./mock-luna";
 import { WebOSService } from "./webos-service";
 import { activateDs3, type ActivationResult } from "./ds3-activation";
 import type { NativeInput } from "./management";
+import { DiscoveryCoordinator } from "./discovery";
 
 export const isMock = import.meta.env.DEV && import.meta.env.MODE === "mock";
 const requested = isMock ? new URLSearchParams(location.search).get("scenario") : null;
@@ -23,3 +24,4 @@ export const manager = new BluetoothGamepadManager(
   mock || new WebOSService("com.webos.service.bluetooth2"),
   mock || new WebOSService("com.fjtrujy.webosgamepad.service")
 );
+export const discovery = new DiscoveryCoordinator(manager);

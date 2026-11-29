@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { firstValueFrom, filter } from "rxjs";
+import { firstValueFrom, filter, Subject } from "rxjs";
 import { BluetoothGamepadManager, displayPasskey, isGamepad, validPasskey, validPin } from "../app/src/lib/management";
 import { MockLuna, type MockScenario } from "../app/src/lib/mock-luna";
 
@@ -121,6 +121,17 @@ test("cancellation prevents delayed pairing and releases subscriptions", async (
   await manager.cancelPair(third);
   await new Promise(resolve => setTimeout(resolve, 40));
   expect((await firstValueFrom(manager.watchDevices())).some(d => d.address === third)).toBe(false);
+  expect(luna.activeSubscriptions).toBe(0);
+});
+
+test("cancelling an in-flight HID connection releases its subscription", async () => {
+  const { manager, luna } = setup("default", 100);
+  const cancelled = new Subject<void>();
+  const connection = manager.connect(second, cancelled);
+  cancelled.next();
+  await expect(connection).rejects.toThrow();
+  await new Promise(resolve => setTimeout(resolve, 120));
+  expect((await firstValueFrom(manager.watchConnection(second))).connected).toBe(false);
   expect(luna.activeSubscriptions).toBe(0);
 });
 

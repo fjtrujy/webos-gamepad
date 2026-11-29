@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
   import { closeModal } from "svelte-modals";
-  import type { Subscription } from "rxjs";
+  import { Subject, type Subscription } from "rxjs";
   import type { Device } from "./interfaces/bluetooth-device.interface";
-  import { manager } from "./backend";
+  import { manager, discovery } from "./backend";
   import { displayPasskey, errorMessage, validPin, validPasskey } from "./management";
 
   enum Step { Find, WaitingOn, DisplayCode, ConfirmCode, EnterPin, EnterPasskey, Success, Error }
@@ -18,12 +18,17 @@
   let generation = 0;
   let discoveryGeneration = 0;
   let discoveryTimer: ReturnType<typeof setTimeout>;
-  let discoveryStarted = false;
-  let discoveryPending: Promise<void>;
+  const discoveryOwner = {};
+  let stopping = false;
+  let stopPending: Promise<boolean>;
   let deviceSub: Subscription;
   let pairing: Subscription;
+  let pairTarget: string | undefined;
+  let cancelPending: Promise<void> = Promise.resolve();
+  const cancelConnection = new Subject<void>();
 
   onMount(() => {
+    document.addEventListener("visibilitychange", visibility);
     deviceSub = manager.watchDevices().subscribe({
       next: devices => { pairables = devices.filter(d => !d.paired && !d.connectedProfiles?.includes("hid") && !!d.name); },
       error: failure => { error = errorMessage(failure); }
@@ -35,45 +40,64 @@
     discoveryGeneration++;
     clearTimeout(discoveryTimer);
     isSearching = false;
-    await discoveryPending;
-    if (!discoveryStarted) return;
-    discoveryStarted = false;
-    try { await manager.stopDiscovery(); }
-    catch (failure) { if (alive) error = errorMessage(failure); }
+    if (stopPending) return stopPending;
+    stopping = true;
+    stopPending = discovery.release(discoveryOwner).then(() => true).catch(failure => {
+      if (alive) error = "Could not stop owned discovery: " + errorMessage(failure);
+      return false;
+    });
+    const stopped = await stopPending;
+    stopPending = undefined;
+    stopping = false;
+    return stopped;
   }
 
   async function search() {
-    if (isSearching) return;
+    if (!alive || document.hidden || isSearching || stopping || step !== Step.Find) return;
     const token = ++discoveryGeneration;
     isSearching = true;
     error = "";
-    discoveryPending = manager.startDiscovery().then(() => { discoveryStarted = true; }).catch(failure => {
+    let started = false;
+    await discovery.acquire(discoveryOwner).then(() => { started = true; }).catch(failure => {
       if (alive && token === discoveryGeneration) { error = errorMessage(failure); isSearching = false; }
     });
-    await discoveryPending;
-    if (!alive || token !== discoveryGeneration || !discoveryStarted) return;
+    if (!alive || token !== discoveryGeneration || !started) return;
     discoveryTimer = setTimeout(() => { void stopSearch(); }, 20000);
   }
 
   async function pair(device: Device) {
+    if (!alive || (step !== Step.Find && step !== Step.Error)) return;
     const token = ++generation;
     targetDevice = device;
     error = "";
     entered = "";
     code = "";
     step = Step.WaitingOn;
-    await stopSearch();
+    const stopped = await stopSearch();
+    if (!alive || token !== generation) return;
+    if (!stopped) { step = Step.Error; return; }
+    await cancelPending;
     if (!alive || token !== generation) return;
     pairing?.unsubscribe();
+    pairTarget = device.address;
+    let terminal = false;
+    function fail(failure: unknown) {
+      if (!alive || token !== generation) return;
+      error = errorMessage(failure);
+      step = Step.Error;
+      void cancelPair();
+    }
     try {
       pairing = manager.pair(device.address).subscribe({
         next: async data => {
           if (!alive || token !== generation) return;
           switch (data.request) {
             case "endPairing":
-              pairing?.unsubscribe();
+              if (terminal) return;
+              terminal = true;
+              pairTarget = undefined;
               try {
-                await manager.connect(device.address);
+                await manager.connect(device.address, cancelConnection);
                 if (alive && token === generation) step = Step.Success;
               } catch (failure) {
                 if (alive && token === generation) {
@@ -88,14 +112,14 @@
                 code = data.request === "displayPinCode" ? data.pinCode : displayPasskey(data.passkey);
                 if (data.request === "displayPinCode" && !validPin(code)) throw new Error("Invalid Bluetooth PIN");
               } catch (failure) {
-                pairing?.unsubscribe(); error = errorMessage(failure); step = Step.Error; break;
+                fail(failure); break;
               }
               step = Step.DisplayCode;
               break;
             case "confirmPassKey":
             case "confirmPasskey":
               try { code = displayPasskey(data.passkey); }
-              catch (failure) { pairing?.unsubscribe(); error = errorMessage(failure); step = Step.Error; break; }
+              catch (failure) { fail(failure); break; }
               step = Step.ConfirmCode;
               break;
             case "enterPinCode":
@@ -106,20 +130,22 @@
           }
         },
         error: failure => {
-          if (alive && token === generation) { error = errorMessage(failure); step = Step.Error; }
-        }
+          fail(failure);
+        },
+        complete: () => { if (!terminal) fail(new Error("Pairing ended without a terminal result")); }
       });
     } catch (failure) {
-      if (alive && token === generation) { error = errorMessage(failure); step = Step.Error; }
+      fail(failure);
     }
   }
 
   async function confirm(accept: boolean) {
+    if (step !== Step.ConfirmCode || !pairTarget) return;
     const token = generation;
     step = Step.WaitingOn;
     try { await manager.confirmPair(targetDevice.address, accept); }
     catch (failure) {
-      if (alive && token === generation) { error = errorMessage(failure); step = Step.Error; }
+      if (alive && token === generation) { error = errorMessage(failure); step = Step.Error; void cancelPair(); }
     }
   }
 
@@ -135,9 +161,9 @@
       else await manager.supplyPasskey(targetDevice.address, value);
     } catch (failure) {
       if (alive && token === generation) {
-        pairing?.unsubscribe();
         error = errorMessage(failure);
         step = Step.Error;
+        void cancelPair();
       }
     }
   }
@@ -148,12 +174,17 @@
     generation++;
     entered = "";
     code = "";
-    const active = pairing && !pairing.closed;
+    cancelConnection.next();
+    const target = pairTarget;
+    pairTarget = undefined;
     pairing?.unsubscribe();
-    if (active && targetDevice) {
-      try { await manager.cancelPair(targetDevice.address); }
-      catch (failure) { /* Cancellation may already have completed on subscription teardown. */ }
+    if (target) {
+      cancelPending = cancelPending.then(async () => {
+        try { await manager.cancelPair(target); }
+        catch (_) { /* Subscription cancellation may already have ended pairing. */ }
+      });
     }
+    await cancelPending;
   }
 
   async function newSync() {
@@ -173,10 +204,13 @@
 
   onDestroy(() => {
     alive = false;
+    document.removeEventListener("visibilitychange", visibility);
     deviceSub?.unsubscribe();
     void cancelPair();
     void stopSearch();
   });
+
+  function visibility() { if (document.hidden && alive) exit(); }
 
   function handleKeydown(event: KeyboardEvent) {
     if (event.keyCode !== 461 && event.key !== "Escape") return;
@@ -204,7 +238,7 @@
         class:active={isSearching}
         class:dotdotdot={isSearching}
         on:click={search}
-        disabled={isSearching}
+        disabled={isSearching || stopping}
         tabindex="0"
       >
         {#if isSearching}

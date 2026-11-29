@@ -1,4 +1,4 @@
-import { Observable, firstValueFrom, map, take, timeout } from "rxjs";
+import { Observable, firstValueFrom, map, take, takeUntil, takeWhile, timer, timeout } from "rxjs";
 import type { Device } from "./interfaces/bluetooth-device.interface";
 import { validSnapshot, type InputSnapshot } from "./input-state";
 import { parseAdapterStatus, type AdapterStatus } from "./adapter-status";
@@ -72,7 +72,7 @@ export interface GamepadManager {
   confirmPair(address: string, accept: boolean): Promise<void>;
   supplyPin(address: string, pin: string): Promise<void>;
   supplyPasskey(address: string, passkey: string): Promise<void>;
-  connect(address: string): Promise<void>;
+  connect(address: string, cancelled?: Observable<void>): Promise<void>;
   disconnect(address: string): Promise<void>;
   forget(address: string): Promise<void>;
 }
@@ -185,7 +185,7 @@ export class BluetoothGamepadManager implements GamepadManager {
             result.address.toUpperCase() !== address.toUpperCase()))
           throw new Error("Pairing response addressed to another device");
         return result;
-      }));
+      }), takeWhile(result => result.request !== "endPairing", true), takeUntil(timer(60000)));
   }
 
   cancelPair(address: string): Promise<void> {
@@ -206,9 +206,10 @@ export class BluetoothGamepadManager implements GamepadManager {
     await this.request("adapter/supplyPasskey", { ...addressParameters(address), passkey: Number(passkey) });
   }
 
-  async connect(address: string): Promise<void> {
-    const result = await firstValueFrom(this.luna.subscription<LunaResult>("hid/connect", addressParameters(address))
-      .pipe(timeout({ first: 20000 }), take(1)));
+  async connect(address: string, cancelled?: Observable<void>): Promise<void> {
+    const operation = this.luna.subscription<LunaResult>("hid/connect", addressParameters(address))
+      .pipe(timeout({ first: 20000 }), take(1));
+    const result = await firstValueFrom(cancelled ? operation.pipe(takeUntil(cancelled)) : operation);
     checked(result);
   }
 

@@ -85,6 +85,10 @@ metadata is not unsupported hardware; no feedback writes.
 Offline DS3 activation simulation uses injected I/O, explicit confirmation,
 one report attempt, bounded post-state checks, and no automatic retry.
 36 contract and 15 browser tests pass. Production excludes simulation UI.
+Discovery now has a serialized process-local owner. Pairing has an
+absolute deadline and cancellable HID connection; visibility loss closes
+the wizard. 41 contract and 15 browser tests pass. Real LS2 semantics,
+standby and wake still pending.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

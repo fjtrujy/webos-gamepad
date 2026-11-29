@@ -455,4 +455,18 @@ validation remain pending; do not install without explicit approval.
 - 36 contract and 15 browser tests pass, clean typecheck, ARM IPK verified.
   Live activation and driver recovery remain disabled.
 
+### Offline Bluetooth lifecycle coordination
+
+- Process-local discovery owner and serialized start/stop prevent old
+  modal cleanup from cancelling a newer search. Failed owned-stop blocks
+  another start until an explicit search successfully retries cleanup.
+  Failed starts do not trigger unowned cancellation.
+- Pairing subscription stops at its terminal event or absolute 60-second
+  deadline. Wizard cancellation also cancels a pending HID subscription;
+  modal visibility loss closes the wizard and releases its owned work.
+- 41 contract and 15 browser tests passed, including delayed discovery
+  race, failed cleanup, unowned stop and cancelled HID connection;
+  typecheck and ARM IPK verification passed. Retail service cancellation
+  semantics, standby and wake still require hardware testing.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.
