@@ -469,4 +469,18 @@ validation remain pending; do not install without explicit approval.
   typecheck and ARM IPK verification passed. Retail service cancellation
   semantics, standby and wake still require hardware testing.
 
+### Offline controller button mapping profiles
+
+- Tester mapping editor provides explicit one-to-one physical button to
+  logical action assignments, held-button capture, live state preview,
+  release and removal. Conflicting assignments are rejected rather than
+  silently stolen. No virtual devices or global input injection.
+- Versioned bounded storage scopes profiles to reported controller
+  address, transport, VID/PID/version and sorted button capability set.
+  Unknown/conflicting identities or ambiguous same-model interfaces are
+  session-only; changed button sets invalidate the preview.
+- 44 contracts, 16 browser tests, zero type errors/warnings and verified
+  ARM IPK. Native application remapping remains a separate integration
+  and physical test requirement.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

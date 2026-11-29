@@ -7,6 +7,7 @@
   import { calibratedValue, calibrationKey, compatibleCalibration, defaultCalibration, loadCalibrations,
     saveCalibration, validCalibration, type AxisCalibration } from "./calibration";
   import { controllerFamily } from "./controller-family";
+  import ButtonMapping from "./ButtonMapping.svelte";
 
   export let input: NativeInput;
   export let alternatives: NativeInput[] = [];
@@ -15,6 +16,7 @@
   let calibration: AxisCalibration | undefined;
   let calibrationMessage = "";
   let calibrationError = "";
+  let showMapping = false;
   $: selectedAxis = state?.axes.find(axis => axis.code === selectedCode);
   $: key = selectedCode === undefined ? undefined : calibrationKey(input, calibrationAddress, selectedCode);
   $: preview = selectedAxis && calibration && compatibleCalibration(selectedAxis, calibration) ?
@@ -63,6 +65,7 @@
   function reset() {
     state = undefined; changed = false; samples = 0; error = "";
     selectedCode = undefined; calibration = undefined; calibrationMessage = ""; calibrationError = "";
+    showMapping = false;
   }
   async function sample() {
     if (!alive || running || document.hidden) return;
@@ -137,6 +140,11 @@
         </span>
       {/each}
     </div>
+    {#if state.buttons.length && !showMapping}
+      <button class="focusable" on:click={() => showMapping = true}>Map buttons</button>
+    {:else if showMapping}
+      <ButtonMapping {input} {state} {alternatives} address={calibrationAddress} close={() => showMapping = false} />
+    {/if}
     <h2>Axes</h2>
     <div class="axes">
       {#each state.axes as axis (axis.code)}

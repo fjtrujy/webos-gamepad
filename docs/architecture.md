@@ -79,6 +79,11 @@ are stored separately in a bounded versioned document, scoped to reported
 controller address, transport, VID/PID/version and axis code. Saved
 calibration is used only when the reported axis range matches; otherwise
 the tester defaults safely. No global input transformation is installed.
+Button mapping profiles use a separate versioned document, with a
+stable reported address, transport, model/version and button-set
+signature. The tester maps physical button codes to one-to-one logical
+actions and previews sampled state. Duplicate assignments and changed
+capabilities are rejected; ambiguous interfaces remain session-only.
 
 ## Native service and package
 

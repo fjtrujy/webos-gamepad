@@ -259,3 +259,36 @@ test("DS3 simulated activation is explicit and distinguishes input from command 
     await expect(modal).toHaveCount(0);
   }
 });
+
+test("controller button mappings preview, reject conflicts and persist independently", async ({ page }) => {
+  await page.goto("/?scenario=four");
+  const card = page.getByRole("group", { name: "DualShock 3 02:00:00:00:00:01" });
+  const tester = page.getByRole("region", { name: "Controller input tester" });
+  const mapping = tester.getByRole("region", { name: "Button mapping preview" });
+  async function open() {
+    await expect(card).toContainText("Native input present");
+    await card.click();
+    await card.getByRole("button", { name: "Test input" }).click();
+    await tester.getByRole("button", { name: "Map buttons" }).click();
+  }
+  await open();
+  await mapping.getByRole("button", { name: "Map button 304" }).click();
+  await mapping.getByRole("button", { name: "East", exact: true }).click();
+  await mapping.getByRole("button", { name: "Map button 304" }).click();
+  await expect(mapping.getByRole("alert")).toContainText("already assigned");
+  await mapping.getByRole("button", { name: "Map button 305" }).click();
+  await mapping.getByRole("button", { name: "Save button mapping" }).click();
+  await expect(mapping.getByText("Button mapping saved")).toBeVisible();
+  await page.reload();
+  await open();
+  await expect(mapping.getByText("Saved button mapping loaded")).toBeVisible();
+  await expect(mapping.getByRole("button", { name: "South · 304" })).toBeVisible();
+  await expect(mapping.getByRole("button", { name: "East · 305" })).toBeVisible();
+  await mapping.getByRole("button", { name: "Remove saved button mapping" }).click();
+  await expect(mapping.getByText("Saved button mapping removed")).toBeVisible();
+  await page.goto("/?scenario=usb");
+  await page.getByRole("group", { name: "Native USB DualShock 3" }).getByRole("button", { name: "Test input" }).click();
+  await tester.getByRole("button", { name: "Map buttons" }).click();
+  await expect(mapping.getByText(/Session preview only/)).toBeVisible();
+  await expect(mapping.getByRole("button", { name: "Save button mapping" })).toHaveCount(0);
+});

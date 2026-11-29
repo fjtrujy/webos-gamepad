@@ -89,6 +89,10 @@ Discovery now has a serialized process-local owner. Pairing has an
 absolute deadline and cancellable HID connection; visibility loss closes
 the wizard. 41 contract and 15 browser tests pass. Real LS2 semantics,
 standby and wake still pending.
+Button mapping preview with explicit one-to-one assignments, live state,
+and bounded identity/transport/model/button-set scoped persistence
+implemented. 44 contract and 16 browser tests pass, IPK verified.
+No native game remapping, virtual input device or TV access.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

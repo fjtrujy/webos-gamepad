@@ -1,0 +1,47 @@
+import { test, expect } from "@playwright/test";
+import { assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons, MAPPING_KEY } from "../app/src/lib/button-mapping";
+import type { NativeInput } from "../app/src/lib/management";
+import type { InputSnapshot } from "../app/src/lib/input-state";
+
+const input: NativeInput = { bus: 5, vendor: 0x054c, product: 0x0268, version: 1,
+  name: "Controller", unique: "02:00:00:00:00:01", physical: "", sysfs: "/devices/mock/input/input1", event: "event1", joystick: "js1" };
+const snapshot: InputSnapshot = { buttons: [{code: 304, pressed: true}, {code: 305, pressed: false}], axes: [] };
+
+function storage() {
+  const data = new Map<string, string>();
+  return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } };
+}
+
+test("button mapping is one-to-one and previews actual current button state", () => {
+  let bindings = assignButton([], "South", 304, [304, 305]);
+  expect(() => assignButton(bindings, "East", 304, [304, 305])).toThrow("already assigned");
+  expect(() => assignButton(bindings, "East", 306, [304, 305])).toThrow("not available");
+  bindings = assignButton(bindings, "East", 305, [304, 305]);
+  expect(mappedButtons(snapshot, bindings)).toEqual([{ action: "South", pressed: true }, { action: "East", pressed: false }]);
+  expect(mappedButtons({ ...snapshot, buttons: [snapshot.buttons[1]] }, bindings)).toEqual([]);
+  expect(assignButton(bindings, "South", undefined, [304, 305])).toEqual([{action: "East", code: 305}]);
+});
+
+test("mapping persistence is scoped to identity, model, transport and button capabilities", () => {
+  const key = mappingKey(input, input.unique, snapshot, [input])!;
+  expect(buttonSignature(snapshot)).toBe("304,305");
+  expect(mappingKey(input, input.unique, { ...snapshot, buttons: snapshot.buttons.slice().reverse() }, [input])).toBe(key);
+  expect(mappingKey(input, undefined, snapshot, [input])).toBeUndefined();
+  expect(mappingKey(input, input.unique, snapshot, [input, { ...input, event: "event2" }])).toBeUndefined();
+  expect(mappingKey(input, input.unique, { ...snapshot, buttons: [snapshot.buttons[0]] }, [input])).not.toBe(key);
+  expect(mappingKey({ ...input, bus: 3 }, input.unique, snapshot, [])).not.toBe(key);
+  const store = storage();
+  saveMapping(store, key, [{action:"South", code:304}]);
+  expect(loadMappings(store)).toEqual([{ key, bindings: [{action:"South", code:304}] }]);
+  saveMapping(store, key, []);
+  expect(loadMappings(store)).toEqual([]);
+});
+
+test("corrupt or conflicting mappings cannot be silently overwritten", () => {
+  const store = storage(), key = mappingKey(input, input.unique, snapshot, [input])!;
+  const corrupt = JSON.stringify({version:1, entries:[{key, bindings:[{action:"South", code:304}, {action:"East", code:304}]}]});
+  store.setItem(MAPPING_KEY, corrupt);
+  expect(() => loadMappings(store)).toThrow();
+  expect(() => saveMapping(store, key, [])).toThrow();
+  expect(store.getItem(MAPPING_KEY)).toBe(corrupt);
+});

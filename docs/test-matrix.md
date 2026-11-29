@@ -225,3 +225,12 @@ driver operations and real TV browser/service execution remain pending.
   cleanup, duplicate acquisition and cancelled HID connection tested.
 - Real retail LS2 cancellation, standby/wake and auto-reconnect remain
   unverified. No automatic reconnect or adapter reset.
+
+## Button mapping profiles (offline)
+
+- 44 contracts and 16 browser tests passed; typecheck and ARM IPK
+  verification passed. One-to-one mapping, current pressed state,
+  conflict rejection, independent storage, reload, removal and
+  session-only ambiguous interfaces tested.
+- Preview is app-local; native game remapping and virtual devices
+  are not implemented or validated.
