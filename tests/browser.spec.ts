@@ -123,3 +123,18 @@ test("corrupt profile storage requires an explicit confirmed reset", async ({ pa
   await modal.getByRole("button", { name: "Confirm reset of stored profiles" }).click();
   await expect(modal.getByRole("group", { name: "Player 1" })).toContainText("Available");
 });
+
+test("USB DS3 inspection is explicitly read-only", async ({ page }) => {
+  await page.goto("/?scenario=usb");
+  const card = page.getByRole("group", { name: "Native USB DualShock 3" });
+  await card.getByRole("button", { name: "Inspect USB pairing" }).click();
+  const modal = page.getByRole("region", { name: "USB DualShock 3 inspection" });
+  await expect(modal.getByText("02:00:00:00:00:07")).toBeVisible();
+  await expect(modal.getByText("02:00:00:00:FF:01")).toBeVisible();
+  await expect(modal.getByRole("status")).toContainText("Host-address writes are disabled");
+  await expect(modal.getByRole("button", { name: /write|pair now|confirm/i })).toHaveCount(0);
+  await modal.getByRole("button", { name: "Read again" }).click();
+  await expect(modal.getByRole("status")).toContainText("Read complete");
+  await page.keyboard.press("Escape");
+  await expect(modal).toHaveCount(0);
+});

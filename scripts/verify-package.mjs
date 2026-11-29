@@ -72,23 +72,31 @@ try {
     };
   `);
   const fixture = join(smokeDir, "gamepad-inventory");
-  writeFileSync(fixture, '#!/bin/sh\nprintf \'%s\\n\' \'{"returnValue":true,"devices":[{"name":"Fixture gamepad"}]}\'\n');
+  writeFileSync(fixture, '#!/bin/sh\nif [ "$1" = "--ds3-inspect" ]; then\n  [ "$#" = 10 ] && [ "$2" = "event7" ] && [ "$3" = "3" ] && [ "$4" = "1356" ] && [ "$5" = "616" ] || exit 1\n  printf \'%s\\n\' \'{"returnValue":true,"controllerAddress":"02:00:00:00:00:07","previousHost":"00:00:00:00:00:00","writeEnabled":false}\'\nelse\n  printf \'%s\\n\' \'{"returnValue":true,"devices":[{"name":"Fixture gamepad"}]}\'\nfi\n');
   chmodSync(fixture, 0o755);
   execFileSync(process.execPath, ["-e", `
     const assert = require("node:assert/strict");
     require("./index.js");
     const service = global.testService;
     assert.equal(service.id, "com.fjtrujy.webosgamepad.service");
-    assert.deepEqual(Object.keys(service.handlers).sort(), ["health", "input/list", "input/snapshot"]);
+    assert.deepEqual(Object.keys(service.handlers).sort(), ["ds3/inspect", "health", "input/list", "input/snapshot"]);
     service.handlers["input/snapshot"]({ sender: "unrelated.application", payload: {}, respond(result) {
       assert.equal(result.errorCode, 6);
     } });
-    let responded = false;
-    process.on("exit", () => assert.equal(responded, true));
+    let responses = 0;
+    process.on("exit", () => assert.equal(responses, 2));
     service.handlers["input/list"]({ sender: "com.fjtrujy.webosgamepad", payload: {}, respond(result) {
       assert.deepEqual(result, { returnValue: true, devices: [{ name: "Fixture gamepad" }] });
-      responded = true;
+      responses++;
       console.log("Extracted service executed its adjacent helper successfully");
+      service.handlers["ds3/inspect"]({ sender: "com.fjtrujy.webosgamepad", payload: {
+        event: "event7", bus: 3, vendor: 1356, product: 616, version: 1,
+        name: "Fixture DS3", unique: "", physical: "", sysfs: "/devices/fixture/input/input7"
+      }, respond(inspected) {
+        assert.deepEqual(inspected, {returnValue:true,controllerAddress:"02:00:00:00:00:07",previousHost:"00:00:00:00:00:00",writeEnabled:false});
+        responses++;
+        console.log("Extracted service verified read-only DS3 inspection arguments");
+      } });
     } });
   `], { cwd: smokeDir, stdio: "inherit", timeout: 10000 });
 } finally {

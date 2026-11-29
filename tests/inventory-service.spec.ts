@@ -15,8 +15,8 @@ function setup(run: Parameters<typeof registerInventoryService>[1],
 
 test("service exposes only health and read-only inventory", async () => {
   const { handlers, request } = setup(done => done(null, '{"returnValue":true,"devices":[]}'));
-  expect(Object.keys(handlers).sort()).toEqual(["health", "input/list", "input/snapshot"]);
-  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 2, readOnly: true });
+  expect(Object.keys(handlers).sort()).toEqual(["ds3/inspect", "health", "input/list", "input/snapshot"]);
+  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 3, readOnly: true });
   expect(await request("input/list", { subscribe: false })).toEqual({ returnValue: true, devices: [] });
 });
 
@@ -85,4 +85,26 @@ test("snapshot reports native disconnect instead of a successful neutral state",
   expect(await request("input/snapshot", payload, false, "com.fjtrujy.webosgamepad")).toEqual({
     returnValue: false, errorCode: 12, errorText: "Controller changed or disconnected"
   });
+});
+
+test("DS3 inspection accepts only the manager's selected USB DS3 and never enables writes", async () => {
+  const payload = { event: "event7", bus: 3, vendor: 0x054c, product: 0x0268, version: 1,
+    name: "USB controller", unique: "", physical: "", sysfs: "/devices/fixture/input/input7" };
+  const result = { returnValue: true, controllerAddress: "02:00:00:00:00:07",
+    previousHost: "00:00:00:00:00:00", writeEnabled: false };
+  const calls: string[][] = [];
+  const { request } = setup(() => {}, (args, done) => {
+    calls.push(args);
+    done(null, JSON.stringify(result));
+  });
+  expect(await request("ds3/inspect", payload, false, "other.app")).toMatchObject({ errorCode: 6 });
+  expect(await request("ds3/inspect", { ...payload, bus: 5 })).toMatchObject({ errorCode: 1 });
+  expect(await request("ds3/inspect", { ...payload, product: 1 })).toMatchObject({ errorCode: 1 });
+  expect(await request("ds3/inspect", { ...payload, host: "02:00:00:00:00:01" })).toMatchObject({ errorCode: 1 });
+  expect(await request("ds3/inspect", payload, true)).toMatchObject({ errorCode: 1 });
+  expect(calls).toHaveLength(0);
+  expect(await request("ds3/inspect", payload)).toEqual(result);
+  expect(calls).toEqual([["--ds3-inspect", "event7", "3", "1356", "616", "1", payload.name, "", "", payload.sysfs]]);
+  const malformed = setup(() => {}, (_args, done) => done(null, JSON.stringify({ ...result, writeEnabled: true })));
+  expect(await malformed.request("ds3/inspect", payload)).toMatchObject({ errorCode: 4 });
 });

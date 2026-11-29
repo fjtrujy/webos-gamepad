@@ -53,22 +53,29 @@ void gp_ds3_activation(uint8_t data[GP_DS3_ACTIVATION_LENGTH])
         memcpy(data, report, sizeof(report));
 }
 
-static gp_ds3_result read_pair_state(const gp_ds3_io *io, gp_bt_address *controller,
-                                     gp_bt_address *host)
+gp_ds3_result gp_ds3_inspect(const gp_ds3_io *io, gp_bt_address *controller,
+                             gp_bt_address *host)
 {
+    gp_bt_address read_controller, read_host;
     uint8_t identity[GP_DS3_F2_LENGTH] = {0xf2};
     uint8_t previous[GP_DS3_F5_LENGTH] = {0xf5};
     int length;
-    if (!io || !io->check_usb || !io->get_feature)
+    if (!io || !io->check_usb || !io->get_feature || !controller || !host)
         return GP_DS3_INVALID;
     if (!io->check_usb(io->context))
         return GP_DS3_UNSUPPORTED;
     length = io->get_feature(io->context, 0xf2, identity, sizeof(identity));
-    if (length < 0 || !gp_ds3_decode_identity(identity, (size_t)length, controller))
+    if (length < 0 || !gp_ds3_decode_identity(identity, (size_t)length, &read_controller))
         return GP_DS3_READ_FAILED;
+    if (!io->check_usb(io->context))
+        return GP_DS3_CHANGED;
     length = io->get_feature(io->context, 0xf5, previous, sizeof(previous));
-    if (length < 0 || !gp_ds3_decode_host(previous, (size_t)length, host))
+    if (length < 0 || !gp_ds3_decode_host(previous, (size_t)length, &read_host))
         return GP_DS3_READ_FAILED;
+    if (!io->check_usb(io->context))
+        return GP_DS3_CHANGED;
+    *controller = read_controller;
+    *host = read_host;
     return GP_DS3_OK;
 }
 
@@ -81,7 +88,7 @@ gp_ds3_result gp_ds3_prepare(const gp_ds3_io *io, const gp_bt_address *target,
     memset(plan, 0, sizeof(*plan));
     if (!gp_bt_address_valid(target))
         return GP_DS3_INVALID;
-    result = read_pair_state(io, &plan->controller, &plan->previous_host);
+    result = gp_ds3_inspect(io, &plan->controller, &plan->previous_host);
     if (result != GP_DS3_OK)
         return result;
     if (equal_address(target, &plan->controller))
@@ -105,7 +112,7 @@ gp_ds3_result gp_ds3_commit(const gp_ds3_io *io, gp_ds3_pair_plan *plan, bool co
     if (!gp_ds3_encode_host(&plan->target_host, data) ||
         equal_address(&plan->target_host, &plan->controller))
         return GP_DS3_INVALID;
-    result = read_pair_state(io, &controller, &host);
+    result = gp_ds3_inspect(io, &controller, &host);
     if (result != GP_DS3_OK)
         return result;
     if (!equal_address(&controller, &plan->controller) ||
@@ -116,14 +123,14 @@ gp_ds3_result gp_ds3_commit(const gp_ds3_io *io, gp_ds3_pair_plan *plan, bool co
     if (!io->save_backup(io->context, plan))
         return GP_DS3_BACKUP_REQUIRED;
     /* Revalidate following backup I/O, before changing controller state. */
-    result = read_pair_state(io, &controller, &host);
+    result = gp_ds3_inspect(io, &controller, &host);
     if (result != GP_DS3_OK)
         return result;
     if (!equal_address(&controller, &plan->controller) ||
         !equal_address(&host, &plan->previous_host))
         return GP_DS3_CHANGED;
     written = io->set_feature(io->context, data, sizeof(data));
-    result = read_pair_state(io, &controller, &host);
+    result = gp_ds3_inspect(io, &controller, &host);
     if (result != GP_DS3_OK || !equal_address(&controller, &plan->controller))
         return GP_DS3_WRITE_UNCERTAIN;
     if (!equal_address(&host, &plan->target_host))

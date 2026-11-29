@@ -37,10 +37,28 @@ export interface NativeInput {
   joystick: string;
 }
 
+export interface Ds3Inspection {
+  controllerAddress: string;
+  previousHost: string;
+  writeEnabled: false;
+}
+
+export function isUsbDs3(input: NativeInput): boolean {
+  return input.bus === 3 && input.vendor === 0x054c && input.product === 0x0268;
+}
+
+function selection(input: NativeInput) {
+  if (!isNativeInput(input)) throw new Error("Invalid input identity");
+  return { event: input.event, bus: input.bus, vendor: input.vendor, product: input.product,
+    version: input.version, name: input.name, unique: input.unique,
+    physical: input.physical, sysfs: input.sysfs };
+}
+
 export interface GamepadManager {
   watchDevices(): Observable<Device[]>;
   listNativeInputs(): Promise<NativeInput[]>;
   sampleInput(input: NativeInput): Promise<InputSnapshot>;
+  inspectDs3(input: NativeInput): Promise<Ds3Inspection>;
   watchConnection(address: string): Observable<HidStatus>;
   startDiscovery(): Promise<void>;
   stopDiscovery(): Promise<void>;
@@ -97,14 +115,19 @@ export class BluetoothGamepadManager implements GamepadManager {
   }
 
   async sampleInput(input: NativeInput): Promise<InputSnapshot> {
-    if (!isNativeInput(input)) throw new Error("Invalid input identity");
-    const result = checked(await this.nativeLuna.request<LunaResult & InputSnapshot>("input/snapshot", {
-      event: input.event, bus: input.bus, vendor: input.vendor, product: input.product,
-      version: input.version, name: input.name, unique: input.unique,
-      physical: input.physical, sysfs: input.sysfs
-    }));
+    const result = checked(await this.nativeLuna.request<LunaResult & InputSnapshot>("input/snapshot", selection(input)));
     if (!validSnapshot(result)) throw new Error("Invalid controller snapshot");
     return { buttons: result.buttons, axes: result.axes };
+  }
+
+  async inspectDs3(input: NativeInput): Promise<Ds3Inspection> {
+    if (!isUsbDs3(input)) throw new Error("Select a USB DualShock 3 candidate");
+    const result = checked(await this.nativeLuna.request<LunaResult & Ds3Inspection>("ds3/inspect", selection(input)));
+    const address = (value: unknown) => typeof value === "string" && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(value);
+    if (!address(result.controllerAddress) || result.controllerAddress === "00:00:00:00:00:00" ||
+        result.controllerAddress === "FF:FF:FF:FF:FF:FF" || !address(result.previousHost) ||
+        result.writeEnabled !== false) throw new Error("Invalid DS3 inspection response");
+    return { controllerAddress: result.controllerAddress, previousHost: result.previousHost, writeEnabled: false };
   }
 
   watchConnection(address: string): Observable<HidStatus> {

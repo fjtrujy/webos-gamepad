@@ -81,13 +81,16 @@ do not alter actual kernel ordering, physical LEDs or pairing state.
   is not logged or persisted. The conservative classifier can omit
   digital-only devices without joystick handlers.
 - `services/web-input/` contains a small ES5 CommonJS service exposing
-  `health`, `input/list` and `input/snapshot`. Both input methods require the
+  `health`, `input/list`, `input/snapshot` and `ds3/inspect`. All device methods require the
   manager's LS2 sender. It invokes the adjacent ARM helper with validated
   arguments, a 3-second timeout, 256 KiB output bound and at most one
   in-flight operation; subscription and caller-supplied path/argument
   requests are rejected. Destructive legacy commands, event readers and
   test subscriptions were removed. The remaining service requires actual
   LS2 registration/permissions and Node 0.12.2 execution validation on TV.
+- DS3 inspection uses an explicitly selected USB candidate and an exact
+  HID-parent/hidraw/driver match. It only reads F2/F5 feature reports from
+  a read-only FD; no write, activation or pairing command is exposed.
 - TypeScript compilation replaces Parcel, which incorrectly rewrote the
   installed helper path. No runtime Node package is bundled; webOS provides
   `webos-service`. The IPK verifier executes extracted JS with a fake

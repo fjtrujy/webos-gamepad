@@ -7,12 +7,14 @@
   import { toast } from "@zerodevx/svelte-toast";
   import { onMount, tick } from "svelte";
   import { manager } from "./backend";
-  import { errorMessage, type HidStatus, type NativeInput } from "./management";
+  import { errorMessage, isUsbDs3, type HidStatus, type NativeInput } from "./management";
   import InputTester from "./InputTester.svelte";
+  import Ds3Inspection from "./Ds3Inspection.svelte";
 
   export let device: Device;
   export let nativeInputs: NativeInput[] = [];
   export let player: number | undefined = undefined;
+  $: ds3 = nativeInputs.find(isUsbDs3);
   let showMenu = false;
   let busy = false;
   let menu: HTMLButtonElement;
@@ -128,6 +130,7 @@
 
       <button tabindex="0" class="focusable" on:click={unpair} aria-disabled={busy}>Unpair</button>
       {#if nativeInputs.length}<button class="focusable" on:click={testInput}>Test input</button>{/if}
+      {#if ds3}<button class="focusable" on:click={event => { event.stopPropagation(); openModal(Ds3Inspection, { input: ds3 }); }}>Inspect USB pairing</button>{/if}
     </div>
   {/if}
 </div>

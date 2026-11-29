@@ -3,8 +3,11 @@
   import type { Controller } from "./controller-identity";
   import InputTester from "./InputTester.svelte";
   import Gamepad from "svelte-material-icons/GoogleController.svelte";
+  import Ds3Inspection from "./Ds3Inspection.svelte";
+  import { isUsbDs3 } from "./management";
   export let controller: Controller;
   export let player: number | undefined = undefined;
+  $: ds3 = controller.native.find(isUsbDs3);
 </script>
 
 <div class="native-card" role="group" aria-label={"Native " + controller.name}>
@@ -17,6 +20,7 @@
     <div>Bluetooth cache unavailable; bond unknown</div>
   {/if}
   <button class="focusable" on:click={() => openModal(InputTester, { input: controller.native[0], alternatives: controller.native })}>Test input</button>
+  {#if ds3}<button class="focusable" on:click={() => openModal(Ds3Inspection, { input: ds3 })}>Inspect USB pairing</button>{/if}
 </div>
 
 <style>

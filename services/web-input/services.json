@@ -17,6 +17,10 @@
         {
           "name": "input/snapshot",
           "description": "Sample one verified controller for the manager application"
+        },
+        {
+          "name": "ds3/inspect",
+          "description": "Read reported USB DualShock 3 identity and stored host; no writes"
         }
       ]
     }

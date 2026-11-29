@@ -210,8 +210,9 @@ The development IPK is built using the pinned existing ARM64 Alpine SDK.
 Unsafe upstream recovery endpoints were removed and the development
 namespace is isolated. Unified identity reconciliation and sampled controller
 state testing are implemented and hosted CI verified. M3 has a portable DS3
-report codec and fake-I/O pairing transaction. Continue with the verified
-hardware adapter, guided pairing and lifecycle. Logical player reservations
+report codec, fake-I/O pairing transaction and read-only USB inspection.
+Continue with physical inspection validation, verified write adapter,
+guided pairing and lifecycle. Logical player reservations
 and app-local profile persistence have been implemented and tested.
 Real TV service execution and Chromium 53
 validation remain pending; do not install without explicit approval.
@@ -331,5 +332,21 @@ validation remain pending; do not install without explicit approval.
 - Local typecheck, 22 contract tests, 8 browser tests passed. Browser tests
   cover assignment, reload, offline reservations, release and confirmed reset.
   TV SSH timed out; actual webOS storage persistence and hardware tests pending.
+
+### Read-only USB DS3 inspection
+
+- Logical profile commit 0d307f5 passed hosted CI run 46313496900.
+- Native API v3 exposes manager-only ds3/inspect for a fresh selected USB
+  Sony 054c:0268 candidate. Exact HID parent, Sony driver, unique hidraw
+  class link, character device identity and raw HID info must agree.
+  The read-only adapter rechecks the instance before and between feature
+  reads. No production host write/activation endpoint.
+- DS3 inspection UI displays reported identity and stored Bluetooth host,
+  explains the distinct controller host address versus TV bond, and
+  explicitly disables writes. Mock exercises the same API.
+- 24 contract tests, 9 browser tests, macOS CTest 4/4, Debian ASan/UBSan
+  DS3 and USB candidate fixtures, ARM cross-build and IPK verification pass.
+  An ARM format-truncation warning was fixed using bounded formatting.
+  TV SSH unavailable; real USB descriptor/report behavior not yet tested.
 
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

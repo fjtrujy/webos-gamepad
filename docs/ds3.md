@@ -17,8 +17,18 @@ Failures or ambiguous outcomes never cause blind retries or automatic writes
 to restore a different host. An unchanged target is a no-op. A prepared plan
 is consumed after a confirmed attempt.
 
-Only fake I/O is implemented/tested for pairing at present. The production
-adapter must bind to a verified USB HID instance, validate supported report
+Only fake I/O is implemented/tested for pairing writes at present. The
+read-only Linux adapter starts with a fresh inventory-matched USB
+054c:0268 input device, derives the exact kernel HID parent, requires its
+Sony driver binding and a unique matching hidraw class entry, then opens
+that node read-only. It checks the character device number, sysfs link
+and raw HID bus/vendor/product before both F2 and F5 reads. It never uses
+HIDIOCSFEATURE, accepts a caller-selected hidraw path, or treats the
+reported address as proof of authenticity. The manager-only ds3/inspect
+endpoint and UI report the identity and current host, with writeEnabled
+always false. Physical USB inspection and LS2 permission tests are pending.
+
+A future production write adapter must validate supported report
 behavior, handle clone uncertainty, persist backups safely, and verify adapter
 selection and actual LS2/runtime before enabling writes. No global Bluetooth
 security relaxation or generic driver workaround is included. This is not a

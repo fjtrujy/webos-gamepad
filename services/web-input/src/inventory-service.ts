@@ -34,10 +34,10 @@ function snapshotArgs(payload: Record<string, unknown> | undefined): string[] | 
 export function registerInventoryService(service: InventoryRegistrar, run: RunInventory, sample: RunSnapshot): void {
   let busy = false;
   service.register("health", message => {
-    message.respond({ returnValue: true, apiVersion: 2, readOnly: true });
+    message.respond({ returnValue: true, apiVersion: 3, readOnly: true });
   });
 
-  function invoke(message: InventoryMessage, operation: RunInventory, snapshot: boolean): void {
+  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3"): void {
     if (busy) {
       message.respond({ returnValue: false, errorCode: 2, errorText: "Inventory already running" });
       return;
@@ -55,15 +55,19 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       let result: Record<string, unknown>;
       try {
         result = JSON.parse(output);
-        if (snapshot && result && result.returnValue === false &&
+        if (mode !== "inventory" && result && result.returnValue === false &&
             isU16(result.errorCode) && result.errorCode >= 11 && result.errorCode <= 15 &&
             typeof result.errorText === "string" && result.errorText.length <= 128) {
           message.respond({ returnValue: false, errorCode: result.errorCode, errorText: result.errorText });
           return;
         }
         if (!result || result.returnValue !== true) throw new Error("Invalid native result");
-        if (snapshot ? !Array.isArray(result.buttons) || result.buttons.length > 36 ||
-            !Array.isArray(result.axes) || result.axes.length > 64 :
+        const address = (value: unknown) => typeof value === "string" && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(value);
+        if (mode === "snapshot" ? !Array.isArray(result.buttons) || result.buttons.length > 36 ||
+            !Array.isArray(result.axes) || result.axes.length > 64 : mode === "ds3" ?
+            !address(result.controllerAddress) || result.controllerAddress === "00:00:00:00:00:00" ||
+            result.controllerAddress === "FF:FF:FF:FF:FF:FF" ||
+            !address(result.previousHost) || result.writeEnabled !== false :
             !Array.isArray(result.devices) || result.devices.length > 64)
           throw new Error("Invalid native result");
       } catch (_) {
@@ -87,7 +91,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       message.respond({ returnValue: false, errorCode: 1, errorText: "Unexpected inventory parameters" });
       return;
     }
-    invoke(message, run, false);
+    invoke(message, run, "inventory");
   });
 
   service.register("input/snapshot", message => {
@@ -103,6 +107,20 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       message.respond({ returnValue: false, errorCode: 1, errorText: "Invalid controller selection" });
       return;
     }
-    invoke(message, done => sample(args, done), true);
+    invoke(message, done => sample(args, done), "snapshot");
+  });
+
+  service.register("ds3/inspect", message => {
+    if (message.sender !== APP_ID) {
+      message.respond({ returnValue: false, errorCode: 6, errorText: "DS3 inspection caller not authorized" });
+      return;
+    }
+    const args = !message.isSubscription && snapshotArgs(message.payload);
+    if (!args || args[2] !== "3" || args[3] !== "1356" || args[4] !== "616") {
+      message.respond({ returnValue: false, errorCode: 1, errorText: "Select a USB DualShock 3 candidate" });
+      return;
+    }
+    args[0] = "--ds3-inspect";
+    invoke(message, done => sample(args, done), "ds3");
   });
 }

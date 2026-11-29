@@ -48,3 +48,13 @@ test("snapshot rejects unrelated key codes, duplicates and invalid axis ranges",
   expect(validSnapshot({ buttons: [], axes: [{ code: 0, value: 0, minimum: 1, maximum: 1, flat: 0 }] })).toBe(false);
   expect(axisPercent({ code: 0, value: 2147483647, minimum: -2147483648, maximum: 2147483647, flat: 0 })).toBe(100);
 });
+
+test("read-only USB DS3 inspection reports identity and stored host", async () => {
+  const manager = new BluetoothGamepadManager(new MockLuna("usb"));
+  const [usb] = await manager.listNativeInputs();
+  expect(await manager.inspectDs3(usb)).toEqual({
+    controllerAddress: "02:00:00:00:00:07", previousHost: "02:00:00:00:FF:01", writeEnabled: false
+  });
+  await expect(manager.inspectDs3({ ...usb, bus: 5 })).rejects.toThrow("Select a USB DualShock 3 candidate");
+  await expect(manager.inspectDs3({ ...usb, event: "event999" })).rejects.toMatchObject({ errorCode: 5 });
+});

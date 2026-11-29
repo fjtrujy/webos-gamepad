@@ -141,3 +141,16 @@ driver operations and real TV browser/service execution remain pending.
   documents cannot be overwritten without confirmed reset.
 - No claim about native player ports, LEDs, TV reboot persistence or actual
   controller connections. TV SSH was unavailable during this increment.
+- Hosted profile CI run 46313496900 at 0d307f5 passed.
+
+## Read-only DS3 USB inspection (2026-11-29)
+
+- 24 contract tests and 9 browser tests passed; typecheck 0 errors/warnings.
+- macOS CTest 4/4; Debian GCC ASan/UBSan DS3 and USB candidate fixtures pass.
+- ARM SDK cross-build requires linux/input.h and linux/hidraw.h; ABI and
+  extracted-service smoke checks passed. Alpine host lacks these headers.
+- Manager-only read-only F2/F5 path, rejects non-USB/non-DS3/invalid
+  selections, does not expose host writes. Mock UI and C parser/transaction
+  fixture results are not physical hardware evidence.
+- TV SSH timed out. Physical inspection, descriptor/driver compatibility,
+  Luna caller permissions and eventual USB pairing writes remain pending.

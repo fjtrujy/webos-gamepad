@@ -1,5 +1,6 @@
 #include "gamepad/inventory.h"
 #include "gamepad/snapshot.h"
+#include "gamepad/ds3_usb.h"
 
 #include <limits.h>
 #include <string.h>
@@ -63,7 +64,8 @@ int main(int argc, char **argv)
     size_t count;
     size_t i;
     gp_result result;
-    if (argc != 1 && (argc != 11 || strcmp(argv[1], "--snapshot") != 0 ||
+    bool inspect_ds3 = argc > 1 && strcmp(argv[1], "--ds3-inspect") == 0;
+    if (argc != 1 && (argc != 11 || (!inspect_ds3 && strcmp(argv[1], "--snapshot") != 0) ||
         !string_arg(selected.event, sizeof(selected.event), argv[2]) ||
         !u16_arg(argv[3], &selected.bus) || !u16_arg(argv[4], &selected.vendor) ||
         !u16_arg(argv[5], &selected.product) || !u16_arg(argv[6], &selected.version) ||
@@ -81,10 +83,12 @@ int main(int argc, char **argv)
         return gp_inventory_json(stdout, devices, count) == GP_OK ? 0 : 1;
     for (i = 0; i < count; ++i) {
         gp_snapshot state;
+        gp_ds3_usb_info usb_info;
         gp_snapshot_result sampled;
         if (!gp_device_matches(&selected, &devices[i]))
             continue;
-        sampled = gp_linux_snapshot(&devices[i], &state);
+        sampled = inspect_ds3 ? gp_linux_ds3_inspect(&devices[i], &usb_info) :
+            gp_linux_snapshot(&devices[i], &state);
         if (sampled != GP_SNAPSHOT_OK)
             return report_error(sampled);
         /* Discard samples if the kernel's instance changed during the read.
@@ -93,7 +97,8 @@ int main(int argc, char **argv)
             return report_error(GP_SNAPSHOT_IO);
         for (i = 0; i < count; ++i)
             if (gp_device_matches(&selected, &devices[i]))
-                return gp_snapshot_json(stdout, &state) ? 0 : 1;
+                return (inspect_ds3 ? gp_ds3_usb_json(stdout, &usb_info) :
+                    gp_snapshot_json(stdout, &state)) ? 0 : 1;
         return report_error(GP_SNAPSHOT_GONE);
     }
     return report_error(GP_SNAPSHOT_GONE);
