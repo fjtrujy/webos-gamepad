@@ -50,7 +50,9 @@ fixtures passed.
 Actual TV procfs snapshot correctly excludes LGE RCU and reports a BT DS3
 candidate missed by the Bluetooth cache. No TV installation or privileged
 recovery. First hosted CI run 46312237646 passed; downloaded artifact checksum
-verified. Continue M3 DS3 protocol and transaction work, profiles and lifecycle.
+verified. Tester CI run 46312614240 also passed. Portable C DS3 report codec
+and fake-I/O pairing transaction pass local tests (docs/ds3.md); continue
+verified USB adapter, guided pairing, profiles and lifecycle.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

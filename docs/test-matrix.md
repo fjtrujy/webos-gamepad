@@ -127,3 +127,8 @@ driver operations and real TV browser/service execution remain pending.
   message.js populates sender from applicationID (stripping WAM PID).
   No new package deployed; real LS2 registration and permissions,
   Chromium 53 runtime, physical button/axis delivery and DS3 writes pending.
+
+- Hosted tester CI run 46312614240 at 3e402a3 passed all four jobs.
+- DS3 portable report and fake-I/O transaction suite: macOS CTest 3/3
+  (including inventory and snapshot), Debian GCC ASan/UBSan DS3 passed.
+  See docs/ds3.md for protocol assumptions and pending physical validation.

@@ -209,8 +209,9 @@ flows and M2 read-only native inventory are implemented and tested locally.
 The development IPK is built using the pinned existing ARM64 Alpine SDK.
 Unsafe upstream recovery endpoints were removed and the development
 namespace is isolated. Unified identity reconciliation and sampled controller
-state testing are implemented locally. Continue with M3 verified DS3 report
-handling and transactional pairing, then profile persistence and lifecycle.
+state testing are implemented and hosted CI verified. M3 has a portable DS3
+report codec and fake-I/O pairing transaction. Continue with the verified
+hardware adapter, guided pairing, profile persistence and lifecycle.
 Real TV service execution and Chromium 53
 validation remain pending; do not install without explicit approval.
 
@@ -304,5 +305,18 @@ validation remain pending; do not install without explicit approval.
   and cross compilation fails if evdev is absent.
 - Local checks: 19 contract tests, 6 browser tests, no type errors/warnings,
   verified ARM/IPK packaging. Real TV runtime and physical testing pending.
+
+### DS3 protocol and transaction foundation
+
+- Unified dashboard/tester commit 3e402a3 pushed; hosted CI run
+  46312614240 succeeded in all four jobs.
+- Added pure C DS3 F2/F5 parsing and encoding, activation report encoding,
+  explicit prepare/confirm, identity/host revalidation before and after
+  backup, one write attempt and read-back verification. Fake I/O tests
+  cover no-op, declined confirmation, backup failure, changed identity,
+  ignored write, disconnect and unsupported controller.
+- macOS CTest 3/3 and Debian GCC ASan/UBSan DS3 fixture passed. The codec
+  references BlueZ 5.81 and earlier target evidence; see docs/ds3.md.
+  No live write adapter or LS2 pairing endpoint is enabled.
 
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.
