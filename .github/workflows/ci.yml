@@ -25,6 +25,7 @@ jobs:
           cmake --build build/client --parallel
           build/client/gamepad-client-smoke
           build/client/gamepad-monitor --help
+          build/client/gamepad-four-player --self-test
 
   native-macos:
     name: Native tests (macos-15)
@@ -42,6 +43,7 @@ jobs:
           cmake --build build/client --parallel
           build/client/gamepad-client-smoke
           build/client/gamepad-monitor --help
+          build/client/gamepad-four-player --self-test
 
   frontend:
     name: Frontend and service contract tests

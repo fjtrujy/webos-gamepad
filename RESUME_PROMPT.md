@@ -171,6 +171,9 @@ Polling retains identical native inventory and snapshots; focus observer
 ignores visual-only changes, retains removal recovery. 100 mutations,
 zero full focus scans in browser test. Full 14 native, 75 contract,
 30 browser tests and ARM IPK/SDK pass.
+Native gamepad-four-player SDK example with explicit WGP-PAD-1
+profiles, normalized movement, sampled action edges and loss reset.
+15 native tests and external SDK self-test pass, ARM ABI verified.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

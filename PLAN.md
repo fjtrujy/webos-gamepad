@@ -778,4 +778,17 @@ validation remain pending; do not install without explicit approval.
   macOS remains an independent workflow check, with no continue-on-error.
   A produced package is not proof of macOS success or release readiness.
 
+### Offline native game integration example
+
+- Installed SDK C example gamepad-four-player accepts explicit
+  event/profile pairs for up to four players. Read-only game loop
+  validates identity and capabilities, reconciles inventory, consumes
+  normalized state and resets action edges on loss/disconnect.
+- Portable self-test verifies isolated movement and action edges across
+  4000 player steps, including loss recovery. 15 native CTests and
+  external installed SDK self-test pass on macOS; ARM EABI/glibc checks
+  pass for both in-tree and installed-SDK builds. No physical input.
+- Hosted run 46425298346 confirms Linux/frontend/package success
+  independently of queued macOS job after dependency split.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

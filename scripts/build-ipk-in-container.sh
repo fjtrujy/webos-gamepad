@@ -30,6 +30,7 @@ docker run --rm -i --platform linux/arm64 --entrypoint sh \
     cmake --build /tmp/arm --parallel
     sh scripts/verify-webos-elf.sh /tmp/arm/gamepad-inventory
     sh scripts/verify-webos-elf.sh /tmp/arm/gamepad-monitor --allow-librt
+    sh scripts/verify-webos-elf.sh /tmp/arm/gamepad-four-player
     cmake --install /tmp/arm --prefix /tmp/sdk
     cmake -S /tmp/sdk/share/webos-gamepad/examples -B /tmp/client \
         -DCMAKE_TOOLCHAIN_FILE="$WEBOS_SDK/share/buildroot/toolchainfile.cmake" \
@@ -37,6 +38,7 @@ docker run --rm -i --platform linux/arm64 --entrypoint sh \
     cmake --build /tmp/client --parallel
     sh scripts/verify-webos-elf.sh /tmp/client/gamepad-client-smoke
     sh scripts/verify-webos-elf.sh /tmp/client/gamepad-monitor --allow-librt
+    sh scripts/verify-webos-elf.sh /tmp/client/gamepad-four-player
     tar -C /tmp/sdk -czf /out/webos-gamepad-native-sdk.tar.gz .
     WEBOS_NATIVE_BINARY=/tmp/arm/gamepad-inventory npm run package
     ipk=$(node -p "const a=require(\"./dist/app/appinfo.json\"); a.id+\"_\"+a.version+\"_all.ipk\"")

@@ -1,0 +1,193 @@
+#define _POSIX_C_SOURCE 200809L
+#include "gamepad/multiplayer.h"
+#include "gamepad/button_profile.h"
+#include <errno.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+/* Minimal fixed-step game loop. Explicit profile and event selection;
+ * no SDL, grabs, injection, automatic reassignment or feedback writes. */
+typedef struct {
+    gp_device device;
+    gp_controller_profile profile;
+    int32_t x, y;
+    unsigned actions;
+    bool ready, held;
+} player;
+
+static int32_t clamp(int32_t value)
+{ return value < 0 ? 0 : value > 10000 ? 10000 : value; }
+
+static void step(player *p, const gp_snapshot *state)
+{
+    gp_mapped_state mapped;
+    bool pressed;
+    int32_t x = 0, y = 0;
+    if (!state || !gp_controller_profile_map(&p->profile, &p->device, state, &mapped)) {
+        p->ready = false; p->held = false;
+        return;
+    }
+    pressed = (mapped.buttons_pressed & (UINT32_C(1) << GP_SOUTH)) != 0;
+    /* A fresh baseline after disconnect/loss is not a new press. */
+    if (p->ready && pressed && !p->held) ++p->actions;
+    p->ready = true; p->held = pressed;
+    if (mapped.axes_available & (UINT32_C(1) << GP_LEFT_X)) x = mapped.axes[GP_LEFT_X] / 512;
+    else {
+        if (mapped.buttons_pressed & (UINT32_C(1) << GP_LEFT)) x -= 64;
+        if (mapped.buttons_pressed & (UINT32_C(1) << GP_RIGHT)) x += 64;
+    }
+    if (mapped.axes_available & (UINT32_C(1) << GP_LEFT_Y)) y = mapped.axes[GP_LEFT_Y] / 512;
+    else {
+        if (mapped.buttons_pressed & (UINT32_C(1) << GP_UP)) y -= 64;
+        if (mapped.buttons_pressed & (UINT32_C(1) << GP_DOWN)) y += 64;
+    }
+    p->x = clamp(p->x + x); p->y = clamp(p->y + y);
+}
+
+/* Loss can occur and recover within one pump. Invalidate the game's
+ * edge baseline even if the final snapshot is already readable. */
+static void frame(void *context, unsigned index, gp_player_status status, const gp_snapshot *state)
+{
+    player *players = context;
+    (void)state;
+    if (status != GP_PLAYER_READY) {
+        players[index].ready = false;
+        players[index].held = false;
+    }
+}
+
+static bool read_inventory(gp_device *devices, size_t *count)
+{
+    FILE *f = fopen("/proc/bus/input/devices", "r");
+    gp_result result;
+    if (!f) return false;
+    result = gp_inventory_read(f, sizeof(unsigned long) * CHAR_BIT, devices, GP_MAX_DEVICES, count);
+    fclose(f);
+    return result == GP_OK;
+}
+
+static bool read_profile(const char *path, gp_controller_profile *profile)
+{
+    char text[GP_BUTTON_PROFILE_MAX + 1];
+    FILE *f = fopen(path, "rb");
+    size_t n;
+    bool ok;
+    if (!f) return false;
+    n = fread(text, 1, sizeof(text), f);
+    ok = !ferror(f) && n <= GP_BUTTON_PROFILE_MAX && gp_controller_profile_parse(text, n, profile);
+    fclose(f);
+    return ok;
+}
+
+static int self_test(void)
+{
+    player p[GP_PLAYER_COUNT] = {0};
+    gp_snapshot state[GP_PLAYER_COUNT] = {0};
+    unsigned i, n;
+    for (i = 0; i < GP_PLAYER_COUNT; ++i) {
+        char text[256];
+        int size;
+        p[i].device.bus = 5; p[i].device.vendor = 1356;
+        p[i].device.product = 616; p[i].device.version = 1;
+        snprintf(p[i].device.unique, sizeof(p[i].device.unique), "02:00:00:00:00:%02X", i + 1);
+        size = snprintf(text, sizeof(text), "WGP-PAD-1\n%s/5/1356/616/1/304,547\nP %u\nB 0 304\nB 15 547\nEND\n",
+            p[i].device.unique, i + 1);
+        if (size < 0 || (size_t)size >= sizeof(text) ||
+            !gp_controller_profile_parse(text, (size_t)size, &p[i].profile) ||
+            !gp_snapshot_add_button(&state[i], 304, false) ||
+            !gp_snapshot_add_button(&state[i], 547, false)) return 1;
+    }
+    for (n = 0; n < 1000; ++n) {
+        unsigned selected = n % GP_PLAYER_COUNT;
+        for (i = 0; i < GP_PLAYER_COUNT; ++i) {
+            state[i].buttons[0].pressed = i == selected;
+            state[i].buttons[1].pressed = i == selected;
+            step(&p[i], &state[i]);
+        }
+    }
+    for (i = 0; i < GP_PLAYER_COUNT; ++i) {
+        if (p[i].x != 10000 || p[i].y != 0 || p[i].actions != (i == 0 ? 249u : 250u)) return 2;
+        frame(p, i, GP_PLAYER_INPUT_LOST, NULL);
+        state[i].buttons[0].pressed = true;
+        n = p[i].actions;
+        step(&p[i], &state[i]);
+        if (p[i].actions != n) return 3;
+        step(&p[i], NULL);
+        if (p[i].ready || p[i].held) return 4;
+    }
+    puts("Four-player game loop: isolated movement, action edges and loss reset passed");
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    gp_device *devices;
+    player players[GP_PLAYER_COUNT] = {0};
+    gp_multiplayer *manager = NULL;
+    size_t count = 0, selected, matches, j;
+    unsigned i, tick, limit, seconds;
+    char *end;
+    unsigned long requested;
+    int result = 1;
+    if (argc == 2 && !strcmp(argv[1], "--self-test")) return self_test();
+    if (argc == 2 && !strcmp(argv[1], "--help")) {
+        puts("Usage: gamepad-four-player seconds eventN profile.txt [eventN profile.txt ...]\n"
+             "1..60 seconds; one to four explicit WGP-PAD-1 profiles, player numbers by argument order.\n"
+             "Read-only; --self-test requires no devices.");
+        return 0;
+    }
+    if (argc < 4 || argc > 10 || argc % 2) return 2;
+    errno = 0; requested = strtoul(argv[1], &end, 10);
+    if (errno || *end || requested < 1 || requested > 60) return 2;
+    seconds = (unsigned)requested;
+    limit = (unsigned)(argc - 2) / 2;
+    devices = calloc(GP_MAX_DEVICES, sizeof(*devices));
+    manager = gp_multiplayer_create();
+    if (!devices || !manager || !read_inventory(devices, &count)) goto done;
+    for (i = 0; i < limit; ++i) {
+        gp_snapshot state;
+        gp_mapped_state mapped;
+        selected = matches = 0;
+        for (j = 0; j < count; ++j)
+            if (!strcmp(devices[j].event, argv[2 + i * 2])) { selected = j; ++matches; }
+        if (matches != 1 || !read_profile(argv[3 + i * 2], &players[i].profile)) goto done;
+        players[i].device = devices[selected];
+        if (gp_multiplayer_assign(manager, i, &players[i].device) != GP_SNAPSHOT_OK ||
+            !gp_multiplayer_snapshot(manager, i, &state) ||
+            !gp_controller_profile_map(&players[i].profile, &players[i].device, &state, &mapped)) goto done;
+        if (players[i].profile.player && players[i].profile.player != i + 1)
+            fprintf(stderr, "Player %u: explicit argument order overrides suggested reservation\n", i + 1);
+        players[i].x = players[i].y = 5000;
+    }
+    /* Validate against complete inventory before consuming game input,
+     * and periodically thereafter. Any failed inventory suspends all. */
+    for (tick = 0; tick < seconds * 60; ++tick) {
+        struct timespec delay = {0, 16666667};
+        if (tick % 60 == 0) {
+            if (!read_inventory(devices, &count) ||
+                !gp_multiplayer_reconcile(manager, devices, count, frame, players)) {
+                gp_multiplayer_suspend(manager, frame, players);
+                goto done;
+            }
+        }
+        gp_multiplayer_pump(manager, frame, players);
+        for (i = 0; i < limit; ++i) {
+            gp_snapshot state;
+            step(&players[i], gp_multiplayer_snapshot(manager, i, &state) ? &state : NULL);
+            if (tick % 60 == 0 || tick + 1 == seconds * 60)
+                printf("P%u %s x=%ld y=%ld actions=%u\n", i + 1,
+                    players[i].ready ? "ready" : "unavailable",
+                    (long)players[i].x, (long)players[i].y, players[i].actions);
+        }
+        if (ferror(stdout)) goto done;
+        while (nanosleep(&delay, &delay) && errno == EINTR) {}
+    }
+    result = 0;
+done:
+    if (result) fputs("Unable to initialize or continue selected gamepad session\n", stderr);
+    gp_multiplayer_destroy(manager);
+    free(devices);
+    return result;
+}

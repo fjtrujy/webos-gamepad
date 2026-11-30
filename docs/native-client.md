@@ -121,6 +121,35 @@ existing axis choices.
 
 ### Limitations
 
+### Four-player game-loop example
+
+The installed SDK includes `four-player-game.c`. Build the examples
+with `find_package(WebOSGamepad CONFIG REQUIRED)`, then run:
+
+```sh
+gamepad-four-player --self-test
+# On the target, with explicitly selected event nodes and exported profiles:
+gamepad-four-player 10 event7 player1.txt event8 player2.txt
+```
+
+The self-test needs no input devices. The live example accepts one to
+four explicit WGP-PAD-1 files, at most 1024 bytes each. Argument order
+selects player slots, regardless of the suggested reservation in the
+profile. It verifies the complete inventory, selected identity and
+profile capabilities before using input, then periodically reconciles
+the inventory and pumps each reader. Missing or lost input clears the
+action baseline, without automatically reopening another device.
+
+The sample uses a simple fixed-step movement/action loop and prints
+positions and sampled rising-edge counts. Its 60 Hz sleep is illustrative,
+not a real-time scheduler; processing overhead adds to the interval and
+brief transitions between ticks can be missed. Games needing every
+transition should consume validated frame callbacks instead. The example
+does not render graphics, change Bluetooth settings or write to devices.
+The source is included in the SDK, not a new executable in the IPK.
+
+### Reader limitations
+
 The reader validates fresh procfs and sysfs identity, FD metadata,
 read-only ioctl capabilities and exact selected instance. The caller
 must stop on disconnect; no auto-reopen. Reads are bounded at 256 events
