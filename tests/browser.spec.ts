@@ -392,3 +392,23 @@ test("four-player tester independently assigns and releases temporary positions"
   });
   await expect(modal.getByRole("img",{name:"Logical controller preview"})).toHaveCount(3);
 });
+
+test("reconnect policy is explicitly enabled, bounded and cancellable in simulation",async({page})=>{
+  await page.goto("/?scenario=four");
+  await page.getByRole("button",{name:"Simulate reconnect policy"}).click();
+  const demo=page.getByRole("region",{name:"Reconnect policy simulation"});
+  await demo.getByRole("button",{name:"Run reconnect simulation"}).click();
+  await expect(demo.getByRole("status")).toContainText("disabled");
+  await demo.getByRole("button",{name:"Automatic reconnect: off"}).click();
+  await demo.getByRole("button",{name:"Run reconnect simulation"}).click();
+  await expect(demo.getByRole("status")).toContainText("Connection confirmed");
+  await expect(demo.getByText("Attempts: 2",{exact:true})).toBeVisible();
+  await demo.getByRole("button",{name:"Fail all attempts"}).click();
+  await demo.getByRole("button",{name:"1 attempts"}).click();
+  await demo.getByRole("button",{name:"Run reconnect simulation"}).click();
+  await expect(demo.getByRole("status")).toContainText("Retry limit reached");
+  await demo.getByRole("button",{name:"Run reconnect simulation"}).click();
+  await demo.getByRole("button",{name:"Cancel reconnect simulation"}).click();
+  await expect(demo.getByRole("status")).toContainText("cancelled");
+  await expect(demo.getByRole("button",{name:"Automatic reconnect: off"})).toBeVisible();
+});

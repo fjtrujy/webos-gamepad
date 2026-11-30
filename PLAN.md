@@ -621,4 +621,17 @@ validation remain pending; do not install without explicit approval.
   browser fixture incorrectly assumed event1..4; corrected to event9..12.
   No simultaneous LS2 sampling or real TV validation.
 
+### Offline bounded reconnection policy
+
+- Opt-in foreground policy, disabled by default, with 1–3 attempts,
+  bounded increasing delays and fresh single powered adapter,
+  trusted/paired/unblocked gamepad and HID status checks before and
+  after each attempt. A command acknowledgement alone is not success.
+- Mock-only policy demo covers recovery, exhaustion, unavailable
+  adapter and cancellation. The production package excludes the demo
+  and does not enable automatic connection attempts.
+- 57 contract and 21 browser tests, clean typecheck and ARM IPK/SDK
+  verification passed. Real LS2 status semantics and manual action
+  ownership coordination remain gates for production reconnect.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

@@ -130,6 +130,10 @@ signature, explicit save/remove and corrupt-storage protection.
 Four-player graphical tester supports independent temporary assignments,
 saved reservations, fresh inventory, rotating serialized reads and
 visibility cleanup. 53 contracts and focused browser test passed.
+Bounded opt-in reconnect policy implemented in mock only; fresh
+adapter/device/HID checks, 1–3 retries, cancellation and no inferred
+success. 57 contracts, 21 browser tests and ARM IPK verification pass.
+Production auto-reconnect remains disabled.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

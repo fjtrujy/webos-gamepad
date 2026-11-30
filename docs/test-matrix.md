@@ -289,3 +289,8 @@ driver operations and real TV browser/service execution remain pending.
 - Graphical logical preview tests distinguish missing controls from
   mapped neutral input and verify calibrated axis normalization.
   Latest totals: 51 contract and 19 browser tests, ARM IPK verified.
+
+- Persistent axis assignments, four-player temporary test positions
+  and simulated bounded reconnect policy verified. Latest 57 contract
+  and 21 browser tests, zero type errors/warnings, ARM IPK/SDK checks.
+  Production auto-reconnect remains disabled; no real TV tests.
