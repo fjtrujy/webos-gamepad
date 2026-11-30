@@ -193,9 +193,14 @@ raw evdev/joystick read returned zero evdev records and only 19 joystick
 initialization records; the user confirmed actuation in both captures.
 USB configuration and power state are active, xpad bound, interrupt IN/OUT
 endpoints present. No available usbmon interface; no driver changes.
-Next isolate the controller/USB/driver path with a known-working pad;
-verify real input before mapping (including hat-axis D-pad), continuous
-event behavior and actual service permissions. Obtain approval before
-TV IPK installation; actual LS2 registration and Chromium 53 remain unverified.
+Replacement USB DS3 054c:0268 (sony driver) works on the same port:
+1124 native windows, 4434 changed frames, 97 transitions, zero errors/drops;
+14 legacy button codes observed pressed, four stick axes span 0..255.
+Raw evdev 21451 records, joystick 10373; battery 100% charging, four LEDs,
+rumble not reported. Temporary helper removed and verified absent.
+Next verify legacy button associations, ABS_Z/RZ right stick and auxiliary
+axes before guarded DS3 mapping suggestions, then continuous SDK behavior.
+Obtain approval before TV IPK installation; actual LS2 registration,
+service permissions and Chromium 53 remain unverified.
 Actually run builds and tests, report exact results and limitations, and ask
 for physical interaction only when specific hardware validation requires it.

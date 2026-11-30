@@ -343,3 +343,12 @@ driver operations and real TV browser/service execution remain pending.
   evdev records and 19 joystick initialization records only; the user
   confirmed actuation in both captures.
   No successful physical input claim. Temporary directories removed.
+
+- Sony USB DS3 054c:0268, sony driver: 95-second concurrent physical
+  capture passed with 1124 native observations, 4434 changed frames,
+  97 button transitions, zero errors/drops, 14 distinct buttons observed
+  pressed and all four stick axes reaching 0..255. Raw evdev 21451
+  records; joystick 10373 including 46 initialization records. Battery
+  100% charging, four LED entries, no advertised force feedback.
+  Legacy mapping, unobserved buttons, sensor roles, actual LS2 service
+  and feedback remain unverified. Temporary directory verified absent.

@@ -9,7 +9,7 @@ validation steps. A mock result is never hardware support.
 | --- | --- | --- |
 | LG 65UK6950PLB, webOS 4.4.3 | Rooted ARMv7l, Linux 4.4.84-636.glacier.26, Chromium 53; Node 0.12.2, glibc 2.24; Bluetooth2 status calls succeed | Target; app/service not installed or executed |
 | LG 55UH650V | Originally webOS 3.0 / Chromium 38 | Deferred; installed firmware unknown |
-| Original DS3 / USB | Sony driver input; F2/F5 and host programming | Read-only inspection implemented, physical manager validation pending |
+| DS3 054c:0268 / USB | Sony driver, physical native and raw input verified, four LEDs, battery 100% charging | Read-only native helper verified; legacy mapping, installed service and physical feedback pending |
 | Original DS3 / Bluetooth | Scoped generic driver workaround and feature report yielded native input; read-only procfs snapshot reports 054c:0268 with joystick handler | Native candidate classification verified on snapshot; activation/pairing not implemented |
 | Sony-compatible DS3 / USB | Sony driver, per-instance LED | Not implemented |
 | DS3 clone / USB | One clone disconnected with EPROTO | Unverified; no blanket quirk |
@@ -137,3 +137,35 @@ No package installed, no changes to TV settings, files or drivers.
 - No usbmon interface or mounted debugfs was found. Kernel USB traffic
   has not been captured; do not enable tracing or change drivers without
   approval. No explicit xpad error was found in the selected USB log.
+
+### DualShock 3 USB physical input — 2026-11-30
+
+- Replacing the inactive XInput pad on the same USB port yielded
+  `054c:0268`, version `0111`, bound to the `sony` HID driver. Kernel
+  advertised event6/js3 and hidraw0; only the selected event and joystick
+  nodes were opened. Reported identity is not proof of authenticity.
+- The checksum-verified CI helper returned 16 legacy button codes
+  288..303 and 27 axes: four sticks axes (0,1,2,5), 19 auxiliary
+  axes 40..58 and four 10-bit axes 59..62. All four stick axes reached
+  0 and 255. Capability query reported batteryPresent=true,
+  capacity=100, charging, four LEDs, rumble not reported, zero effects
+  and writeEnabled=false. No HID reports or feedback writes sent by us.
+- During a 95-second concurrent native and independent raw capture,
+  1124 native observation windows succeeded with zero errors and zero
+  reported drops, 4434 changed frames and 97 button transitions.
+  Fourteen distinct legacy button codes were observed pressed; 288
+  and 291 were not observed pressed. Raw evdev returned 21451 records
+  (152 key events, 14002 ABS events, 7145 SYN events, 152 MSC events);
+  raw joystick returned 10373 records including 46 initialization records.
+- Native observations are bounded windows, not a continuous stream;
+  raw event counts and observed extrema need not match. Additional
+  pressure and sensor axes require explicit role verification. The
+  current standard mapping suggestion deliberately rejects the legacy
+  face-button cluster, so add a capability-checked legacy DS3 template
+  only after checking control associations. The three extra joystick
+  initialization records are outside the 16+27 manager selection; their
+  roles were not established. No claim of full mapping or sensor accuracy.
+- Positive physical input on the same TV and USB port distinguishes
+  the previous XInput failure from a general manager reader failure.
+  Temporary binary and directory removed and independently verified
+  absent. No IPK installation, Bluetooth or driver changes.

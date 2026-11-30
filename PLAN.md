@@ -846,4 +846,19 @@ validation remain pending; do not install without explicit approval.
   before assuming a native reader or mapping defect. All temporary
   helper files removed; no package or driver changes.
 
+### Sony DS3 physical input milestone
+
+- Same USB port, 054c:0268 version 0111, sony HID driver: native and
+  independent raw event capture confirm physical button and stick input.
+  1124 native observation windows, 4434 changed frames, 97 button
+  transitions, zero reported errors/drops; 14 of 16 legacy button codes
+  observed pressed and all four stick axes reached 0..255.
+- Battery 100% charging and four LED entries detected on real hardware;
+  force feedback not reported. No writes or package install. Temporary
+  helper removed and independently verified absent.
+- Next: verify legacy DS3 button associations (288..303), right stick
+  ABS_Z/ABS_RZ, pressure/sensor roles and excluded joystick records;
+  add guarded mapping suggestions and tests, then obtain approval for
+  installed service/UI validation. See docs/compatibility.md.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.
