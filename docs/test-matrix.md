@@ -352,3 +352,15 @@ driver operations and real TV browser/service execution remain pending.
   100% charging, four LED entries, no advertised force feedback.
   Legacy mapping, unobserved buttons, sensor roles, actual LS2 service
   and feedback remain unverified. Temporary directory verified absent.
+
+## macOS local clone comparisons
+
+- `PS3 Controller`, reported Sony, 054c:0268 revision 0100: 90.008 s
+  IOKit capture, 14954 reports, 17 button usages changed, four stick
+  axes reached 1..255, all 12 pressure-associated bytes changed,
+  no removal or API errors. Sensor tail static; exact pressure mapping
+  and motion support unverified.
+- Separate 45.010 s concurrent SDL capture: 7481 HID reports, SDL
+  enumerated 19 buttons/four axes, no removal or errors. Neutral only;
+  SDL physical input is still unverified. Opaque HID conversion guard
+  compiled and ran; no oversized values occurred in the idle retest.

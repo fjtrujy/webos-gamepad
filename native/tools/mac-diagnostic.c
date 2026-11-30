@@ -23,6 +23,8 @@ typedef struct {
     IOHIDElementCookie cookie;
     uint32_t page, usage, report;
     long logical_min, logical_max;
+    uint64_t opaque_values;
+    CFIndex opaque_length;
     stats values;
 } element;
 typedef struct {
@@ -81,6 +83,12 @@ static void value_callback(void *context, IOReturn result, void *sender, IOHIDVa
     if (result != kIOReturnSuccess || !value) { ++c->value_errors; return; }
     cookie = IOHIDElementGetCookie(IOHIDValueGetElement(value));
     for (i = 0; i < c->count; ++i) if (c->elements[i].cookie == cookie) {
+        CFIndex length = IOHIDValueGetLength(value);
+        if (length <= 0 || (size_t)length > sizeof(CFIndex)) {
+            ++c->elements[i].opaque_values;
+            c->elements[i].opaque_length = length;
+            return;
+        }
         record(&c->elements[i].values, IOHIDValueGetIntegerValue(value));
         return;
     }
@@ -249,6 +257,7 @@ int main(int argc, char **argv)
         element *e = &c.elements[j];
         printf("HID page=%x usage=%x report=%u cookie=%u logical=%ld..%ld ", e->page, e->usage, e->report, (unsigned)e->cookie, e->logical_min, e->logical_max);
         print_stats(&e->values);
+        if (e->opaque_values) printf("HID opaque cookie=%u count=%" PRIu64 " last_length=%ld\n", (unsigned)e->cookie, e->opaque_values, (long)e->opaque_length);
     }
     for (i = 0; i < nb; ++i) { printf("SDL button %d ", i); print_stats(&buttons[i]); }
     for (i = 0; i < na; ++i) { printf("SDL axis %d ", i); print_stats(&axes[i]); }

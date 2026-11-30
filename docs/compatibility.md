@@ -192,3 +192,28 @@ No package installed, no changes to TV settings, files or drivers.
   package. Default IOKit observation sends no explicit output/feature
   reports; optional SDL mode allows library-managed initialization.
   See docs/mac-diagnostics.md. Native macOS suite 15/15 passed.
+
+### Second PS3-compatible controller on macOS — 2026-11-30
+
+- The user supplied a different clone reporting the same 054c:0268
+  USB ID and revision 0100, but product `PS3 Controller`, manufacturer
+  `Sony`. These descriptors alone do not authenticate the device.
+- IOKit-only physical capture completed 90.008 seconds with 14954
+  input reports (ID 1, all 49 bytes), about 166 reports/s, no removal,
+  API errors or unknown values. Seventeen of 19 advertised button
+  usages (1..17) changed, all four stick axes reached 1..255.
+  Report bytes 14..25 all changed (consistent with pressure fields);
+  exact individual pressure associations are not established. The
+  sensor-associated tail remained constant; motion support unverified.
+- The optional concurrent IOKit/SDL capture completed 45.010 seconds,
+  7481 reports, no removal or errors, 19 SDL buttons, four axes, no
+  hats, mapped controller recognized. All controls remained neutral;
+  physical SDL input is not established by that separate capture.
+- One opaque HID element yielded nonsensical scalar values in the
+  first capture. The diagnostic now skips integer conversion of values
+  wider than CFIndex and reports their length/count separately. The
+  corrected build completed the second idle capture; no opaque values
+  arrived in that capture. Full packet replay is not implemented.
+- These results demonstrate stable USB input on macOS for this clone,
+  unlike the preceding SHENGHIC device; do not infer webOS compatibility
+  or general clone support from identical reported IDs.

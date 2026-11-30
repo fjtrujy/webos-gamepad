@@ -20,6 +20,8 @@ It stops on removal rather than silently switching controller instances.
 The default mode aggregates HID input report IDs, lengths, report 1 byte
 extrema/change counts and input element cookies/usages/ranges. It does not
 save full packets or assert that all report bytes represent controls.
+Opaque element values wider than CFIndex are counted with their byte
+length rather than interpreted as scalar integers.
 Counters and ranges alone do not prove which physical control was used.
 Press one control at a time for identification; leave sticks neutral
 before and after the test. A lack of changes is not proof of failure if
@@ -44,4 +46,6 @@ Even a zero exit does not prove physical control coverage.
 
 For the first tested clone, repeated USB enumeration was also visible
 without the probe. Try a known data cable/port and verify stable enumeration
-before attempting mapping or report replay. See compatibility.md for results.
+before attempting mapping or report replay. A second clone with identical
+IDs and revision completed 90 seconds of physical IOKit input and a
+separate 45-second idle SDL comparison. See compatibility.md for results.

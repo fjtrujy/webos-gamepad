@@ -874,4 +874,18 @@ validation remain pending; do not install without explicit approval.
   Next test stable cable/port or known-working controller, then collect
   deliberate control associations and replayable fixtures.
 
+### Second macOS clone validation
+
+- PS3-compatible clone reporting Sony / PS3 Controller and the same
+  054c:0268 revision 0100 completed 90 seconds of IOKit capture with
+  14954 valid reports, 17 button usages changed, four full-range stick
+  axes and changes in 12 pressure-associated report bytes. No removals
+  or API errors; motion support and individual pressure roles unverified.
+- Optional SDL comparison completed 45 seconds with 7481 HID reports,
+  19 advertised SDL buttons and four axes, but neutral inputs only.
+  Guarded oversized HID element integer conversion. See compatibility.md.
+- Next compare original DS3 and validate the stable clone on webOS;
+  build explicit mapping evidence and replay fixtures rather than
+  assuming identical VID/PID means identical controller behavior.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

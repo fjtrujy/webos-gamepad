@@ -207,5 +207,11 @@ Local DS3 clone 054c:0268 revision 0100 repeatedly re-enumerates; IOKit
 1094 valid 49-byte reports before removal, SDL 19 buttons/four axes
 in short startup. Physical local input not confirmed. Stabilize USB
 connection or use known-working controller; see docs/mac-diagnostics.md.
+Second clone (Sony / PS3 Controller, same 054c:0268 revision 0100)
+passed 90s IOKit physical capture: 14954 reports, 17 button usages
+changed, four axes 1..255, 12 pressure-associated bytes changed.
+Separate 45s SDL comparison stable but neutral (7481 HID reports).
+Opaque HID values wider than CFIndex no longer converted to integers.
+Next compare original DS3 and test this stable clone on webOS.
 Actually run builds and tests, report exact results and limitations, and ask
 for physical interaction only when specific hardware validation requires it.
