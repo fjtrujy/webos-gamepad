@@ -322,3 +322,36 @@ No package installed, no changes to TV settings, files or drivers.
   Mac port. Cable alone is therefore unlikely to explain the observed
   mode difference; the host/adapter/initialization variables remain.
   No diagnostic activation or mode-changing command was sent.
+
+### XInput initialization experiment — 2026-11-30
+
+- Returning the same controller and cable to the TV reproduced the
+  045e:028e revision 0110, 66-byte USB descriptor and xpad binding,
+  including after TV power cycling. Mode-selection mechanism remains
+  unknown; switching to PS3 mode is not required for usable input.
+- With explicit user permission, a scoped temporary C diagnostic issued
+  a single vendor/interface IN control transfer (c1/01/0100/0000/20),
+  using USBDEVFS_CONTROL and a 2000 ms timeout. Exact descriptor, product
+  and manufacturer strings, USB port/instance, driver and event FD
+  identity were checked. No interface claim, detach, reset, firmware,
+  pairing or persistence changes. It returned 20 bytes successfully.
+- First 120-second capture had zero events; user clarified no presses.
+  Subsequent passive test was interrupted by TV power-off. After reboot,
+  kernel logs showed device numbers 4, 5 and 6 on the same port; cause
+  of these disconnects not established. Repeated the authorized transfer
+  on bus 3/device 6, input8/event6, again returning 20 bytes. Removed the
+  diagnostic immediately after a one-second observation.
+- Coordinated 95-second passive evdev capture on that same initialized
+  instance received 1279 records: 545 SYN_REPORT frames, 152 key records,
+  582 ABS records, zero SYN_DROPPED. First event 234 ms after capture
+  start (not initialization latency). Buttons pressed: 304,305,307,308,
+  310,311,314,315. Axis ranges observed: 0 -32512..32767, 1 -32513..32767,
+  2 0..255, 3 -32512..32767, 4 -23041..32767, 5 0..255, 16/17 -1..1.
+  Same USB instance and xpad binding verified afterward; all three
+  temporary directories independently verified absent. No new files
+  transferred for the passive Node capture.
+- This establishes usable XInput input after the vendor query. Earlier
+  active uninitialized captures were negative, but a matched fresh
+  baseline/repeated activation test is still needed to establish causality
+  and necessity. Individual control associations and full ranges remain
+  unverified. Do not blanket-enable the request for Microsoft VID/PID.

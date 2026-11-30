@@ -239,8 +239,16 @@ User identifies the second clone as the same controller on Mac and TV.
 TV raw USB descriptors show 045e:028e revision 0110, Sony / Controller,
 ff/5d/01 interface (xpad). Moving it back to Mac reproduced 054c:0268
 revision 0100, Sony / PS3 Controller, HID 03/00/00; TV port empty.
-Mode-selection mechanism unknown. Next repeat TV enumeration, then test
-input with user coordination; do not override the driver or send mode
-switching commands without explicit approval.
+Same TV cable via Mac still yielded DS3 identity; TV reconnected and
+power-cycled still XInput. User authorized temporary C probe, exact USB
+fingerprint guarded, USBDEVFS_CONTROL c1/01/0100/0000/20, timeout 2s,
+returned 20 bytes on two separate instances. Latest bus3/dev6 input8/event6
+then yielded 1279 records, 545 frames, 152 key and 582 ABS records, eight
+buttons and eight varying axes in 95s coordinated passive capture, zero
+drops. Temporary files verified removed; xpad unchanged. Earlier
+uninitialized active test negative, fresh matched baseline/repetition
+needed before causal or general compatibility claim. Next add a guarded
+optional initialization design and verify fresh baseline/repeat; no
+automatic writes, driver overrides or production deployment without approval.
 Actually run builds and tests, report exact results and limitations, and ask
 for physical interaction only when specific hardware validation requires it.

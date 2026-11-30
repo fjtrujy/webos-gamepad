@@ -936,3 +936,15 @@ validation remain pending; do not install without explicit approval.
   installed service/UI with explicit hardware authorization.
 
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.
+
+### XInput-compatible clone input recovered
+
+- Same physical clone presents DS3 HID to macOS and XInput to TV even
+  with same cable. Authorized one-shot vendor IN query succeeds on TV;
+  latest coordinated passive capture after query: 1279 records, 545
+  frames, 152 key events, 582 axis events, zero drops. No driver change.
+- All temporary probes removed and independently verified absent.
+  Prior negative captures and USB reconnect/power-off events documented.
+  Next fresh active baseline, repeat guarded query, explicit XInput
+  trigger/hat mapping verification; optional initialization only for
+  verified signature, never automatically for VID/PID alone.

@@ -402,3 +402,12 @@ driver operations and real TV browser/service execution remain pending.
 - New decoder coverage is synthetic; the latest macOS decoder output,
   suggested retail button associations and installed TV UI remain to be
   physically verified. No TV access or controller commands in this step.
+
+- XInput clone 045e:028e, xpad: authorized vendor IN query
+  c1/01/0100/0000/20 succeeded twice on separate USB instances. Initial
+  capture lacked actuation; interrupted retest excluded. On initialized
+  bus3/dev6, 95s coordinated passive capture: 1279 records, 545 frames,
+  152 key records, 582 axis records, zero drops; eight distinct buttons,
+  eight varying axes (including both triggers and both hat axes).
+  All temporary probe directories verified absent. Matched fresh baseline
+  and production integration remain pending; do not infer universal quirk.
