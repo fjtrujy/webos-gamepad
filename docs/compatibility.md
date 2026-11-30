@@ -61,3 +61,24 @@ mock scenario exercises four independently sampled families.
   execution, and force feedback validation remain pending.
 
 No package installed, no changes to TV settings, files or drivers.
+
+### USB controller follow-up — 2026-11-30
+
+- First connected controller failed USB enumeration on port `3-1`:
+  repeated descriptor-read and address-acceptance failures (`-71`,
+  EPROTO), before a VID/PID or HID driver could be established.
+  The cause is not established.
+- A different controller subsequently enumerated successfully on the
+  same port as `045e:028e`, version `0110`, with USB manufacturer
+  string `Sony` and product `Controller`. The bound driver is `xpad`;
+  Linux reports `Microsoft X-Box 360 pad`, `js3` and `event6`.
+  This supports the reported-ID XInput USB classification, not a
+  claim of device authenticity or actual button/axis behavior.
+- Native metadata: EV `20000b`, ABS `3003f`, FF `1 7030000 0 0`
+  (32-bit bitmap words, including advertised FF_RUMBLE). No associated
+  LED or power-supply class entry found in the selected USB subtree.
+  The event node's device number matches sysfs (13:70); its permissions
+  are root:composit 0660. Actual ioctl access from the app/service,
+  state changes and physical rumble remain untested.
+- No DS3 USB feature reports can be inferred from this XInput device.
+  No event node opened, no effects sent, no driver or TV changes.
