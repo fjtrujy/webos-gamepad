@@ -36,3 +36,28 @@ These identifiers are not proof of authenticity, driver availability on
 the old TV kernel, or advanced controller feature support. Unknown IDs
 remain generic; names cannot select model-specific behavior. The mixed
 mock scenario exercises four independently sampled families.
+
+## Live read-only target check — 2026-11-30
+
+- SSH access restored after DHCP address changed. The new endpoint's
+  ED25519 host key matched the previously trusted fingerprint; strict
+  host verification remained enabled.
+- `/proc/cpuinfo`: four ARM cores, implementer 0x41, part 0xd03
+  (Cortex-A53), ARMv7l 32-bit kernel/userspace, hardware `m7621`.
+  `/proc/meminfo`: 863892 KiB total and 274776 KiB available at sampling.
+  CPU/GPU clocks were not exposed by the queried frequency interfaces.
+- `/sys/devices/platform/mali.0/gpuinfo`: `Mali-G51 1 cores r0p1 0x7080`.
+  Mali kernel modules and EGL/GLES libraries present; no graphics
+  context or benchmark executed.
+- Linux 4.4.84-636.glacier.26, Node 0.12.2, loader glibc 2.24.
+  Retail `webos-service` sender extraction still matches prior inspection.
+- Bluetooth2 `adapter/getStatus` succeeds with one powered adapter and
+  the expected `adapterAddress`/`powered` fields. `device/getStatus`
+  succeeds with two cached devices, neither matching the manager's
+  gamepad class filter. Numeric classOfDevice and pairing/trust/block
+  fields are present. No discovery, pairing or connection calls made.
+- Six native input entries, all TV remote/input/audio-related; no
+  gamepad visible. No event nodes opened. Actual controller, app/LS2
+  execution, and force feedback validation remain pending.
+
+No package installed, no changes to TV settings, files or drivers.
