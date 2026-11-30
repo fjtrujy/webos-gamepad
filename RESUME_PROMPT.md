@@ -202,5 +202,10 @@ Next verify legacy button associations, ABS_Z/RZ right stick and auxiliary
 axes before guarded DS3 mapping suggestions, then continuous SDK behavior.
 Obtain approval before TV IPK installation; actual LS2 registration,
 service permissions and Chromium 53 remain unverified.
+Optional macOS C diagnostic (GAMEPAD_BUILD_MAC_DIAGNOSTICS=ON) added.
+Local DS3 clone 054c:0268 revision 0100 repeatedly re-enumerates; IOKit
+1094 valid 49-byte reports before removal, SDL 19 buttons/four axes
+in short startup. Physical local input not confirmed. Stabilize USB
+connection or use known-working controller; see docs/mac-diagnostics.md.
 Actually run builds and tests, report exact results and limitations, and ask
 for physical interaction only when specific hardware validation requires it.

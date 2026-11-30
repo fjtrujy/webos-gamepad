@@ -861,4 +861,17 @@ validation remain pending; do not install without explicit approval.
   add guarded mapping suggestions and tests, then obtain approval for
   installed service/UI validation. See docs/compatibility.md.
 
+### Optional macOS hardware diagnostics
+
+- Opt-in C target gamepad-mac-diagnostic: exact USB HID selection,
+  bounded IOKit report/element observation, optional SDL joystick comparison.
+  No production dependency, no explicit feedback/feature writes.
+- DS3 clone 054c:0268 revision 0100: 24 HID elements, 49-byte input
+  reports, SDL 19 buttons/four axes. IOKit-only capture received 1094
+  reports before removal, no confirmed physical actuation. Repeated USB
+  enumeration preceded tool launch; cause unresolved. See compatibility.md.
+- macOS native suite 15/15 passed, CLI invalid arguments checked.
+  Next test stable cable/port or known-working controller, then collect
+  deliberate control associations and replayable fixtures.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

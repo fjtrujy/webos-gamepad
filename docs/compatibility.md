@@ -169,3 +169,26 @@ No package installed, no changes to TV settings, files or drivers.
   the previous XInput failure from a general manager reader failure.
   Temporary binary and directory removed and independently verified
   absent. No IPK installation, Bluetooth or driver changes.
+
+### macOS USB clone diagnostic — 2026-11-30
+
+- Apple Silicon Mac, macOS 26.6.2, SDL2 compatibility library 2.32.74.
+  The connected device reports 054c:0268, USB revision 0100, product
+  `PLAYSTATION(R)3Conteroller`, manufacturer `SHENGHIC 2009/0708ZXW-V1Inc.`.
+  These strings suggest a clone, not the previously observed TV device
+  revision 0111; do not assume they are the same physical controller.
+- IOKit recognizes a USB joystick with 24 input elements and 49-byte
+  input reports. SDL enumerated 19 buttons, four axes and no hats and
+  recognized a controller mapping in a short concurrent startup probe.
+  The device was removed before sustained physical testing.
+- A separate IOKit-only capture received 1094 valid 49-byte input reports
+  (ID 1) before removal. No button or stick bytes changed; other bytes
+  varied. Physical actuation during that short interval is unconfirmed.
+  HID value callbacks did not report button/stick changes. The USB kernel
+  log records repeated enumeration at the same port before and during
+  the diagnostic. This does not establish whether the cause is cable,
+  port, clone firmware, host driver or user reconnection.
+- Added optional `gamepad-mac-diagnostic`, not part of the production
+  package. Default IOKit observation sends no explicit output/feature
+  reports; optional SDL mode allows library-managed initialization.
+  See docs/mac-diagnostics.md. Native macOS suite 15/15 passed.
