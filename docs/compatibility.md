@@ -121,10 +121,19 @@ No package installed, no changes to TV settings, files or drivers.
   opened the verified matching evdev and joystick character devices
   nonblocking. Over 75 seconds, evdev returned zero records and joystick
   returned only 19 initialization records (11 keys and eight axes), with
-  no subsequent changes. Actuation during this separate raw test has not
-  yet been independently confirmed by the user. This does not establish
-  a hardware fault or a driver bug.
+  no subsequent changes. The user subsequently confirmed pressing the
+  controls during this raw test as well. This isolates the failure from
+  the manager reader, but does not establish a hardware fault or driver bug.
 - Both temporary helper directories were removed and verified absent;
   raw capture used the existing Node runtime with no file transfer.
   Next compare a known-working controller or test this pad on another
   system, and verify raw event delivery before changing mapping or drivers.
+- Read-only USB inspection confirms configuration 1, authorized device,
+  full-speed (12 Mbit/s), active runtime power state, power/control=on,
+  zero accumulated runtime suspension, and one ff/5d/01 interface bound
+  to xpad. Its 32-byte interrupt IN endpoint 0x81 has a 4 ms interval;
+  interrupt OUT 0x01 has an 8 ms interval. The descriptor identifies a
+  reported Xbox-compatible interface, not proof of authenticity.
+- No usbmon interface or mounted debugfs was found. Kernel USB traffic
+  has not been captured; do not enable tracing or change drivers without
+  approval. No explicit xpad error was found in the selected USB log.

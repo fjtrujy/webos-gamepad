@@ -340,6 +340,6 @@ driver operations and real TV browser/service execution remain pending.
 - XInput follow-up: 387 successful observation windows over 95 seconds
   during user-confirmed button presses; zero frames or changes, 389
   neutral state samples. Independent 75-second raw read returned zero
-  evdev records and 19 joystick initialization records only; user
-  confirmation of actuation in that separate raw capture is pending.
+  evdev records and 19 joystick initialization records only; the user
+  confirmed actuation in both captures.
   No successful physical input claim. Temporary directories removed.

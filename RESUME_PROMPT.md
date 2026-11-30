@@ -190,7 +190,9 @@ and independently confirmed absent. See docs/compatibility.md.
 User-confirmed button presses during 95-second capture yielded no native
 input (387 successful windows, 389 neutral state samples). Independent
 raw evdev/joystick read returned zero evdev records and only 19 joystick
-initialization records; user confirmation for that separate test pending.
+initialization records; the user confirmed actuation in both captures.
+USB configuration and power state are active, xpad bound, interrupt IN/OUT
+endpoints present. No available usbmon interface; no driver changes.
 Next isolate the controller/USB/driver path with a known-working pad;
 verify real input before mapping (including hat-axis D-pad), continuous
 event behavior and actual service permissions. Obtain approval before

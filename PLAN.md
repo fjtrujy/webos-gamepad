@@ -839,7 +839,9 @@ validation remain pending; do not install without explicit approval.
   zero frames, transitions or changed values (387 successful windows,
   389 state samples). Independent raw evdev/joystick capture returned
   zero evdev records and 19 joystick initialization records only;
-  actuation in the separate raw capture is not yet confirmed.
+  the user confirmed actuation in both captures. The USB interface is
+  authorized, configured, active and bound to xpad; no available usbmon
+  interface was found. The upstream cause remains unknown.
 - Investigate the controller/USB/driver path with a known-working pad
   before assuming a native reader or mapping defect. All temporary
   helper files removed; no package or driver changes.
