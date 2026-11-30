@@ -288,3 +288,21 @@ No package installed, no changes to TV settings, files or drivers.
   button bits, ignored reserved bits, fields and malformed lengths/IDs.
   The macOS diagnostic can summarize candidate button coverage and first
   report timing; the production evdev backend remains unchanged.
+
+### Possible host-dependent USB mode — 2026-11-30
+
+- User identifies the current TV-connected controller as the same physical
+  second clone tested successfully on macOS (`Sony / PS3 Controller`,
+  054c:0268 revision 0100). The TV instead enumerates `Sony / Controller`,
+  045e:028e revision 0110, as on the previous unsuccessful XInput test.
+- Read-only sysfs raw USB descriptor begins `12 01 00 02 ff ff ff 40
+  5e 04 8e 02 10 01 01 02 00 01`; VID/PID are present in the device
+  descriptor, not just the input subsystem name. Interface class/subclass/
+  protocol ff/5d/01, one configuration, two interrupt endpoints, xpad
+  bound. Kernel enumeration logs also show 045e:028e before input creation.
+- User-reported physical continuity is evidence for possible multi-mode
+  firmware, not proof of the mode-selection mechanism. Reproduce by moving
+  the exact same controller and data cable back to macOS and then TV,
+  recording USB descriptors before any diagnostic activation. No inferred
+  host identity correlation, driver overrides, feature writes, mode
+  switching commands or new input test were performed in this check.
