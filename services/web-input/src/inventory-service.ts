@@ -34,10 +34,10 @@ function snapshotArgs(payload: Record<string, unknown> | undefined): string[] | 
 export function registerInventoryService(service: InventoryRegistrar, run: RunInventory, sample: RunSnapshot): void {
   let busy = false;
   service.register("health", message => {
-    message.respond({ returnValue: true, apiVersion: 4, readOnly: true });
+    message.respond({ returnValue: true, apiVersion: 5, readOnly: true });
   });
 
-  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities"): void {
+  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe"): void {
     if (busy) {
       message.respond({ returnValue: false, errorCode: 2, errorText: "Inventory already running" });
       return;
@@ -63,7 +63,14 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
         }
         if (!result || result.returnValue !== true) throw new Error("Invalid native result");
         const address = (value: unknown) => typeof value === "string" && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(value);
-        if (mode === "snapshot" ? !Array.isArray(result.buttons) || result.buttons.length > 36 ||
+        const state = result.state as Record<string, unknown> | undefined;
+        if (mode === "observe" ? !isU16(result.frames) || result.frames > 1024 ||
+            !isU16(result.changedFrames) || result.changedFrames > result.frames ||
+            !isU16(result.buttonTransitions) || result.buttonTransitions > result.changedFrames * 36 ||
+            !isU16(result.lost) || result.lost > 1024 || !state || state.returnValue !== true ||
+            !Array.isArray(state.buttons) || state.buttons.length > 36 ||
+            !Array.isArray(state.axes) || state.axes.length > 64 :
+            mode === "snapshot" ? !Array.isArray(result.buttons) || result.buttons.length > 36 ||
             !Array.isArray(result.axes) || result.axes.length > 64 : mode === "ds3" ?
             !address(result.controllerAddress) || result.controllerAddress === "00:00:00:00:00:00" ||
             result.controllerAddress === "FF:FF:FF:FF:FF:FF" ||
@@ -141,5 +148,18 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
     }
     args[0] = "--capabilities";
     invoke(message, done => sample(args, done), "capabilities");
+  });
+  service.register("input/observe", message => {
+    if (message.sender !== APP_ID) {
+      message.respond({ returnValue: false, errorCode: 6, errorText: "Controller observer caller not authorized" });
+      return;
+    }
+    const args = !message.isSubscription && snapshotArgs(message.payload);
+    if (!args) {
+      message.respond({ returnValue: false, errorCode: 1, errorText: "Invalid controller selection" });
+      return;
+    }
+    args[0] = "--observe";
+    invoke(message, done => sample(args, done), "observe");
   });
 }

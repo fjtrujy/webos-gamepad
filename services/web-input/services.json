@@ -25,6 +25,10 @@
         {
           "name": "input/capabilities",
           "description": "Read selected controller battery and LED metadata; no writes"
+        },
+        {
+          "name": "input/observe",
+          "description": "Observe a bounded window of selected controller events; no writes"
         }
       ]
     }

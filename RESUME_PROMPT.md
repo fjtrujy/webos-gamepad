@@ -113,6 +113,10 @@ automatic filesystem sharing or axis/player-slot export yet.
 Native four-player SDK owner now handles independent reader lifetimes,
 rotating pumps, explicit assignment, loss/removal and inventory
 reconciliation; no auto-reopen. Injected hotplug/lifetime tests.
+API v5 input/observe now provides optional bounded event windows in
+the tester; brief press/release, dropped markers and final state
+reported. 13 native, 49 contract and 19 browser tests pass. No
+persistent LS2 stream or physical verification yet.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

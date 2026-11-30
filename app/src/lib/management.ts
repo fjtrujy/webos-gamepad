@@ -1,6 +1,6 @@
 import { Observable, firstValueFrom, map, take, takeUntil, takeWhile, timer, timeout } from "rxjs";
 import type { Device } from "./interfaces/bluetooth-device.interface";
-import { validSnapshot, type InputSnapshot } from "./input-state";
+import { validSnapshot, validObservation, type InputSnapshot, type InputObservation } from "./input-state";
 import { parseAdapterStatus, type AdapterStatus } from "./adapter-status";
 import { validCapabilities, type Capabilities } from "./capabilities";
 
@@ -62,6 +62,7 @@ export interface GamepadManager {
   watchDevices(): Observable<Device[]>;
   listNativeInputs(): Promise<NativeInput[]>;
   sampleInput(input: NativeInput): Promise<InputSnapshot>;
+  observeInput(input: NativeInput): Promise<InputObservation>;
   readCapabilities(input: NativeInput): Promise<Capabilities>;
   inspectDs3(input: NativeInput): Promise<Ds3Inspection>;
   watchConnection(address: string): Observable<HidStatus>;
@@ -146,6 +147,12 @@ export class BluetoothGamepadManager implements GamepadManager {
     const result = checked(await this.nativeLuna.request<LunaResult & InputSnapshot>("input/snapshot", selection(input)));
     if (!validSnapshot(result)) throw new Error("Invalid controller snapshot");
     return { buttons: result.buttons, axes: result.axes };
+  }
+  async observeInput(input: NativeInput): Promise<InputObservation> {
+    const result = checked(await this.nativeLuna.request<LunaResult & InputObservation>("input/observe", selection(input)));
+    if (!validObservation(result)) throw new Error("Invalid controller event observation");
+    const { frames, changedFrames, buttonTransitions, lost, state } = result;
+    return { frames, changedFrames, buttonTransitions, lost, state: { buttons: state.buttons, axes: state.axes } };
   }
 
   async readCapabilities(input: NativeInput): Promise<Capabilities> {

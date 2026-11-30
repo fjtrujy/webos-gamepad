@@ -17,6 +17,8 @@
   let calibrationMessage = "";
   let calibrationError = "";
   let showMapping = false;
+  let eventMode = false;
+  let frames = 0, transitions = 0, losses = 0;
   $: selectedAxis = state?.axes.find(axis => axis.code === selectedCode);
   $: key = selectedCode === undefined ? undefined : calibrationKey(input, calibrationAddress, selectedCode);
   $: preview = selectedAxis && calibration && compatibleCalibration(selectedAxis, calibration) ?
@@ -66,15 +68,23 @@
     state = undefined; changed = false; samples = 0; error = "";
     selectedCode = undefined; calibration = undefined; calibrationMessage = ""; calibrationError = "";
     showMapping = false;
+    frames = transitions = losses = 0;
   }
   async function sample() {
     if (!alive || running || document.hidden) return;
     const token = generation;
     running = true;
     try {
-      const next = await manager.sampleInput(input);
+      const observed = eventMode ? await manager.observeInput(input) : undefined;
+      const next = observed ? observed.state : await manager.sampleInput(input);
       if (alive && token === generation) {
         if (state && stateChanged(state, next)) changed = true;
+        if (observed) {
+          frames += observed.frames;
+          transitions += observed.buttonTransitions;
+          losses += observed.lost;
+          if (observed.changedFrames) changed = true;
+        }
         state = next;
         error = "";
         samples++;
@@ -90,6 +100,10 @@
     clearTimeout(timer);
     reset();
     void sample();
+  }
+  function toggleEvents() {
+    eventMode = !eventMode;
+    selectInput(input);
   }
   function visibility() {
     generation++;
@@ -119,6 +133,12 @@
   {#if isMock}<p>Simulated input sequence (no physical controller)</p>{/if}
   <p>Move a stick or hold a button. Sampled Linux control state; brief presses may be missed. No input grabbing or injection.</p>
   <button class="focusable" on:click={exit}>Back to devices</button>
+  <button class="focusable" aria-pressed={eventMode} on:click={toggleEvents}>{eventMode ? "Use snapshots" : "Observe event windows"}</button>
+  {#if eventMode}
+    <p>Bounded event windows detect short presses within each window. Gaps between windows are not monitored.</p>
+    <p aria-label="Event window counters">Frames: {frames} · Button transitions: {transitions} · Dropped markers: {losses}</p>
+    {#if losses}<p>Event loss detected; transition counts may be incomplete.</p>{/if}
+  {/if}
   {#if alternatives.length > 1}
     <div class="buttons" aria-label="Select native interface">
       {#each alternatives as candidate (candidate.sysfs + candidate.event)}

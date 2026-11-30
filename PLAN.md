@@ -559,4 +559,18 @@ validation remain pending; do not install without explicit approval.
 - Previous restoration-only CI had a cancelled macOS job, not a
   reported test failure; subsequent profile CI passed all jobs.
 
+### Offline bounded event windows in the manager
+
+- Read-only API v5 input/observe uses the verified C reader for up to
+  four 50ms poll waits and 1024 event records. Returns final snapshot,
+  frame and button-transition counts and dropped markers. Unresolved
+  loss returns an error; resync is not counted as a press/release.
+- Tester explicitly switches between snapshots and event windows,
+  invalidates late callbacks on mode/visibility/interface changes,
+  reports observed transitions even when final state is released.
+  Gaps between requests remain; no persistent LS2 stream.
+- macOS CTest 13/13, 49 contract/19 browser tests, zero type errors
+  and warnings, Linux observation fixture under sanitizers, ARM
+  IPK/SDK verification passed. No TV access.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

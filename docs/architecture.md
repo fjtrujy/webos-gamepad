@@ -67,10 +67,13 @@ typed API and mock/real transports. It reports USB/BT candidates, not proven
 input, and does not issue controller writes. USB-assisted DS3 pairing
 and driver readiness remain pending.
 The controller tester samples button and axis state for a selected native
-interface, not a continuous stream. It pauses when hidden.
+interface. An explicit event-window mode additionally counts complete
+frames, changed frames, button transitions and dropped markers, so brief
+presses can be detected inside a window. Neither mode guarantees
+continuous monitoring between requests. It pauses when hidden.
 The separate native C client library now implements framed evdev reads,
-overflow recovery and normalized button/axis mapping. It is not yet
-integrated with the LS2 tester. See [native client](native-client.md).
+overflow recovery and normalized button/axis mapping. The LS2 tester
+uses the reader for bounded windows. See [native client](native-client.md).
 
 The app's versioned localStorage profile document reserves up to four
 logical player slots by reported, non-conflicting Bluetooth address. No
@@ -94,12 +97,14 @@ capabilities are rejected; ambiguous interfaces remain session-only.
   reads the fixed `/proc/bus/input/devices` metadata file. For a selected
   controller snapshot it opens only a matching event node read-only,
   validates the FD's identity/capabilities and samples ioctl state, then
-  checks the kernel instance again. No event reads, grabs, writes, or
-  shell commands. Metadata identity is ephemeral and
+  checks the kernel instance again. The optional observation command
+  opens the verified reader for four bounded pumps (up to 50 ms poll
+  waits each), returns counters and a final snapshot, then closes it.
+  No grabs, writes, or shell commands. Metadata identity is ephemeral and
   is not logged or persisted. The conservative classifier can omit
   digital-only devices without joystick handlers.
 - `services/web-input/` contains a small ES5 CommonJS service exposing
-  `health`, `input/list`, `input/snapshot`, `input/capabilities` and `ds3/inspect`. All device methods require the
+  `health`, `input/list`, `input/snapshot`, `input/observe`, `input/capabilities` and `ds3/inspect`. All device methods require the
   manager's LS2 sender. It invokes the adjacent ARM helper with validated
   arguments, a 3-second timeout, 256 KiB output bound and at most one
   in-flight operation; subscription and caller-supplied path/argument

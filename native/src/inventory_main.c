@@ -2,6 +2,7 @@
 #include "gamepad/snapshot.h"
 #include "gamepad/ds3_usb.h"
 #include "gamepad/capabilities.h"
+#include "gamepad/observation.h"
 
 #include <limits.h>
 #include <string.h>
@@ -67,7 +68,8 @@ int main(int argc, char **argv)
     gp_result result;
     bool inspect_ds3 = argc > 1 && strcmp(argv[1], "--ds3-inspect") == 0;
     bool capabilities = argc > 1 && strcmp(argv[1], "--capabilities") == 0;
-    if (argc != 1 && (argc != 11 || (!inspect_ds3 && !capabilities && strcmp(argv[1], "--snapshot") != 0) ||
+    bool observe = argc > 1 && strcmp(argv[1], "--observe") == 0;
+    if (argc != 1 && (argc != 11 || (!inspect_ds3 && !capabilities && !observe && strcmp(argv[1], "--snapshot") != 0) ||
         !string_arg(selected.event, sizeof(selected.event), argv[2]) ||
         !u16_arg(argv[3], &selected.bus) || !u16_arg(argv[4], &selected.vendor) ||
         !u16_arg(argv[5], &selected.product) || !u16_arg(argv[6], &selected.version) ||
@@ -87,10 +89,12 @@ int main(int argc, char **argv)
         gp_snapshot state;
         gp_ds3_usb_info usb_info;
         gp_capabilities caps;
+        gp_observation observation;
         gp_snapshot_result sampled;
         if (!gp_device_matches(&selected, &devices[i]))
             continue;
-        sampled = capabilities ? gp_read_capabilities("/sys", &devices[i], &caps) :
+        sampled = observe ? gp_linux_observe(&devices[i], &observation) :
+            capabilities ? gp_read_capabilities("/sys", &devices[i], &caps) :
             inspect_ds3 ? gp_linux_ds3_inspect(&devices[i], &usb_info) :
             gp_linux_snapshot(&devices[i], &state);
         if (sampled != GP_SNAPSHOT_OK)
@@ -101,7 +105,8 @@ int main(int argc, char **argv)
             return report_error(GP_SNAPSHOT_IO);
         for (i = 0; i < count; ++i)
             if (gp_device_matches(&selected, &devices[i]))
-                return (capabilities ? gp_capabilities_json(stdout, &caps) :
+                return (observe ? gp_observation_json(stdout, &observation) :
+                    capabilities ? gp_capabilities_json(stdout, &caps) :
                     inspect_ds3 ? gp_ds3_usb_json(stdout, &usb_info) :
                     gp_snapshot_json(stdout, &state)) ? 0 : 1;
         return report_error(GP_SNAPSHOT_GONE);

@@ -1,6 +1,20 @@
 export interface InputButton { code: number; pressed: boolean; }
 export interface InputAxis { code: number; value: number; minimum: number; maximum: number; flat: number; }
 export interface InputSnapshot { buttons: InputButton[]; axes: InputAxis[]; }
+export interface InputObservation {
+  frames: number;
+  changedFrames: number;
+  buttonTransitions: number;
+  lost: number;
+  state: InputSnapshot;
+}
+
+export function validObservation(value: InputObservation): boolean {
+  return !!value && integer(value.frames, 0, 1024) &&
+    integer(value.changedFrames, 0, value.frames) &&
+    integer(value.lost, 0, 1024) && validSnapshot(value.state) &&
+    integer(value.buttonTransitions, 0, value.changedFrames * value.state.buttons.length);
+}
 
 const integer = (value: unknown, min: number, max: number): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;

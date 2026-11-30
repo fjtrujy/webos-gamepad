@@ -97,5 +97,6 @@ per pump and loss recovery drains queued events before a fresh ioctl
 snapshot; events arriving during ioctls can race a baseline (evdev does
 not provide an atomic snapshot+stream barrier). No guarantee of lossless
 input across overflow, startup or suspend. Physical driver behavior
-and on-TV performance are untested. The LS2 manager remains on its
-existing bounded snapshot API; no continuous IPC endpoint is enabled.
+and on-TV performance are untested. The LS2 manager offers snapshots
+and optional bounded event windows; no persistent continuous IPC
+endpoint is enabled.

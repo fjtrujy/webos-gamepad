@@ -15,8 +15,8 @@ function setup(run: Parameters<typeof registerInventoryService>[1],
 
 test("service exposes only health and read-only inventory", async () => {
   const { handlers, request } = setup(done => done(null, '{"returnValue":true,"devices":[]}'));
-  expect(Object.keys(handlers).sort()).toEqual(["ds3/inspect", "health", "input/capabilities", "input/list", "input/snapshot"]);
-  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 4, readOnly: true });
+  expect(Object.keys(handlers).sort()).toEqual(["ds3/inspect", "health", "input/capabilities", "input/list", "input/observe", "input/snapshot"]);
+  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 5, readOnly: true });
   expect(await request("input/list", { subscribe: false })).toEqual({ returnValue: true, devices: [] });
 });
 
@@ -128,5 +128,24 @@ test("capability metadata is bounded, read-only and restricted to a selected con
     { charge: ["charging"] }, { ledCount: 257 }, { writeEnabled: true }]) {
     const malformed = setup(() => {}, (_args, done) => done(null, JSON.stringify({ ...result, ...invalid })));
     expect(await malformed.request("input/capabilities", payload)).toMatchObject({ errorCode: 4 });
+  }
+});
+
+test("event observation is fixed-window and rejects invalid counters", async () => {
+  const payload = { event: "event7", bus: 5, vendor: 1356, product: 616, version: 1,
+    name: "Controller", unique: "", physical: "", sysfs: "/devices/fixture/input/input7" };
+  const result = {returnValue:true, frames:2, changedFrames:2, buttonTransitions:2, lost:0,
+    state:{returnValue:true, buttons:[{code:304,pressed:false}],axes:[]}};
+  const calls: string[][] = [];
+  const {request} = setup(() => {}, (args, done) => { calls.push(args); done(null, JSON.stringify(result)); });
+  expect(await request("input/observe", payload, false, "other.app")).toMatchObject({errorCode:6});
+  expect(await request("input/observe", payload, true)).toMatchObject({errorCode:1});
+  expect(await request("input/observe", {...payload,duration:10000})).toMatchObject({errorCode:1});
+  expect(calls).toHaveLength(0);
+  expect(await request("input/observe", payload)).toEqual(result);
+  expect(calls[0][0]).toBe("--observe");
+  for (const invalid of [{frames:1025},{changedFrames:3},{buttonTransitions:73},{lost:-1},{state:null}]) {
+    const malformed = setup(() => {}, (_args,done) => done(null,JSON.stringify({...result,...invalid})));
+    expect(await malformed.request("input/observe",payload)).toMatchObject({errorCode:4});
   }
 });

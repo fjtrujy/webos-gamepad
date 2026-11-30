@@ -122,7 +122,7 @@ export class MockLuna implements LunaTransport {
   }
 
   async request<T>(method: string, parameters: Record<string, unknown> = {}): Promise<T> {
-    if (method === "input/snapshot" || method === "ds3/inspect" || method === "input/capabilities") {
+    if (method === "input/snapshot" || method === "ds3/inspect" || method === "input/capabilities" || method === "input/observe") {
       const input = this.nativeInputs().find(d => d.event === parameters.event &&
         d.bus === parameters.bus && d.vendor === parameters.vendor && d.product === parameters.product &&
         d.version === parameters.version && d.name === parameters.name && d.unique === parameters.unique &&
@@ -148,13 +148,19 @@ export class MockLuna implements LunaTransport {
       this.sampleCounts.set(key, count + 1);
       const phase = ["ds3-inactive", "ds3-activation-error", "ds3-no-input"].includes(this.scenario) &&
         !this.activated ? 0 : count % 4;
-      return { returnValue: true,
+      const state = { returnValue: true,
         buttons: [{ code: 0x130, pressed: phase === 1 }, { code: 0x131, pressed: phase === 2 }],
         axes: [0, 1, 3, 4].map(code => ({
           code, value: phase === 1 && code === 0 ? 255 : phase === 2 && code === 1 ? 0 : 128,
           minimum: 0, maximum: 255, flat: 0
         }))
-      } as unknown as T;
+      };
+      if (method === "input/observe") {
+        // A short press and release between snapshots, ending neutral.
+        state.buttons = state.buttons.map(button => ({ ...button, pressed: false }));
+        return { returnValue: true, frames: 2, changedFrames: 2, buttonTransitions: 2, lost: 0, state } as unknown as T;
+      }
+      return state as unknown as T;
     }
     if (method === "input/list") {
       if (this.scenario === "native-error") return this.fail("Native inventory unavailable", 3);

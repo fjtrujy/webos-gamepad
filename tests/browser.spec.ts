@@ -332,3 +332,15 @@ test("hiding the pairing wizard closes its work and a new wizard can pair", asyn
   await page.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(page.getByText("Successfully paired DualSense!")).toBeVisible();
 });
+
+test("event windows detect a simulated short press even when the final state is released", async ({page}) => {
+  await page.goto("/?scenario=usb");
+  await page.getByRole("group",{name:"Native USB DualShock 3"}).getByRole("button",{name:"Test input"}).click();
+  const tester = page.getByRole("region",{name:"Controller input tester"});
+  await tester.getByRole("button",{name:"Observe event windows"}).click();
+  await expect(tester.getByLabel("Event window counters")).toContainText(/Button transitions: [1-9]/);
+  await expect(tester.getByRole("status")).toContainText("Control changes observed");
+  await expect(tester.getByLabel("Button 304 released")).toBeVisible();
+  await tester.getByRole("button",{name:"Use snapshots"}).click();
+  await expect(tester.getByLabel("Event window counters")).toHaveCount(0);
+});
