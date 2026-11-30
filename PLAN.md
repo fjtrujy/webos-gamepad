@@ -646,4 +646,15 @@ validation remain pending; do not install without explicit approval.
 - 60 contract, 22 browser and 14 native macOS tests passed; typecheck
   and ARM IPK/SDK verification passed, including mock exclusion.
 
+### Offline remote navigation ownership
+
+- Explicit active dashboard/modal focus scope, aligned directional
+  navigation, Tab confinement, opener restoration and mutation-driven
+  recovery when controls disappear or become disabled. Native editing
+  keys remain available in text fields; repeated Enter cannot activate
+  controls repeatedly. Legacy keyCode fallback retained for webOS.
+- 61 contract tests and focused browser navigation, PIN, mapping and
+  multiplayer checks passed. Actual remote key delivery and Chromium
+  53 layout behavior still require target validation.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

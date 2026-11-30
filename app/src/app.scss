@@ -106,8 +106,8 @@ button:hover {
 }
 
 :focus {
-  outline: 2px solid green !important;
-  border: 2px solid green !important;
+  outline: 3px solid #77c8ff !important;
+  outline-offset: 3px;
 }
 
 @media (prefers-color-scheme: light) {

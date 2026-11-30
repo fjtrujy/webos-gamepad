@@ -1,7 +1,7 @@
 <script lang="ts">
-  import SpatialNavigation from "spatial-navigation-ts";
+  import { RemoteNavigation } from "./lib/remote-navigation";
   import DeviceCard from "./lib/DeviceCard.svelte";
-  import { Modals, action, openModal } from "svelte-modals";
+  import { Modals, modals, openModal } from "svelte-modals";
   import NativeInventory from "./lib/NativeInventory.svelte";
   import { SvelteToast } from "@zerodevx/svelte-toast";
   import type { Device } from "./lib/interfaces/bluetooth-device.interface";
@@ -12,11 +12,12 @@
   import PlayerProfiles from "./lib/PlayerProfiles.svelte";
   import MultiplayerTester from "./lib/MultiplayerTester.svelte";
   import { emptyProfiles, loadProfiles, storeProfiles, playerSlot, profileAddress, type Profiles } from "./lib/profiles";
-  import { afterUpdate, onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import type { Subscription } from "rxjs";
 
   let isModalShowing = false;
-  let initialized = false;
+  let dashboard: HTMLElement;
+  let modalArea: HTMLElement;
   let devices: Device[] = [];
   let nativeInputs: NativeInput[] = [];
   let nativeError = "";
@@ -89,14 +90,25 @@
     alive = true;
     try { profiles = loadProfiles(window.localStorage); }
     catch (failure) { profileError = errorMessage(failure); profileLoadFailed = true; }
-    SpatialNavigation.init();
-    SpatialNavigation.add("dashboard", { selector: ".focusableArea .focusable" });
-    initialized = true;
-    const modalSubscription = action.subscribe(value => {
-      isModalShowing = value === "push";
+    const navigation = new RemoteNavigation(() => isModalShowing ?
+      Array.from(modalArea.querySelectorAll<HTMLElement>(".focusableArea")).pop() : dashboard);
+    let opener:HTMLElement;
+    let openerCard:HTMLElement;
+    const modalSubscription = modals.subscribe(value => {
+      const showing = value.length > 0;
+      if(showing && !isModalShowing && document.activeElement instanceof HTMLElement){
+        opener=document.activeElement;
+        openerCard=opener.closest<HTMLElement>(".device-card");
+      }
+      const wasShowing=isModalShowing;
+      isModalShowing = showing;
       nativeGeneration++;
       clearTimeout(nativeTimer);
       if (!isModalShowing) void refreshNative();
+      void tick().then(()=>{
+        if(!alive)return;
+        navigation.refresh(wasShowing&&!showing ? (opener && document.documentElement.contains(opener) && opener.classList.contains("focusable") ? opener : openerCard) : undefined);
+      });
     });
     document.addEventListener("visibilitychange", visibility);
     subscribeDevices();
@@ -105,21 +117,12 @@
       alive = false;
       document.removeEventListener("visibilitychange", visibility);
       clearTimeout(nativeTimer);
-      initialized = false;
       modalSubscription();
       statusSubscription?.unsubscribe();
-      SpatialNavigation.uninit();
+      navigation.destroy();
     };
   });
 
-  function handleKeydown(event: KeyboardEvent) {
-    const element = document.activeElement;
-    if (event.keyCode === 13 && element instanceof HTMLElement &&
-        element.classList.contains("focusable") && element.tagName !== "BUTTON") {
-      event.preventDefault();
-      element.click();
-    }
-  }
   async function reconnectDemo() {
     if (import.meta.env.DEV && import.meta.env.MODE === "mock") {
       const {default:Demo}=await import("./lib/ReconnectDemo.svelte");
@@ -133,17 +136,10 @@
     }
   }
 
-  afterUpdate(() => {
-    if (!initialized) return;
-    SpatialNavigation.makeFocusable();
-    if (!document.activeElement?.closest(".focusableArea") ||
-        !document.activeElement.classList.contains("focusable")) SpatialNavigation.focus();
-  });
-
   $: controllers = reconcileControllers(devices, nativeInputs);
 </script>
 
-<main class:focusableArea={!isModalShowing}>
+<main bind:this={dashboard} class:focusableArea={!isModalShowing} aria-hidden={isModalShowing ? "true" : undefined}>
   <div class="top">
     <h1>Gamepad Manager</h1>
     {#if isMock}<p>Simulation mode: {scenario} (no TV connection)</p>{/if}
@@ -178,9 +174,7 @@
 
 <SvelteToast />
 
-<Modals />
-
-<svelte:window on:keydown={handleKeydown} />
+<div bind:this={modalArea}><Modals /></div>
 
 <style>
   main {

@@ -138,6 +138,9 @@ Mock-only LED/rumble lab now supports four isolated fixtures, unique
 player LEDs, bounded dual-motor pulses and disconnect/visibility reset.
 60 contract, 22 browser and 14 native tests pass; ARM package verified.
 No actual hardware feedback or production write endpoints.
+RemoteNavigation now owns explicit active dashboard/modal focus,
+arrow/Tab traversal, opener restoration and editable-field handling.
+61 contracts and targeted browser regressions pass.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

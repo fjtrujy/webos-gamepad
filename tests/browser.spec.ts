@@ -54,6 +54,26 @@ test("four-controller dashboard and keyboard navigation", async ({ page }) => {
   await expect(page.getByText("Pick a new device to sync with")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByText("Pick a new device to sync with")).toHaveCount(0);
+  await expect(add).toBeFocused();
+});
+
+test("remote arrows, modal focus confinement and opener restoration", async ({page})=>{
+  await page.goto("/?scenario=four");
+  const opener=page.getByRole("button",{name:"Native input inventory"});
+  const next=page.getByRole("button",{name:"Four-player tester"});
+  await opener.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  const modal=page.getByRole("region",{name:"Four-player input tester"});
+  await expect(modal.getByRole("button",{name:"Back to devices"})).toBeFocused();
+  for(let i=0;i<12;i++){
+    await page.keyboard.press("Tab");
+    expect(await modal.evaluate(el=>el.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(modal).toHaveCount(0);
+  await expect(next).toBeFocused();
 });
 
 test("native inventory identifies a USB controller and a Bluetooth cache miss", async ({ page }) => {
