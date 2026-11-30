@@ -275,3 +275,14 @@ Chromium runtime and recovery only with explicit deployment approval.
 Do not chmod, change drivers, auto-init or touch persistent host state.
 Actually run builds and tests, report exact results and limitations, and ask
 for physical interaction only when specific hardware validation requires it.
+
+Latest deployment: user explicitly authorized installing CI IPK and
+removing original com.superd22.bluetoothhid. Installed acbad88 from run
+46518864712 artifact 15426820546 via Luna dev/install (old Mac ares-cli
+Node24 incompatibility); installed helper hash matched CI; uploaded IPK
+removed. Original app/service removed via dev/remove and verified absent.
+New app running, health API7, unrelated sender denied. TV .129, fresh
+bus3/dev4 event6 xpad. Service UID5904 GID5000 groups44/777 CapEff0;
+event6 0660 root:505, USB 0600 root:root. Actual app UI/request and USB
+recovery still unverified. Need narrow access design; no privilege or
+permission changes without separate explicit approval. See test matrix.

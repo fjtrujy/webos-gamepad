@@ -439,3 +439,32 @@ driver operations and real TV browser/service execution remain pending.
   The updated service/adapter has not been executed on the TV. Read-only
   permission check found USB node mode0600 root and /dev/shm sticky
   root-owned tmpfs; no privilege or system modifications performed.
+
+## First authorized production deployment — 2026-11-30
+
+- Installed hosted CI artifact 15426820546 (run 46518864712, commit
+  acbad88a66dc156b394ce0e24b5a9892aeab08c2). Both artifact checksums and
+  provenance verified; transferred IPK SHA-256
+  038d8a154846c483dd05d7bb5c0e24e570f48185aca75272c476393ad69d8263
+  matched on TV. Installed helper SHA-256
+  3ec183fcfd825a4207cbcbe896fba9c31663aa6e8ce077a15dfb7f41a7333046
+  matched the CI archive. Old ares-cli 2.3.1 on Mac Node 24 failed
+  util.isDate; a process-local compatibility shim allowed transfer but
+  remote exec still failed. Used the native dev/install Luna endpoint;
+  status 30 installed. Uploaded IPK removed and absence verified.
+- Actual LS2 health returned API v7, XInput initialization advertised.
+  ApplicationManager launch succeeded and running/listApps confirmed
+  com.fjtrujy.webosgamepad, WebAppMgr PID 4617. A root luna-send caller
+  was correctly denied input/list (error 6); genuine app sender and
+  visible UI behavior remain unverified. Service process UID 5904,
+  GID 5000, supplementary groups 44/777, CapEff 0. Selected event6 is
+  mode 0660 owner/group 0/505; USB bus3/device4 is 0600 owner/group 0/0.
+  These DAC permissions do not grant the service access; actual app
+  recovery request has not been executed. No privilege, permission,
+  driver, pairing or ledger changes made.
+- Explicitly authorized removal of com.superd22.bluetoothhid using
+  dev/remove; status 31 removed. Original app and service paths absent
+  in both developer/cryptofs locations, and listApps no longer lists it.
+  New app remains running and health responds after removal. xpad remains
+  bound. Next validate UI and legitimate app requests; design scoped
+  access strategy before requesting authorization for any system changes.

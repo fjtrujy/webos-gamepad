@@ -972,3 +972,16 @@ Record progress here after each milestone, including failures and their causes, 
   ARM ELF checks passed. Actual installed service identity/permissions,
   UI runtime and recovery validation remain pending approval; root-level
   USB node mode0600 confirmed without changing permissions.
+
+### First installed production candidate
+
+- Authorized CI IPK acbad88 installed via native dev/install API after
+  legacy Mac ares-cli incompatibility; matching transferred and installed
+  hashes verified. Original app/service removed by request, independently
+  verified absent. New app running, API v7 health OK, unrelated caller
+  denied input/list. Temporary IPK removed.
+- Actual service UID 5904/GID 5000, groups 44/777, no effective caps;
+  selected evdev 0660 root:505 and usbfs 0600 root:root. Current DAC does
+  not permit input or USB access. UI/app-sender verification pending.
+  Design narrow permission solution; no chmod, root service, privileged
+  helper or persistent policy changes without separate approval.
