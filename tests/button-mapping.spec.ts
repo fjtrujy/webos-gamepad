@@ -3,6 +3,7 @@ import { assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, m
 import { readFileSync } from "node:fs";
 import { axisProfileKey, loadAxisProfiles, saveAxisProfile, AXIS_PROFILE_KEY } from "../app/src/lib/axis-profiles";
 import {importNativeProfile} from "../app/src/lib/profile-import";
+import {suggestedMapping} from "../app/src/lib/mapping-template";
 import { candidates, initialPositions, assignPosition, readPositions } from "../app/src/lib/multiplayer-test";
 import { assignNativeAxis, exportControllerProfile, logicalAxisValue } from "../app/src/lib/controller-profile";
 import type { NativeInput } from "../app/src/lib/management";
@@ -11,6 +12,19 @@ import type { InputSnapshot } from "../app/src/lib/input-state";
 const input: NativeInput = { bus: 5, vendor: 0x054c, product: 0x0268, version: 1,
   name: "Controller", unique: "02:00:00:00:00:01", physical: "", sysfs: "/devices/mock/input/input1", event: "event1", joystick: "js1" };
 const snapshot: InputSnapshot = { buttons: [{code: 304, pressed: true}, {code: 305, pressed: false}], axes: [] };
+
+test("suggested Linux layout requires known family and complete face cluster, and never guesses trigger axes",()=>{
+  const state={buttons:[304,305,307,308,310,315,544,546].map(code=>({code,pressed:false})),
+    axes:[0,1,2,3,4,5].map(code=>({code,value:128,minimum:0,maximum:255,flat:0}))};
+  const suggestion=suggestedMapping(input,state)!;
+  expect(suggestion.buttons).toHaveLength(8);
+  expect(suggestion.buttons).toContainEqual({action:"North",code:307});
+  expect(suggestion.axes.map(a=>[a.role,a.code])).toEqual([[0,0],[1,1],[2,3],[3,4]]);
+  expect(suggestedMapping(input,snapshot)).toBeUndefined();
+  expect(suggestedMapping({...input,vendor:0x1234},state)).toBeUndefined();
+  expect(suggestedMapping(input,{...state,buttons:[...state.buttons,state.buttons[0]]})).toBeUndefined();
+  expect(suggestedMapping(input,{...state,axes:state.axes.filter(a=>a.code!==4)})?.axes.map(a=>a.role)).toEqual([0,1]);
+});
 
 function storage() {
   const data = new Map<string, string>();

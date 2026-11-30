@@ -730,4 +730,15 @@ validation remain pending; do not install without explicit approval.
 - Full local suite: 14 native macOS, 72 contract, 27 browser tests,
   clean typecheck, ARM IPK/SDK verification and mock exclusion passed.
 
+### Offline capability-checked mapping suggestions
+
+- Recognized reported controller families with a complete standard Linux
+  face-button cluster can preview standard button mappings and complete
+  stick pairs. Trigger axes and missing/ambiguous codes are not guessed.
+- Explicit confirmation replaces only the unsaved button preview;
+  existing axis assignments are retained. Empty compatible axis previews
+  may receive suggested stick pairs. Physical verification and explicit
+  persistence remain required. Generic/legacy layouts are not inferred.
+- 73 contracts, focused browser preview/save regression and typecheck pass.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

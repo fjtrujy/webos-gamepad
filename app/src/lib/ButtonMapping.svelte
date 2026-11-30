@@ -8,6 +8,7 @@
   import ControllerPreview from "./ControllerPreview.svelte";
   import { axisProfileKey, loadAxisProfiles, saveAxisProfile } from "./axis-profiles";
   import { importNativeProfile,type ImportedProfile } from "./profile-import";
+  import { suggestedMapping } from "./mapping-template";
   import { actions, assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons, exportButtonProfile,
     type Action, type Binding } from "./button-mapping";
   export let input: NativeInput;
@@ -33,6 +34,7 @@
   let pendingImport:ImportedProfile|undefined;
   let importError = "";
   let importMessage = "";
+  let templateConfirmed = false;
   try {
     if (key) {
       const saved = loadMappings(window.localStorage).find(entry => entry.key === key);
@@ -48,6 +50,20 @@
   $: axisCompatible = !!axisKey && axisKey === axisProfileKey(input,address,state,alternatives);
   $: compatible = !!signature && signature === buttonSignature(state);
   $: mapped = compatible ? mappedButtons(state, bindings) : [];
+  $: template = compatible ? suggestedMapping(input,state) : undefined;
+  function applyTemplate(){
+    if(!templateConfirmed||!compatible)return;
+    const suggestion=suggestedMapping(input,state);
+    if(!suggestion)return;
+    bindings=suggestion.buttons;
+    // Keep existing calibration and axis choices; fill only an empty
+    // axis preview, when its full capability signature is still valid.
+    if(axisCompatible&&!axisBindings.length){
+      axisBindings=suggestion.axes;axisMessage="Unsaved axis assignments";
+    }
+    templateConfirmed=false;exported="";completeExport="";
+    message="Template loaded into unsaved preview. Verify each control.";error="";
+  }
   function assign(code?: number) {
     if (!compatible) return;
     try {
@@ -133,6 +149,16 @@
   {#if !compatible}<p role="alert">Button capabilities changed. Reopen mapping before editing.</p>
   {:else}
     <ControllerPreview {state} {bindings} axes={axisBindings} />
+    {#if template}
+      <p>Suggested layout: {template.label}. Verify physical controls before saving.</p>
+      {#if templateConfirmed}
+        <p>Replace the current button preview with {template.buttons.length} suggested assignments? Existing axis assignments are retained.</p>
+        <button class="focusable" on:click={applyTemplate}>Apply suggested preview</button>
+        <button class="focusable" on:click={()=>templateConfirmed=false}>Cancel suggested preview</button>
+      {:else}
+        <button class="focusable" on:click={()=>templateConfirmed=true}>Preview suggested layout</button>
+      {/if}
+    {/if}
     <div class="buttons">
       {#each actions as action}
         <button class="focusable" aria-pressed={selected === action} on:click={() => selected = action}>

@@ -565,3 +565,28 @@ test("diagnostic export includes compatibility metadata without controller ident
   await page.evaluate(()=>{Object.defineProperty(document,"hidden",{configurable:true,get:()=>true});document.dispatchEvent(new Event("visibilitychange"));});
   await expect(field).toHaveCount(0);
 });
+
+test("suggested standard mapping requires explicit preview and save",async({page})=>{
+  await page.goto("/?scenario=mixed");
+  const card=page.getByRole("group",{name:"Native Fixture DS4"});
+  const tester=page.getByRole("region",{name:"Controller input tester"});
+  const mapping=tester.getByRole("region",{name:"Button mapping preview"});
+  async function open(){
+    await card.getByRole("button",{name:"Test input"}).click();
+    await tester.getByRole("button",{name:"Map buttons"}).click();
+  }
+  await open();
+  await mapping.getByRole("button",{name:"Preview suggested layout"}).click();
+  await expect(mapping.getByRole("button",{name:"South",exact:true})).toBeVisible();
+  await mapping.getByRole("button",{name:"Apply suggested preview"}).click();
+  await expect(mapping.getByRole("button",{name:"South · 304"})).toBeVisible();
+  await expect(mapping.getByTestId("logical-left-stick")).toHaveAttribute("data-state","mapped");
+  await expect(mapping.getByTestId("logical-left-analog-trigger")).toHaveAttribute("data-state","unmapped");
+  await page.reload();await open();
+  await expect(mapping.getByRole("button",{name:"South",exact:true})).toBeVisible();
+  await mapping.getByRole("button",{name:"Preview suggested layout"}).click();
+  await mapping.getByRole("button",{name:"Apply suggested preview"}).click();
+  await mapping.getByRole("button",{name:"Save button mapping"}).click();
+  await page.reload();await open();
+  await expect(mapping.getByRole("button",{name:"South · 304"})).toBeVisible();
+});

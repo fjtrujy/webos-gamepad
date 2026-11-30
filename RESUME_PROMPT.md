@@ -161,6 +161,9 @@ and browser regression pass.
 Privacy-scoped diagnostic report exports allowlisted model/capability
 metadata for up to four interfaces, settings counts, no raw identities
 or values. 14 native, 72 contract, 27 browser tests and ARM IPK/SDK pass.
+Capability-checked standard Linux mapping suggestions for recognized
+families require face cluster and explicit preview confirmation; no
+guessed trigger axes or automatic save. 73 contracts and browser test pass.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

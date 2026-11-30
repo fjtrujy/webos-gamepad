@@ -157,6 +157,10 @@ export class MockLuna implements LunaTransport {
           minimum: 0, maximum: 255, flat: 0
         }))
       };
+      if (this.scenario === "mixed" && input.product === 0x05c4) {
+        state.buttons.push(...[307,308,310,311,314,315,317,318,544,545,546,547]
+          .map(code=>({code,pressed:false})));
+      }
       if (method === "input/observe") {
         // A short press and release between snapshots, ending neutral.
         state.buttons = state.buttons.map(button => ({ ...button, pressed: false }));
