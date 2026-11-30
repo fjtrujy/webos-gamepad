@@ -1,0 +1,27 @@
+#include "broker_protocol.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define CHECK(x) do { if(!(x)){fprintf(stderr,"%d: %s\n",__LINE__,#x);exit(1);} }while(0)
+int main(void)
+{
+    char buffer[GP_BROKER_MAX_REQUEST],*decoded[GP_BROKER_MAX_ARGS];
+    char *args[]={"broker","--observe","event6","3","1118","654","272","Controller","","usb","/devices/test"};
+    size_t size;int count,i;
+    CHECK(gp_broker_encode(1,args,buffer,&size)&&!size);
+    CHECK(gp_broker_parse(buffer,size,decoded,&count)&&count==1);
+    CHECK(gp_broker_encode(11,args,buffer,&size));
+    CHECK(gp_broker_parse(buffer,size,decoded,&count)&&count==11);
+    for(i=1;i<count;i++)CHECK(!strcmp(decoded[i],args[i]));
+    CHECK(!gp_broker_parse(buffer,size-1,decoded,&count));
+    CHECK(!gp_broker_parse(buffer,sizeof buffer+1,decoded,&count));
+    CHECK(!gp_broker_encode(10,args,buffer,&size));
+    args[1]="--xinput-activate";CHECK(!gp_broker_encode(11,args,buffer,&size));
+    args[1]="--ds3-inspect";CHECK(!gp_broker_encode(11,args,buffer,&size));
+    args[1]="--xinput-inspect";CHECK(!gp_broker_encode(11,args,buffer,&size));
+    args[1]="--snapshot";CHECK(gp_broker_encode(11,args,buffer,&size));
+    args[1]="--capabilities";CHECK(gp_broker_encode(11,args,buffer,&size));
+    memset(buffer,0,sizeof buffer);CHECK(!gp_broker_parse(buffer,sizeof buffer,decoded,&count));
+    puts("Broker protocol: fixed passive allowlist and bounded frames passed");
+    return 0;
+}

@@ -1001,3 +1001,12 @@ Record progress here after each milestone, including failures and their causes, 
 - [ ] Run a temporary, time-limited root broker on the primary TV and verify connectivity from the service jail without changing permissions or mounting device nodes. Clean up after the pilot.
 - [ ] Integrate the validated client into LS2, then add explicit XInput recovery with broker-owned consent and volatile attempt ledger. Verify actual Magic Remote behavior and controller input.
 - [ ] Review installation lifecycle and narrowly scoped startup separately; no persistent root startup, broad mounts, chmod, arbitrary privileged shell/USB operations or driver modifications as part of the pilot.
+
+- Broker pilot implementation: shared inventory dispatcher, bounded framed
+  Unix socket, peer UID/GID and pinned jail root check, passive allowlist,
+  deadline and short lifetime. Local container accepted legitimate jailed
+  credentials and rejected mismatches/outside-jail clients. Native macOS
+  18/18 and Linux ASan/UBSan 22/22; ARM EABI5/glibc gate passed. No broker
+  deployed because TV SSH stopped responding before transfer. Next run
+  temporary passive pilot on TV, then connect LS2; privileged startup and
+  broker-owned XInput consent/ledger are later gates.

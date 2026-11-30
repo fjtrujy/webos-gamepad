@@ -298,3 +298,13 @@ privileged access, require authorization before deploying; don't expose
 arbitrary privileged commands, global permissions or broad jail mounts.
 
 User approved the privileged native broker architecture and requested implementation/pilot. Start with read-only, time-limited Unix socket broker, authenticate dedicated service UID and jail identity, strict framed request allowlist. No persistent startup or permission changes. Add USB activation only after broker-side consent is enforced and separately tested. Current host and jail /dev/shm both mode0777, not sticky; /tmp currently sticky. Do not rely on earlier mount observations without rechecking.
+
+Passive broker pilot code implemented (see docs/input-broker.md). Build
+with GAMEPAD_BUILD_BROKER=ON; shared dispatcher, abstract socket, strict
+passive allowlist, UID/GID and jail inode auth, bounded requests and lifetime.
+Local Docker chroot/peer test successful, 18 macOS and 22 Linux sanitizer
+native tests passed, ARM build verified. TV SSH .129 timed out before
+transfer, so no root pilot executed or files copied. Next verify actual
+service UID/GID and namespaces, transfer temporary checksum-verified binary,
+run passive probe and remove. Actual LS2 integration and USB activation
+not implemented in broker; no persistent startup or access policy changes.
