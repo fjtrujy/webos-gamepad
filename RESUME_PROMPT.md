@@ -215,7 +215,10 @@ Opaque HID values wider than CFIndex no longer converted to integers.
 Original DS3 on Mac (Sony / PLAYSTATION(R)3 Controller) enumerates
 stably but delivered zero reports in 90s passive IOKit/SDL capture.
 Explicit USB F2-only activation diagnostic added; live execution
-awaits authorization. No host/feedback writes. Next test activation,
-compare pressure/motion and test stable clone on webOS.
+was authorized and executed: F2 returned success and 18 bytes, but zero
+input reports during 90.007 s, no removal. No F5, output, host/feedback
+writes or TV interaction. Next evaluate F5 GET_REPORT and conditional
+USB output step separately, compare pressure/motion and test stable
+clone on webOS.
 Actually run builds and tests, report exact results and limitations, and ask
 for physical interaction only when specific hardware validation requires it.

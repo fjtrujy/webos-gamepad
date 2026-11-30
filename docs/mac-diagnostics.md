@@ -59,7 +59,11 @@ the controller identity. It does not send F5, SET_REPORT, feedback or
 host assignment. This is intentionally separate from default passive
 monitoring because the query can change the controller's live operating
 mode. Do not retry automatically. It is not a full clone activation
-sequence and has not yet been executed on physical hardware.
+sequence. The authorized physical original DS3 test returned success
+and 18 bytes from F2, but no input reports in the subsequent 90-second
+capture. F2 alone is insufficient in this case. Linux also performs F5
+GET_REPORT and a conditional output report; additional operations remain
+untested and should be explicitly selected rather than added silently.
 
 For the first tested clone, repeated USB enumeration was also visible
 without the probe. Try a known data cable/port and verify stable enumeration

@@ -367,4 +367,7 @@ driver operations and real TV browser/service execution remain pending.
 
 - User-identified original Sony DS3: 90.007 s passive IOKit/SDL capture,
   zero HID reports, no disconnection, SDL 7190 unchanged samples per
-  control. Added opt-in USB F2-only activation query, hardware test pending.
+  control. Opt-in USB F2-only activation query subsequently succeeded
+  with 18 bytes, but a further 90.007 s capture yielded zero input
+  reports, no disconnection or callback errors. Additional initialization
+  remains untested.

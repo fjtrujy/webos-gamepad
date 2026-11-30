@@ -896,5 +896,8 @@ validation remain pending; do not install without explicit approval.
   USB input. Added explicit DS3-only F2 probe (no F5 or SET_REPORT,
   no identity bytes printed, no retries). Await authorization for
   the live operating-mode change; physical motion/pressure tests pending.
+- Authorized F2-only query succeeded with 18 bytes but no input over
+  90.007 seconds. Next evaluate the documented F5 read and conditional
+  output step separately, without automatically issuing further commands.
 
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

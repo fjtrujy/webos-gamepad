@@ -230,5 +230,12 @@ No package installed, no changes to TV settings, files or drivers.
 - The Linux Sony driver describes a USB GET_REPORT F2 initialization
   step, followed by additional steps for compatibility. The original
   may require initialization that the stable clone does not. Added a
-  separate opt-in F2-only diagnostic, not yet exercised; no feature
-  queries, pairing writes, feedback or driver changes in this capture.
+  separate opt-in F2-only diagnostic; no feature queries, pairing writes,
+  feedback or driver changes in this initial passive capture.
+- User-authorized F2-only probe on the same macOS USB instance returned
+  success (0x00000000), 18 bytes. The following 90.007-second capture
+  received zero input reports or value callbacks, no removal or errors.
+  F2 alone did not establish operational input. Linux's Sony driver also
+  performs a GET_REPORT F5 and, except for SHANWAN, a one-byte output
+  report. Those additional operations were not attempted. No F5 read,
+  SET_REPORT, pairing change, output report or TV interaction occurred.
