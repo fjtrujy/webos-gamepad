@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons, MAPPING_KEY, exportButtonProfile } from "../app/src/lib/button-mapping";
 import { readFileSync } from "node:fs";
 import { axisProfileKey, loadAxisProfiles, saveAxisProfile, AXIS_PROFILE_KEY } from "../app/src/lib/axis-profiles";
+import { candidates, initialPositions, assignPosition, readPositions } from "../app/src/lib/multiplayer-test";
 import { assignNativeAxis, exportControllerProfile, logicalAxisValue } from "../app/src/lib/controller-profile";
 import type { NativeInput } from "../app/src/lib/management";
 import type { InputSnapshot } from "../app/src/lib/input-state";
@@ -105,4 +106,24 @@ test("axis assignments persist only for exact identity and complete capabilities
   store.setItem(AXIS_PROFILE_KEY,corrupt);
   expect(() => saveAxisProfile(store,key,[])).toThrow();
   expect(store.getItem(AXIS_PROFILE_KEY)).toBe(corrupt);
+});
+
+test("four-player sweep is serialized, rotates, rejects reused instances and ignores cancelled reads", async () => {
+  const inputs=Array.from({length:4},(_,i)=>({...input,unique:"02:00:00:00:00:0"+(i+1),event:"event"+(i+1),sysfs:"/devices/pad"+i+"/input/input"+i}));
+  const profiles={version:1 as const,entries:inputs.map((p,i)=>({address:p.unique,slot:i+1}))};
+  const positions=initialPositions(inputs,profiles);
+  expect(positions.map(p=>p.input?.event)).toEqual(["event1","event2","event3","event4"]);
+  expect(()=>assignPosition(positions,2,candidates(inputs).find(c=>c.address===inputs[0].unique))).toThrow("already assigned");
+  const changed=[...inputs.slice(0,2),{...inputs[2],sysfs:"/devices/new/input/input3"},inputs[3]];
+  let busy=false;
+  const order:string[]=[];
+  const readings:any[]=[];
+  await readPositions(positions,1,{listNativeInputs:async()=>changed,sampleInput:async p=>{
+    expect(busy).toBe(false);busy=true;order.push(p.event);await Promise.resolve();busy=false;
+    return snapshot;
+  }},()=>true,r=>readings.push(r));
+  expect(order).toEqual(["event2","event4","event1"]);
+  expect(readings.find(r=>r.slot===3).error).toContain("changed");
+  let active=true;
+  await readPositions(positions,0,{listNativeInputs:async()=>inputs,sampleInput:async()=>{active=false;return snapshot;}},()=>active,()=>{throw new Error("late publication");});
 });

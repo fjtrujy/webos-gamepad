@@ -364,3 +364,31 @@ test("event windows detect a simulated short press even when the final state is 
   await tester.getByRole("button",{name:"Use snapshots"}).click();
   await expect(tester.getByLabel("Event window counters")).toHaveCount(0);
 });
+
+test("four-player tester independently assigns and releases temporary positions", async ({page}) => {
+  await page.goto("/?scenario=four");
+  await page.getByRole("button",{name:"Four-player tester"}).click();
+  const modal=page.getByRole("region",{name:"Four-player input tester"});
+  for(let i=1;i<=4;i++){
+    await modal.getByRole("button",{name:"Select test player "+i}).click();
+    await modal.getByRole("button",{name:new RegExp("Use .* · event"+(8+i)+"$")}).click();
+    await expect(modal.getByRole("region",{name:"Test player "+i})).toContainText("Input readable");
+  }
+  await expect(modal.getByRole("img",{name:"Logical controller preview"})).toHaveCount(4);
+  await modal.getByRole("button",{name:"Select test player 2"}).click();
+  await modal.getByRole("button",{name:/Use .* · event9$/}).click();
+  await expect(modal.getByRole("alert")).toContainText("already assigned");
+  await modal.getByRole("button",{name:"Release test position"}).click();
+  await expect(modal.getByRole("region",{name:"Test player 2"})).toContainText("No controller assigned");
+  await expect(modal.getByRole("img",{name:"Logical controller preview"})).toHaveCount(3);
+  await page.evaluate(()=>{
+    Object.defineProperty(document,"hidden",{configurable:true,get:()=>true});
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(modal.getByRole("img",{name:"Logical controller preview"})).toHaveCount(0);
+  await page.evaluate(()=>{
+    Object.defineProperty(document,"hidden",{configurable:true,get:()=>false});
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(modal.getByRole("img",{name:"Logical controller preview"})).toHaveCount(3);
+});

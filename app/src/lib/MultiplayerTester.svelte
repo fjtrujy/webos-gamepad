@@ -1,0 +1,124 @@
+<script lang="ts">
+  import { onMount, onDestroy } from "svelte";
+  import { closeModal } from "svelte-modals";
+  import { manager } from "./backend";
+  import { candidates, initialPositions, assignPosition, readPositions, sameInput, type TestPosition, type TestReading } from "./multiplayer-test";
+  import { mappingKey, loadMappings } from "./button-mapping";
+  import { axisProfileKey, loadAxisProfiles } from "./axis-profiles";
+  import { profileAddress, type Profiles } from "./profiles";
+  import { errorMessage, type NativeInput } from "./management";
+  import { axisName, axisPercent } from "./input-state";
+  import ControllerPreview from "./ControllerPreview.svelte";
+  export let profiles: Profiles;
+  let positions: TestPosition[] = [1,2,3,4].map(slot=>({slot}));
+  let available = candidates([]);
+  let readings: TestReading[] = [];
+  let selected = 1;
+  let error = "";
+  let alive = false, running = false, initialized = false;
+  let generation = 0, first = 0;
+  let timer: ReturnType<typeof setTimeout>;
+  let mappings: ReturnType<typeof loadMappings> = [];
+  let axisMappings: ReturnType<typeof loadAxisProfiles> = [];
+  function choose(input?: NativeInput) {
+    const controller = input && available.find(c=>sameInput(c.native[0],input));
+    if (input && !controller) return;
+    try {
+      positions = assignPosition(positions,selected,controller);
+      readings = readings.filter(r=>r.slot!==selected);
+      generation++; error = ""; clearTimeout(timer);
+      void sweep();
+    } catch (failure) { error = errorMessage(failure); }
+  }
+  async function sweep() {
+    if (!alive || running || document.hidden) return;
+    running = true;
+    const token = generation;
+    const active = () => alive && token === generation && !document.hidden;
+    try {
+      const inputs = await manager.listNativeInputs();
+      if (!active()) return;
+      available = candidates(inputs);
+      if (!initialized) { positions = initialPositions(inputs,profiles); initialized = true; }
+      readings = readings.filter(r => positions.some(p => p.slot === r.slot && p.input &&
+        available.some(c => sameInput(c.native[0],p.input))));
+      // Reuse the current inventory for this sweep; each native sample
+      // independently verifies the exact live kernel selection.
+      await readPositions(positions,first,{listNativeInputs:async()=>inputs,sampleInput:i=>manager.sampleInput(i)},
+        active,r=>{readings=[...readings.filter(old=>old.slot!==r.slot),r];});
+      if (active()) first = (first+1)%4;
+    } catch (failure) {
+      if (active()) { readings=[]; error=errorMessage(failure); }
+    } finally {
+      running=false;
+      if (alive && !document.hidden) timer=setTimeout(sweep,token===generation?350:0);
+    }
+  }
+  function bindings(position: TestPosition, reading: TestReading) {
+    const c=available.find(c=>position.input && sameInput(c.native[0],position.input));
+    if (!c || !reading.state) return {buttons:[],axes:[]};
+    const address=profileAddress(c);
+    const key=mappingKey(c.native[0],address,reading.state,c.native);
+    const axisKey=axisProfileKey(c.native[0],address,reading.state,c.native);
+    return {buttons:mappings.find(m=>m.key===key)?.bindings||[],axes:axisMappings.find(m=>m.key===axisKey)?.bindings||[]};
+  }
+  function visibility() {
+    generation++; clearTimeout(timer); readings=[]; available=[];
+    if (!document.hidden) void sweep();
+  }
+  onMount(()=>{
+    alive=true;
+    try { mappings=loadMappings(window.localStorage); axisMappings=loadAxisProfiles(window.localStorage); }
+    catch(failure){error="Stored mappings unavailable: "+errorMessage(failure);}
+    document.addEventListener("visibilitychange",visibility); void sweep();
+  });
+  onDestroy(()=>{alive=false; generation++; clearTimeout(timer); document.removeEventListener("visibilitychange",visibility);});
+  function back(e:KeyboardEvent){if(e.key==="Escape"||e.keyCode===461){e.preventDefault();closeModal();}}
+</script>
+<section class="multi focusableArea" aria-label="Four-player input tester">
+  <h1>Four-player input tester</h1>
+  <p>Independent temporary test positions. Saved reservations are loaded when available; explicit changes here do not modify them. Samples are sequential, not simultaneous event capture.</p>
+  <button class="focusable" on:click={()=>closeModal()}>Back to devices</button>
+  {#if error}<p role="alert">{error}</p>{/if}
+  <div class="slots">
+    {#each positions as position (position.slot)}
+      {@const reading=readings.find(r=>r.slot===position.slot)}
+      <section class="slot" aria-label={"Test player "+position.slot}>
+        <button class="focusable" aria-pressed={selected===position.slot} on:click={()=>selected=position.slot}>Select test player {position.slot}</button>
+        <h2>{position.name||"Unassigned"}</h2>
+        {#if reading?.state}
+          {@const mapped=bindings(position,reading)}
+          <p>Input readable</p>
+          <ControllerPreview state={reading.state} bindings={mapped.buttons} axes={mapped.axes}/>
+          <div class="raw">
+            {#each reading.state.buttons as button}
+              <span class:pressed={button.pressed}>Button {button.code}: {button.pressed?"ON":"off"}</span>
+            {/each}
+            {#each reading.state.axes as axis}
+              <span>{axisName(axis.code)}: {axisPercent(axis)}%</span>
+            {/each}
+          </div>
+        {:else if reading?.error}<p>{reading.error}</p>
+        {:else if position.input}<p>Awaiting fresh input</p>
+        {:else}<p>No controller assigned</p>{/if}
+      </section>
+    {/each}
+  </div>
+  <h2>Assign test player {selected}</h2>
+  <button class="focusable" on:click={()=>choose()}>Release test position</button>
+  {#each available as controller (controller.id)}
+    <button class="focusable" on:click={()=>choose(controller.native[0])}>Use {controller.name} · {controller.native[0].event}</button>
+  {/each}
+</section>
+<svelte:window on:keydown={back}/>
+<style>
+  .multi{position:absolute;z-index:99999;top:0;left:0;right:0;bottom:0;padding:3vh 4vw;overflow:auto;background:#263238;color:#eee;text-align:left;}
+  .slots{display:flex;flex-wrap:wrap;}
+  .slot{box-sizing:border-box;flex:1 1 43%;min-width:0;background:#37474f;margin:6px;padding:12px;}
+  h2{font-size:1.15em;}
+  button{background:#37474f;color:#eee;margin:4px;}
+  button[aria-pressed=true]{border-color:#77c8ff;}
+  .raw{display:flex;flex-wrap:wrap;}
+  .raw span{padding:4px 8px;margin:2px;background:#263238;}
+  .raw .pressed{background:#138753;}
+</style>

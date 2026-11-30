@@ -127,6 +127,9 @@ and 19 browser tests passed, ARM IPK verified.
 Axis role assignments now persist independently with full capability
 signature, explicit save/remove and corrupt-storage protection.
 52 contract tests and targeted browser regression passed.
+Four-player graphical tester supports independent temporary assignments,
+saved reservations, fresh inventory, rotating serialized reads and
+visibility cleanup. 53 contracts and focused browser test passed.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

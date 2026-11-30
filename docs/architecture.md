@@ -93,6 +93,10 @@ capabilities are rejected; ambiguous interfaces remain session-only.
 The mapping editor includes a scalable logical controller diagram
 with mapped/pressed/unmapped buttons and calibrated stick/trigger
 values. It does not infer a physical layout from the reported family.
+The four-player tester loads unambiguous saved reservations and permits
+temporary explicit assignments. Its rotating sequential sweep matches
+fresh native inventory before sampling each selected instance. Raw
+values remain visible even without mappings; hidden state is cleared.
 
 ## Native service and package
 

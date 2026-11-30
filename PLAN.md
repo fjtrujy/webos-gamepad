@@ -608,4 +608,17 @@ validation remain pending; do not install without explicit approval.
 - 52 contract tests, focused browser save/reload/removal regression
   and clean typecheck passed. No hardware writes.
 
+### Offline four-player graphical tester
+
+- Independent temporary test positions, initial saved reservations
+  when unambiguous, explicit select/release and duplicate prevention.
+  Complete native inventory each sweep; exact instance revalidation,
+  rotating sequential samples and no automatic replacement.
+- Saved button/axis mappings drive the graphical preview; raw buttons
+  and axes remain visible even without mappings. Visibility loss clears
+  all readings and prevents publication of late callbacks.
+- 53 contract tests and focused browser regression passed. The first
+  browser fixture incorrectly assumed event1..4; corrected to event9..12.
+  No simultaneous LS2 sampling or real TV validation.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

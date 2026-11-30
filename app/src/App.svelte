@@ -10,6 +10,7 @@
   import { reconcileControllers } from "./lib/controller-identity";
   import NativeControllerCard from "./lib/NativeControllerCard.svelte";
   import PlayerProfiles from "./lib/PlayerProfiles.svelte";
+  import MultiplayerTester from "./lib/MultiplayerTester.svelte";
   import { emptyProfiles, loadProfiles, storeProfiles, playerSlot, profileAddress, type Profiles } from "./lib/profiles";
   import { afterUpdate, onMount } from "svelte";
   import type { Subscription } from "rxjs";
@@ -155,6 +156,7 @@
   </div>
   <div class="bottom">
     <button class="focusable" on:click={() => openModal(NativeInventory)}>Native input inventory</button>
+    <button class="focusable" on:click={() => openModal(MultiplayerTester,{profiles})}>Four-player tester</button>
     <button class="focusable" on:click={() => openModal(PlayerProfiles, { controllers, profiles, save: saveProfiles,
       loadFailed: profileLoadFailed, reset: resetProfiles })}>Player profiles</button>
   </div>
