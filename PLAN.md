@@ -704,4 +704,18 @@ validation remain pending; do not install without explicit approval.
   model, not execution of the native C transaction in the browser.
   Production writes remain disabled.
 
+### Offline configuration backup and restoration
+
+- Versioned bounded configuration export contains only the four
+  validated settings categories (player reservations, calibration,
+  button and axis mappings). Controller addresses are included;
+  Bluetooth bonds, USB host backups and unrelated storage excluded.
+- Restore validates all categories, previews counts and previous
+  recovery copy, requires explicit acknowledgement, rejects changed
+  baseline and rolls back attempted keys on synchronous failure.
+  Browser multi-key storage is not crash-atomic; failed rollback is
+  reported and previous export must be retained. Corrupt current
+  configuration blocks replacement rather than silently destroying it.
+- 70 contracts and focused browser restore regression passed.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

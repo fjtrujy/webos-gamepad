@@ -525,3 +525,27 @@ test("DS3 host simulation backs up before writing and restores only after explic
   await expect(demo).toContainText("Stored host: 02:00:00:00:FF:01");
   await expect(demo).toContainText("Simulated writes: 2 · Backups: 2");
 });
+
+test("configuration backup validates and restores only after explicit replacement",async({page})=>{
+  await page.goto("/?scenario=four");
+  await page.getByRole("button",{name:"Configuration backup"}).click();
+  const screen=page.getByRole("region",{name:"Configuration backup"});
+  await screen.getByRole("button",{name:"Export configuration"}).click();
+  const original=await screen.getByRole("textbox",{name:"Exported configuration"}).inputValue();
+  const backup=JSON.parse(original);
+  backup.settings["webos-gamepad.profiles.v1"]=JSON.stringify({version:1,entries:[{address:"02:00:00:00:00:01",slot:2}]});
+  const field=screen.getByRole("textbox",{name:"Configuration to restore"});
+  await field.fill("{}");
+  await screen.getByRole("button",{name:"Validate configuration"}).click();
+  await expect(screen.getByRole("alert")).toBeVisible();
+  await field.fill(JSON.stringify(backup));
+  await screen.getByRole("button",{name:"Validate configuration"}).click();
+  await expect(screen.getByText(/Replacement: 1 player reservations/)).toBeVisible();
+  await expect(screen.getByRole("button",{name:"Restore saved configuration"})).toBeDisabled();
+  await expect(screen.getByRole("textbox",{name:"Previous configuration"})).toHaveValue(original);
+  await screen.getByRole("button",{name:"Acknowledge full replacement"}).click();
+  await screen.getByRole("button",{name:"Restore saved configuration"}).click();
+  await expect(screen.getByRole("status")).toContainText("Configuration restored");
+  await screen.getByRole("button",{name:"Back to devices"}).click();
+  await expect(page.getByRole("group",{name:"DualShock 3 02:00:00:00:00:01"})).toContainText("Logical player 2");
+});

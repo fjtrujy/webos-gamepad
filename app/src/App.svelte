@@ -11,6 +11,7 @@
   import NativeControllerCard from "./lib/NativeControllerCard.svelte";
   import PlayerProfiles from "./lib/PlayerProfiles.svelte";
   import MultiplayerTester from "./lib/MultiplayerTester.svelte";
+  import ConfigurationBackup from "./lib/ConfigurationBackup.svelte";
   import { emptyProfiles, loadProfiles, storeProfiles, playerSlot, profileAddress, type Profiles } from "./lib/profiles";
   import { onMount, tick } from "svelte";
   import type { Subscription } from "rxjs";
@@ -31,6 +32,10 @@
   let profiles = emptyProfiles();
   let profileError = "";
   let profileLoadFailed = false;
+  function reloadProfiles(){
+    try{profiles=loadProfiles(window.localStorage);profileLoadFailed=false;profileError="";}
+    catch(failure){profiles=emptyProfiles();profileLoadFailed=true;profileError=errorMessage(failure);}
+  }
   function saveProfiles(next: Profiles) {
     if (profileLoadFailed) throw new Error("Stored profiles could not be loaded; reset them explicitly first");
     profiles = storeProfiles(window.localStorage, next);
@@ -88,8 +93,7 @@
 
   onMount(() => {
     alive = true;
-    try { profiles = loadProfiles(window.localStorage); }
-    catch (failure) { profileError = errorMessage(failure); profileLoadFailed = true; }
+    reloadProfiles();
     const navigation = new RemoteNavigation(() => isModalShowing ?
       Array.from(modalArea.querySelectorAll<HTMLElement>(".focusableArea")).pop() : dashboard);
     let opener:HTMLElement;
@@ -171,6 +175,7 @@
   <div class="bottom">
     <button class="focusable" on:click={() => openModal(NativeInventory)}>Native input inventory</button>
     <button class="focusable" on:click={() => openModal(MultiplayerTester,{profiles})}>Four-player tester</button>
+    <button class="focusable" on:click={() => openModal(ConfigurationBackup,{restored:reloadProfiles})}>Configuration backup</button>
     {#if isMock}<button class="focusable" on:click={reconnectDemo}>Simulate reconnect policy</button>{/if}
     {#if isMock}<button class="focusable" on:click={feedbackDemo}>Simulate controller feedback</button>{/if}
     {#if isMock}<button class="focusable" on:click={ds3PairingDemo}>Simulate DS3 host transaction</button>{/if}

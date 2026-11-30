@@ -154,6 +154,10 @@ See docs/benchmark.md; not a physical TV benchmark.
 Mock DS3 host transaction lab models pairing/restore confirmation,
 backup failure, changed host, uncertain unplug and readback mismatch.
 66 contracts and focused browser test pass. No native writes.
+Versioned configuration backup/restore covers four saved settings
+categories; strict prevalidation, explicit replacement, stale baseline
+rejection and synchronous rollback. Not crash-atomic. 70 contracts
+and browser regression pass.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.
