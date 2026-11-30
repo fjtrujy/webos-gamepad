@@ -322,3 +322,17 @@ driver operations and real TV browser/service execution remain pending.
   advanced Spanish localization: 15 native tests, 75 contracts,
   31 browser tests, Linux sanitizer fixture and ARM SDK/IPK verification.
   No physical game execution or Bluetooth endurance validation.
+
+## 2026-11-30 retail TV native helper (root SSH)
+
+- CI helper from run 46428764146, SHA-256 verified before execution.
+- Inventory, neutral snapshot, capabilities and idle bounded observation
+  passed on the actual xpad USB controller. Eleven keys, eight axes,
+  advertised rumble and 16 effect slots; no battery or LED entries.
+- Retail Node 0.12.2 subprocess test: 20/20 snapshots, 10/10 observations
+  returned successfully. No input changes or dropped events during the
+  idle test. See compatibility.md for timing and peak RSS.
+- BusyBox timeout syntax corrected during the timing harness. All three
+  temporary directories independently confirmed absent after cleanup.
+- Physical input changes, installed LS2 permissions, Chromium 53,
+  normalized mappings, real feedback and multiplayer remain pending.

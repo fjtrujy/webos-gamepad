@@ -1,9 +1,9 @@
 # Compatibility evidence
 
-The hardware evidence below combines earlier sessions documented in PLAN.md
-and read-only target inventories in M0/M2. No new physical input, pairing,
-activation or deployment tests were performed. A mock result is never
-hardware support.
+The hardware evidence below combines earlier sessions documented in PLAN.md,
+read-only target inventories and temporary native-helper execution. Physical
+button/axis actuation, pairing, activation and IPK installation remain distinct
+validation steps. A mock result is never hardware support.
 
 | Device / transport | Earlier observed result | Manager support |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ hardware support.
 | Original DS3 / Bluetooth | Scoped generic driver workaround and feature report yielded native input; read-only procfs snapshot reports 054c:0268 with joystick handler | Native candidate classification verified on snapshot; activation/pairing not implemented |
 | Sony-compatible DS3 / USB | Sony driver, per-instance LED | Not implemented |
 | DS3 clone / USB | One clone disconnected with EPROTO | Unverified; no blanket quirk |
-| XInput 045e:028e / USB | xpad enumeration | Reported USB family and generic tester; hardware validation pending |
+| XInput 045e:028e / USB | xpad enumeration, native inventory, neutral snapshot, event observation and FF capability query | Root-level read-only helper verified; physical actuation and installed app/service pending |
 | DS4, DualSense, Switch Pro | No current evidence | Reported-ID family classification and simulated generic tester; hardware untested |
 | Xbox BT | No current evidence | Generic candidate only; USB IDs do not imply Bluetooth support |
 | RetroArch and Micro Machines 2 | Two simultaneous controllers observed in prior sessions | Manager integration untested |
@@ -82,3 +82,29 @@ No package installed, no changes to TV settings, files or drivers.
   state changes and physical rumble remain untested.
 - No DS3 USB feature reports can be inferred from this XInput device.
   No event node opened, no effects sent, no driver or TV changes.
+
+### Temporary native-helper execution — 2026-11-30
+
+- With user authorization, the CI helper from run 46428764146 (source
+  `fd86828`, identical to the local helper; SHA-256
+  `f5d02f6a09368708d41975136e5ba0addb68c96909a6859575efc0a48ed0c631`)
+  executed successfully over strictly verified root SSH. Each upload was
+  checksum-verified in a private temporary directory, removed after testing,
+  and independently confirmed absent. No IPK installation or hardware writes.
+- Native inventory returned exactly one gamepad, excluding six TV input
+  interfaces. Fresh identity and xpad binding were checked before selection.
+- Snapshot returned 11 keys and eight axes: ABS_X/Y/RX/RY (-32768..32767,
+  flat 128), ABS_Z/RZ (0..255), ABS_HAT0X/Y (-1..1). All sampled controls
+  were neutral. Physical actuation and orientation remain unverified.
+- Capability query reported FF_RUMBLE advertised, 16 effect slots, no
+  battery or LED metadata, and writeEnabled=false. Actual rumble untested.
+- Idle event observation succeeded without frames, changes or drops.
+  Node 0.12.2 execFileSync repeated 20 snapshots (31/41.5/71 ms min/median/max)
+  and 10 observations (240/244.5/256 ms). Single native time -v runs reported
+  2400 KiB peak RSS for snapshot and 2960 KiB for observation. Observation
+  includes intentional poll waits; this is not physical input latency.
+  BusyBox timeout requires -t; an initial timing harness failed at that
+  wrapper, then succeeded with the corrected syntax.
+- Root-level helper execution does not establish LS2 sender permissions,
+  installed service startup, Chromium compatibility or native game behavior.
+  Explicit physical actuation, normalized mappings and multiplayer are next.

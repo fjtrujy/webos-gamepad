@@ -181,8 +181,15 @@ Spanish localization phase 2 covers advanced production screens and
 family guidance; protocol formats remain language-neutral. Technical
 errors and simulation labs may remain English. Full 15 native,
 75 contract, 31 browser tests and ARM IPK/SDK pass.
-Obtain approval before TV
-installation; actual LS2/runtime, Chromium 53 and physical input remain
-unverified.
+User-authorized temporary CI ARM helper execution on the LG TV passed:
+one xpad USB 045e:028e gamepad, 11 keys, eight axes, rumble advertised
+with 16 slots, no battery/LED metadata. Neutral snapshots and idle
+event observations succeeded. Retail Node 0.12.2: 20/20 snapshots and
+10/10 observations; median 41.5/244.5 ms. All temporary files removed
+and independently confirmed absent. See docs/compatibility.md.
+Next coordinate deliberate physical input changes, then verify mapping
+(including hat-axis D-pad), continuous event behavior and actual service
+permissions. Obtain approval before TV IPK installation; actual LS2
+registration, Chromium 53 and physical input changes remain unverified.
 Actually run builds and tests, report exact results and limitations, and ask
 for physical interaction only when specific hardware validation requires it.

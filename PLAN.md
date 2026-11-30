@@ -815,4 +815,22 @@ validation remain pending; do not install without explicit approval.
   validation: 15 native, 75 contract and 31 browser tests, zero type
   errors/warnings, ARM SDK and production IPK verification.
 
+### Retail TV native helper validation
+
+- User-authorized temporary execution of checksum-verified CI ARM helper
+  succeeded on the actual LG TV over strictly verified root SSH.
+- XInput USB xpad inventory correctly excludes unrelated TV interfaces;
+  neutral snapshot reports 11 keys and eight axes. Feedback query reports
+  rumble advertised and 16 slots; battery/LED metadata absent.
+- Retail Node 0.12.2 subprocess timing: 20/20 snapshots (median 41.5 ms)
+  and 10/10 idle observations (median 244.5 ms). Peak native RSS below 3 MiB
+  in the measured single runs. Initial BusyBox timeout wrapper syntax
+  corrected; all three temporary directories confirmed removed.
+- Actual button/axis transitions, normalized mapping verification, real
+  continuous input timing, LS2 permissions and installed app/service
+  execution remain pending. D-pad uses hat axes; current button-only
+  mapping must not be presented as complete XInput support.
+- See docs/compatibility.md and docs/test-matrix.md. No IPK installation,
+  driver changes, pairing writes, effects or privileged persistence.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.
