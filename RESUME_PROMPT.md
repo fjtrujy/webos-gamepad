@@ -174,6 +174,9 @@ zero full focus scans in browser test. Full 14 native, 75 contract,
 Native gamepad-four-player SDK example with explicit WGP-PAD-1
 profiles, normalized movement, sampled action edges and loss reset.
 15 native tests and external SDK self-test pass, ARM ABI verified.
+Multiplayer endurance adds independent reference model with 250,000
+mixed operations (270,000 total plus 40,000 steady player pumps).
+macOS and Linux sanitizer fixture pass.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

@@ -119,8 +119,6 @@ match; stored mappings remain unchanged until explicitly saved. The
 player reservation is informational and a button-only import retains
 existing axis choices.
 
-### Limitations
-
 ### Four-player game-loop example
 
 The installed SDK includes `four-player-game.c`. Build the examples

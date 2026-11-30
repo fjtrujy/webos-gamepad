@@ -791,4 +791,15 @@ validation remain pending; do not install without explicit approval.
 - Hosted run 46425298346 confirms Linux/frontend/package success
   independently of queued macOS job after dependency split.
 
+### Extended native multiplayer endurance
+
+- Independent reference model checks all four slot statuses, borrowed
+  descriptors, pressed state and cleared invalid snapshots after
+  each of 250,000 additional deterministic mixed operations.
+- Includes loss/resync, disconnect, duplicate inventory and cloned
+  reported identity, failed replacement, suspend, release and explicit
+  reassignment. Reader open/close accounting checked after every step.
+- 270,000 total mixed operations plus 40,000 per-player steady pumps.
+  macOS and Linux ASan/UBSan fixture pass; synthetic only.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

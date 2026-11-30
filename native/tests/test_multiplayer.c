@@ -50,6 +50,111 @@ static gp_device device(unsigned i)
     snprintf(d.unique, sizeof(d.unique), "02:00:00:00:00:%02X", i);
     return d;
 }
+
+/* An independent reference model for mixed failure/recovery paths.
+ * The expected state is updated from requested operations, not from
+ * the manager's result. Check all four slots after every operation. */
+static void endurance(gp_multiplayer *m, fixture *f)
+{
+    gp_device devices[4], inventory[5];
+    gp_player_status expected[4] = {GP_PLAYER_EMPTY};
+    bool pressed[4] = {false};
+    uint32_t random = UINT32_C(0x731a52c9);
+    unsigned n, i;
+    for (i = 0; i < 4; ++i) {
+        gp_multiplayer_release(m, i);
+        devices[i] = device(i + 1);
+    }
+    for (n = 0; n < 250000; ++n) {
+        unsigned p, action, live = 0;
+        gp_snapshot state;
+        random = random * UINT32_C(1664525) + UINT32_C(1013904223);
+        p = (random >> 16) % 4;
+        action = (random >> 24) % 12;
+        switch (action) {
+        case 0:
+            gp_multiplayer_release(m, p);
+            expected[p] = GP_PLAYER_EMPTY; pressed[p] = false;
+            break;
+        case 1:
+        case 2:
+        case 3:
+            CHECK(gp_multiplayer_assign(m, p, &devices[p]) == GP_SNAPSHOT_OK);
+            if (expected[p] == GP_PLAYER_EMPTY || expected[p] == GP_PLAYER_DISCONNECTED) {
+                expected[p] = GP_PLAYER_READY; pressed[p] = false;
+            }
+            break;
+        case 4:
+            if (expected[p] != GP_PLAYER_EMPTY) {
+                gp_device replacement = device(p + 10);
+                f->fail_open = true;
+                CHECK(gp_multiplayer_assign(m, p, &replacement) == GP_SNAPSHOT_PERMISSION);
+                f->fail_open = false;
+            }
+            break;
+        case 5:
+            f->lose_index = p + 1;
+            goto pump;
+        case 6:
+            f->fail_index = p + 1;
+            goto pump;
+        case 7:
+        case 8:
+        case 9:
+pump:
+            gp_multiplayer_pump(m, NULL, NULL);
+            for (i = 0; i < 4; ++i) {
+                if (expected[i] != GP_PLAYER_READY && expected[i] != GP_PLAYER_INPUT_LOST) continue;
+                if (f->fail_index == i + 1) {
+                    expected[i] = GP_PLAYER_DISCONNECTED; pressed[i] = false;
+                } else if (f->lose_index == i + 1) {
+                    expected[i] = GP_PLAYER_INPUT_LOST;
+                } else {
+                    expected[i] = GP_PLAYER_READY; pressed[i] = !pressed[i];
+                }
+            }
+            f->fail_index = f->lose_index = 0;
+            break;
+        case 10:
+            memcpy(inventory, devices, sizeof(devices));
+            /* An exact duplicate or an unrelated parent reporting the
+             * same address is an ambiguous selection, not a reconnect. */
+            inventory[4] = devices[p];
+            if (random & 1) {
+                strcpy(inventory[4].event, "event99");
+                strcpy(inventory[4].sysfs, "/devices/duplicate/input/input99");
+            }
+            CHECK(gp_multiplayer_reconcile(m, inventory, 5, NULL, NULL));
+            if (expected[p] == GP_PLAYER_READY || expected[p] == GP_PLAYER_INPUT_LOST) {
+                expected[p] = GP_PLAYER_DISCONNECTED; pressed[p] = false;
+            }
+            break;
+        case 11:
+            gp_multiplayer_suspend(m, NULL, NULL);
+            for (i = 0; i < 4; ++i)
+                if (expected[i] == GP_PLAYER_READY || expected[i] == GP_PLAYER_INPUT_LOST) {
+                    expected[i] = GP_PLAYER_DISCONNECTED; pressed[i] = false;
+                }
+            break;
+        }
+        for (i = 0; i < 4; ++i) {
+            bool open = expected[i] == GP_PLAYER_READY || expected[i] == GP_PLAYER_INPUT_LOST;
+            CHECK(gp_multiplayer_status(m, i) == expected[i]);
+            CHECK(gp_multiplayer_fd(m, i) == (open ? (int)i + 1 : -1));
+            if (open) ++live;
+            memset(&state, 0xff, sizeof(state));
+            if (expected[i] == GP_PLAYER_READY) {
+                CHECK(gp_multiplayer_snapshot(m, i, &state));
+                CHECK(state.button_count == 1 && state.buttons[0].code == 304 &&
+                      state.buttons[0].pressed == pressed[i]);
+            } else {
+                CHECK(!gp_multiplayer_snapshot(m, i, &state));
+                CHECK(!state.button_count && !state.axis_count);
+            }
+        }
+        CHECK(f->live == live && f->opens - f->closes == live);
+    }
+}
 int main(void)
 {
     fixture f = {0};
@@ -110,8 +215,9 @@ int main(void)
             CHECK(f.live == live && f.opens - f.closes == live);
         }
     }
+    endurance(m, &f);
     gp_multiplayer_destroy(m);
     CHECK(f.opens == f.closes && !f.live);
-    puts("Four-player ownership, fairness, 40,000 pumps, hotplug and cleanup passed");
+    puts("Four-player ownership, fairness, 40,000 pumps, 270,000 mixed operations and cleanup passed");
     return 0;
 }
