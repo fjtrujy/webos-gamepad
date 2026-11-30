@@ -25,10 +25,19 @@ docker run --rm -i --platform linux/arm64 --entrypoint sh \
     cmake -S . -B /tmp/native -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Debug
     cmake --build /tmp/native --parallel
     ctest --test-dir /tmp/native --output-on-failure
-    cmake -S . -B /tmp/arm -DBUILD_TESTING=OFF -DGAMEPAD_REQUIRE_EVDEV=ON -DCMAKE_BUILD_TYPE=Release \
+    cmake -S . -B /tmp/arm -DBUILD_TESTING=OFF -DGAMEPAD_REQUIRE_EVDEV=ON -DGAMEPAD_BUILD_EXAMPLES=ON -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE="$WEBOS_SDK/share/buildroot/toolchainfile.cmake"
     cmake --build /tmp/arm --parallel
     sh scripts/verify-webos-elf.sh /tmp/arm/gamepad-inventory
+    sh scripts/verify-webos-elf.sh /tmp/arm/gamepad-monitor --allow-librt
+    cmake --install /tmp/arm --prefix /tmp/sdk
+    cmake -S /tmp/sdk/share/webos-gamepad/examples -B /tmp/client \
+        -DCMAKE_TOOLCHAIN_FILE="$WEBOS_SDK/share/buildroot/toolchainfile.cmake" \
+        -DWebOSGamepad_DIR=/tmp/sdk/lib/cmake/WebOSGamepad
+    cmake --build /tmp/client --parallel
+    sh scripts/verify-webos-elf.sh /tmp/client/gamepad-client-smoke
+    sh scripts/verify-webos-elf.sh /tmp/client/gamepad-monitor --allow-librt
+    tar -C /tmp/sdk -czf /out/webos-gamepad-native-sdk.tar.gz .
     WEBOS_NATIVE_BINARY=/tmp/arm/gamepad-inventory npm run package
     ipk=$(node -p "const a=require(\"./dist/app/appinfo.json\"); a.id+\"_\"+a.version+\"_all.ipk\"")
     cp "dist/$ipk" "/out/$ipk"
@@ -40,7 +49,7 @@ docker run --rm -i --platform linux/arm64 --entrypoint sh \
         arm-webos-linux-gnueabi-gcc --version | head -1
     } > /out/BUILD_TOOLS
     cd /out
-    sha256sum "$ipk" > SHA256SUMS
+    sha256sum "$ipk" webos-gamepad-native-sdk.tar.gz > SHA256SUMS
     sha256sum -c SHA256SUMS
     ' < "$archive"
 printf 'Verified IPK and provenance: %s\n' "$output"

@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+project(webos_gamepad_client C)
+find_package(WebOSGamepad CONFIG REQUIRED)
+add_executable(gamepad-monitor input-monitor.c)
+target_link_libraries(gamepad-monitor PRIVATE WebOSGamepad::core)
+add_executable(gamepad-client-smoke client-smoke.c)
+target_link_libraries(gamepad-client-smoke PRIVATE WebOSGamepad::core)

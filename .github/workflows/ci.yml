@@ -28,6 +28,13 @@ jobs:
         run: cmake -S . -B build/native -DBUILD_TESTING=ON -DGAMEPAD_SANITIZERS=${{ matrix.sanitizers }} -DGAMEPAD_REQUIRE_EVDEV=${{ matrix.evdev }} -DCMAKE_BUILD_TYPE=Debug
       - run: cmake --build build/native --parallel
       - run: ctest --test-dir build/native --output-on-failure
+      - name: Verify installed native client SDK
+        run: |
+          cmake --install build/native --prefix "$PWD/build/sdk"
+          cmake -S build/sdk/share/webos-gamepad/examples -B build/client -DWebOSGamepad_DIR="$PWD/build/sdk/lib/cmake/WebOSGamepad"
+          cmake --build build/client --parallel
+          build/client/gamepad-client-smoke
+          build/client/gamepad-monitor --help
 
   frontend:
     name: Frontend and service contract tests
@@ -58,6 +65,7 @@ jobs:
           name: webos-gamepad-ipk-${{ github.sha }}
           path: |
             build/ci/${{ github.sha }}/com.fjtrujy.webosgamepad_*.ipk
+            build/ci/${{ github.sha }}/webos-gamepad-native-sdk.tar.gz
             build/ci/${{ github.sha }}/SHA256SUMS
             build/ci/${{ github.sha }}/BUILD_COMMIT
             build/ci/${{ github.sha }}/BUILD_TOOLS

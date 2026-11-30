@@ -242,3 +242,15 @@ driver operations and real TV browser/service execution remain pending.
   reservation, failed cancellation, dashboard hide/return and
   new wizard after hidden pairing tested.
 - Actual retail standby/wake and Luna backend behavior remain pending.
+
+## Native event engine and normalized client SDK (offline)
+
+- macOS CTest 9/9; Linux ASan/UBSan event, pump and mapping fixtures pass.
+- 1,000,000 interleaved raw frames and 400,000 mapped frames tested.
+  Short press/release, dropped frames, bounded drain, invalidation,
+  capability changes, range extremes, duplicate mappings and independent
+  streams covered. These are synthetic frames, not a hardware benchmark.
+- Installed external host CMake consumer runs successfully. ARMv7
+  helper, monitor and external client cross-link/ELF checks pass;
+  SDK archive is included in development CI. No continuous LS2 API or
+  physical device testing.

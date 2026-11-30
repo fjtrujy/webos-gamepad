@@ -497,4 +497,26 @@ validation remain pending; do not install without explicit approval.
   failed cancellation and visibility return; typecheck and ARM IPK
   verification passed. Browser visibility is not a physical standby test.
 
+### Offline native continuous event engine and SDK
+
+- Portable C99 stream commits evdev frames at SYN_REPORT, suppresses
+  state after SYN_DROPPED, requires fresh matching capabilities on
+  resync, and invalidates on disconnect. Four interleaved streams
+  processed 1,000,000 frames in tests.
+- Bounded nonblocking Linux client reader verifies fresh procfs,
+  exact sysfs event parent, character-device identity and ioctl
+  capabilities. Up to 256 records per pump; loss recovery drains
+  queued records before resnapshot. No grab, injection or auto-reopen.
+- Normalized C mapping API supplies 16 logical actions, 4 centered
+  axes and 2 unipolar triggers, deadzone/inversion, explicit range
+  validation and availability masks. Another 400,000 mapped frames
+  passed. No UI profile export or native game integration yet.
+- CMake install/export, standalone monitor and external client smoke
+  test; ARMv7 SDK archive added to development CI artifacts. macOS
+  CTest 9/9, Linux sanitizer fixtures and external host client passed.
+  ARM helper, monitor and installed SDK consumer cross-link verified.
+  Only optional monitor may link librt for monotonic timing; helper
+  and client smoke remain libc-only. Actual TV stream/LS2 integration
+  and real latency still pending. No TV access.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

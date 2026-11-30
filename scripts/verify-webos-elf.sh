@@ -14,7 +14,16 @@ if printf '%s\n' "$dynamic" | grep -Eq '\((RPATH|RUNPATH)\)'; then
     exit 1
 fi
 needed=$(printf '%s\n' "$dynamic" | sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p')
-if [ "$needed" != "libc.so.6" ]; then
+allowed=libc.so.6
+# Only the standalone monitor uses clock_gettime (librt on glibc 2.24).
+# The production helper and SDK smoke client keep the strict libc-only gate.
+if [ "${2:-}" = "--allow-librt" ]; then
+    needed=$(printf '%s\n' "$needed" | sort)
+    if [ "$needed" != "libc.so.6" ]; then
+        allowed=$(printf 'libc.so.6\nlibrt.so.1')
+    fi
+fi
+if [ "$needed" != "$allowed" ]; then
     echo "Unexpected dynamic dependencies: $needed" >&2
     exit 1
 fi
@@ -32,4 +41,4 @@ readelf -V "$binary" | awk '
     }
     END { if (!seen) exit 1 }
 '
-echo "Verified ARM EABI5 soft-float, libc only, glibc <= 2.24: $binary"
+echo "Verified ARM EABI5 soft-float, allowed dependencies, glibc <= 2.24: $binary"

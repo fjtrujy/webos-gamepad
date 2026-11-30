@@ -97,6 +97,11 @@ Pairing cancellation now has cross-wizard ownership and serialization;
 dashboard drops stale state on visibility loss and refreshes on return.
 47 contract and 18 browser tests pass, ARM IPK verified. Actual standby
 and wake remain unverified.
+Native C continuous event engine, bounded Linux reader, normalized
+mapping, installed SDK and sample client now implemented. macOS CTest
+9/9, 1M raw and 400K mapped multiplayer frames, Linux sanitizer tests
+and ARM SDK consumer verification pass. UI still samples, native game
+profile export and actual evdev runtime pending.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.
