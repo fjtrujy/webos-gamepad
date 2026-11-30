@@ -566,21 +566,21 @@ test("diagnostic export includes compatibility metadata without controller ident
   await expect(field).toHaveCount(0);
 });
 
-test("XInput initialization simulation requires an observed baseline and explicit confirmation",async({page})=>{
+test("XInput recovery requires an observed baseline and explicit confirmation",async({page})=>{
   await page.goto("/?scenario=xinput-inactive");
   const card=page.getByRole("group",{name:"Native Fixture XInput clone"});
-  await card.getByRole("button",{name:"Simulate XInput initialization"}).click();
-  const modal=page.getByRole("region",{name:"XInput initialization simulation"});
-  await expect(modal.getByRole("button",{name:"Confirm simulated initialization"})).toHaveCount(0);
+  await card.getByRole("button",{name:"Recover USB input"}).click();
+  const modal=page.getByRole("region",{name:"USB input recovery"});
+  await expect(modal.getByRole("button",{name:"Confirm USB initialization"})).toHaveCount(0);
   await modal.getByRole("button",{name:"Observe baseline"}).click();
   await expect(modal.getByText("Baseline changed frames: 0")).toBeVisible();
-  await modal.getByRole("button",{name:"Confirm simulated baseline actuation"}).click();
+  await modal.getByRole("button",{name:"I moved the controls during the test"}).click();
   await modal.getByRole("button",{name:"Cancel confirmation"}).click();
-  await expect(modal.getByRole("button",{name:"Confirm simulated initialization"})).toHaveCount(0);
-  await modal.getByRole("button",{name:"Confirm simulated baseline actuation"}).click();
-  await modal.getByRole("button",{name:"Confirm simulated initialization"}).click();
-  await expect(modal.getByRole("status")).toHaveText("Simulated input observed after initialization.");
-  await expect(modal.getByRole("button",{name:"Confirm simulated initialization"})).toHaveCount(0);
+  await expect(modal.getByRole("button",{name:"Confirm USB initialization"})).toHaveCount(0);
+  await modal.getByRole("button",{name:"I moved the controls during the test"}).click();
+  await modal.getByRole("button",{name:"Confirm USB initialization"}).click();
+  await expect(modal.getByRole("status")).toHaveText("Control changes observed after initialization.");
+  await expect(modal.getByRole("button",{name:"Confirm USB initialization"})).toHaveCount(0);
 });
 
 test("legacy USB DS3 template supports session-only button and axis previews",async({page})=>{

@@ -261,8 +261,17 @@ fingerprint matched and result=0 attempted=1. Same-instance post-query
 95s yielded 543 records, 261 frames, 134 key, 148 ABS, zero drops,
 ten pressed button codes, five varying axes (eight across captures).
 Temporary diagnostic directory verified absent; xpad unchanged.
-Next design production LS2 explicit-consent operation and per-instance
-attempt ownership with mocked regression tests, verify service
-permissions and physical deployment only with explicit approval.
+Production LS2 API v7 now implements xinput/inspect and xinput/initialize
+plus real Recover USB input UI (same UI in mock scenario). Shared native
+adapter and per-euid private volatile /dev/shm ledger enforce one fixed
+transfer attempt per boot/USB/sysfs instance across process restarts.
+Service validates sender, exact selection, two confirmations, inspection
+age 60s and quiet observation age 5s; consumes consent before spawn.
+Local Linux 21/21, macOS 17/17, contracts 84/84, browser 33/33; ARM ELF
+checks and local IPK smoke passed. TV read-only check: /dev/shm sticky
+root-owned tmpfs, USB nodes mode0600 root. No TV files/commands changed
+in this phase. Next verify actual installed LS2 sender/UID permissions,
+Chromium runtime and recovery only with explicit deployment approval.
+Do not chmod, change drivers, auto-init or touch persistent host state.
 Actually run builds and tests, report exact results and limitations, and ask
 for physical interaction only when specific hardware validation requires it.

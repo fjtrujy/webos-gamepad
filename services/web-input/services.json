@@ -1,10 +1,10 @@
 {
   "id": "com.fjtrujy.webosgamepad.service",
-  "description": "Read-only native gamepad inventory",
+  "description": "Native gamepad inventory and explicit XInput recovery",
   "services": [
     {
       "name": "com.fjtrujy.webosgamepad.service",
-      "description": "Read-only native gamepad inventory",
+      "description": "Native gamepad inventory and explicit XInput recovery",
       "commands": [
         {
           "name": "health",
@@ -29,6 +29,14 @@
         {
           "name": "input/observe",
           "description": "Observe a bounded window of selected controller events; no writes"
+        },
+        {
+          "name": "xinput/inspect",
+          "description": "Check exact USB fingerprint and initialization eligibility without a vendor request"
+        },
+        {
+          "name": "xinput/initialize",
+          "description": "Explicitly confirmed one-shot live initialization of a verified USB instance"
         }
       ]
     }

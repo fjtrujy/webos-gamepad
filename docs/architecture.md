@@ -107,11 +107,11 @@ values remain visible even without mappings; hidden state is cleared.
   checks the kernel instance again. The optional observation command
   opens the verified reader for four bounded pumps (up to 50 ms poll
   waits each), returns counters and a final snapshot, then closes it.
-  No grabs, writes, or shell commands. Metadata identity is ephemeral and
-  is not logged or persisted. The conservative classifier can omit
+  No grabs, writes, or shell commands in these observation operations.
+  Metadata identity is ephemeral and is not logged or persisted. The conservative classifier can omit
   digital-only devices without joystick handlers.
 - `services/web-input/` contains a small ES5 CommonJS service exposing
-  `health`, `input/list`, `input/snapshot`, `input/observe`, `input/capabilities` and `ds3/inspect`. All device methods require the
+  `health`, `input/list`, `input/snapshot`, `input/observe`, `input/capabilities`, `ds3/inspect`, `xinput/inspect` and `xinput/initialize`. All device methods require the
   manager's LS2 sender. It invokes the adjacent ARM helper with validated
   arguments, a 3-second timeout, 256 KiB output bound and at most one
   in-flight operation; subscription and caller-supplied path/argument
@@ -121,6 +121,14 @@ values remain visible even without mappings; hidden state is cleared.
 - DS3 inspection uses an explicitly selected USB candidate and an exact
   HID-parent/hidraw/driver match. It only reads F2/F5 feature reports from
   a read-only FD; no write, activation or pairing command is exposed.
+- API v7 adds the explicit XInput recovery operation for the exact tested
+  USB fingerprint. It binds a fresh inspection and quiet observation to
+  the selected kernel instance, consumes consent before the helper call,
+  and uses a private volatile attempt ledger to prevent duplicate USB
+  transfers across service restarts. Only the fixed vendor IN request is
+  supported. No driver, global permissions, pairing or firmware changes.
+  See [XInput initialization](xinput-initialization.md) for the production
+  boundary and pending on-TV permission validation.
 - TypeScript compilation replaces Parcel, which incorrectly rewrote the
   installed helper path. No runtime Node package is bundled; webOS provides
   `webos-service`. The IPK verifier executes extracted JS with a fake

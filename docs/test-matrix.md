@@ -428,3 +428,14 @@ driver operations and real TV browser/service execution remain pending.
   both positive captures. Same instance and xpad driver before/after;
   temporary diagnostic removed and absence verified. Production LS2
   permissions and consent/attempt ownership remain pending.
+
+- Production XInput session/consent integration: macOS 17/17; Linux
+  ARM64 ASan/UBSan 21/21; contracts 84/84; browser 33/33; Svelte zero
+  errors and warnings. New tests cover volatile native ledger and
+  service sender/identity/consent/expiration/replay checks. Actual
+  recovery UI exercised through mock LS2 transport. ARM helper and SDK
+  passed six ELF checks; local IPK extraction validated exact manifest,
+  legacy JS and adjacent helper invocation with fixed XInput arguments.
+  The updated service/adapter has not been executed on the TV. Read-only
+  permission check found USB node mode0600 root and /dev/shm sticky
+  root-owned tmpfs; no privilege or system modifications performed.

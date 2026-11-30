@@ -58,7 +58,14 @@ is not replaced by this ID.
   verified against the local mock, not yet validated on the target TV.
 - Read-only USB and Bluetooth gamepad candidate inventory: C tests and
   real TV metadata snapshot verified; on-TV service execution pending.
-- DS3 activation, USB-assisted pairing, input tester, persistent player
-  assignment and broader controller support: planned.
+- Native input tester, controller capabilities, logical player profiles,
+  button/axis mapping and calibration: implemented with local regression
+  coverage; physical validation varies by controller.
+- Explicit XInput USB recovery for the verified clone fingerprint:
+  standalone physical recovery demonstrated; production API/UI locally
+  tested. No automatic activation or global permission changes. See
+  [XInput initialization](docs/xinput-initialization.md).
+- DS3 Bluetooth activation and USB host assignment: diagnostic/simulated
+  workflows; production hardware-writing paths remain gated.
 
 See [PLAN.md](PLAN.md) for milestones and acceptance gates.

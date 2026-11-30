@@ -27,6 +27,8 @@ const service = JSON.parse(extract(serviceDir + "services.json"));
 const servicePackage = JSON.parse(extract(serviceDir + "package.json"));
 check(app.id === appId && service.id === serviceId && servicePackage.name === serviceId,
   "Package namespace mismatch");
+const commands=["ds3/inspect", "health", "input/capabilities", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"];
+check(JSON.stringify(service.services[0].commands.map(command=>command.name).sort())===JSON.stringify(commands),"Unexpected LS2 command manifest");
 check(!files.some(name => name.includes("com.superd22.bluetoothhid")), "Package would overwrite upstream");
 const html = extract(appDir + "index.html").toString();
 check(html.includes("vite-legacy-entry") && !/<script[^>]+type=["']module/.test(html),
@@ -36,14 +38,14 @@ check(legacy.length === 2, "Expected legacy entry and polyfills");
 for (const name of legacy) {
   const code = extract(name).toString();
   parse(code, { ecmaVersion: 2016 });
-  check(!/Simulation mode|Pairing rejected or failed|02:00:00:00:00:0|Simulate unplug and PS|Simulated feature reports|ds3-reconnect|DS3 activation simulation|Simulated activation result uncertain|Simulate DS3 activation|ds3-inactive|Reconnect policy simulation|Simulate reconnect policy|Run reconnect simulation|Feedback simulation lab|Simulate controller feedback|Start simulated rumble|DS3 host transaction simulation|Simulate DS3 host transaction/.test(code),
+  check(!/Simulation mode|Pairing rejected or failed|02:00:00:00:00:0|Simulate unplug and PS|Simulated feature reports|ds3-reconnect|DS3 activation simulation|Simulated activation result uncertain|Simulate DS3 activation|ds3-inactive|Reconnect policy simulation|Simulate reconnect policy|Run reconnect simulation|Feedback simulation lab|Simulate controller feedback|Start simulated rumble|DS3 host transaction simulation|Simulate DS3 host transaction|Fixture XInput clone|xinput-inactive|Simulate XInput initialization/.test(code),
     "Mock data leaked into production");
 }
 const serviceFiles = ["index.js", "inventory-service.js", "package.json", "services.json"];
 for (const name of serviceFiles.filter(name => name.endsWith(".js"))) {
   const code = extract(serviceDir + name).toString();
   parse(code, { ecmaVersion: 5 });
-  check(!/rm -rf|chmod 0660|input\/registerWeb|input\/ensure|input\/init|web\/keydown/.test(code),
+  check(!/rm -rf|chmod 0660|["']input\/(registerWeb|ensure|init)["']|["']web\/keydown["']/.test(code),
     "Unsafe legacy service endpoint present");
 }
 const nativePath = serviceDir + "gamepad-inventory";
@@ -72,19 +74,34 @@ try {
     };
   `);
   const fixture = join(smokeDir, "gamepad-inventory");
-  writeFileSync(fixture, '#!/bin/sh\nif [ "$1" = "--ds3-inspect" ]; then\n  [ "$#" = 10 ] && [ "$2" = "event7" ] && [ "$3" = "3" ] && [ "$4" = "1356" ] && [ "$5" = "616" ] || exit 1\n  printf \'%s\\n\' \'{"returnValue":true,"controllerAddress":"02:00:00:00:00:07","previousHost":"00:00:00:00:00:00","writeEnabled":false}\'\nelse\n  printf \'%s\\n\' \'{"returnValue":true,"devices":[{"name":"Fixture gamepad"}]}\'\nfi\n');
+  writeFileSync(fixture, `#!/bin/sh
+case "$1" in
+  --ds3-inspect)
+    [ "$#" = 10 ] && [ "$2" = event7 ] && [ "$3" = 3 ] && [ "$4" = 1356 ] && [ "$5" = 616 ] || exit 1
+    echo '{"returnValue":true,"controllerAddress":"02:00:00:00:00:07","previousHost":"00:00:00:00:00:00","writeEnabled":false}' ;;
+  --xinput-inspect|--observe|--xinput-activate)
+    [ "$2" = event6 ] && [ "$3" = 3 ] && [ "$4" = 1118 ] && [ "$5" = 654 ] && [ "$6" = 272 ] || exit 1
+    case "$1" in
+      --xinput-inspect) [ "$#" = 10 ] || exit 1; echo '{"returnValue":true,"instance":"00000000-0000-0000-0000-000000000001:3:7:1:99","attempted":false}' ;;
+      --observe) [ "$#" = 10 ] || exit 1; echo '{"returnValue":true,"frames":0,"changedFrames":0,"buttonTransitions":0,"lost":0,"state":{"returnValue":true,"buttons":[{"code":304,"pressed":false}],"axes":[]}}' ;;
+      --xinput-activate) [ "$#" = 11 ] && [ "\u0024{11}" = '00000000-0000-0000-0000-000000000001:3:7:1:99' ] || exit 1; echo '{"returnValue":true,"status":"transferred"}' ;;
+    esac ;;
+  '') echo '{"returnValue":true,"devices":[{"name":"Fixture gamepad"}]}' ;;
+  *) exit 1 ;;
+esac
+`);
   chmodSync(fixture, 0o755);
   execFileSync(process.execPath, ["-e", `
     const assert = require("node:assert/strict");
     require("./index.js");
     const service = global.testService;
     assert.equal(service.id, "com.fjtrujy.webosgamepad.service");
-    assert.deepEqual(Object.keys(service.handlers).sort(), ["ds3/inspect", "health", "input/capabilities", "input/list", "input/observe", "input/snapshot"]);
+    assert.deepEqual(Object.keys(service.handlers).sort(), ${JSON.stringify(commands)});
     service.handlers["input/snapshot"]({ sender: "unrelated.application", payload: {}, respond(result) {
       assert.equal(result.errorCode, 6);
     } });
     let responses = 0;
-    process.on("exit", () => assert.equal(responses, 2));
+    process.on("exit", () => assert.equal(responses, 7));
     service.handlers["input/list"]({ sender: "com.fjtrujy.webosgamepad", payload: {}, respond(result) {
       assert.deepEqual(result, { returnValue: true, devices: [{ name: "Fixture gamepad" }] });
       responses++;
@@ -96,10 +113,22 @@ try {
         assert.deepEqual(inspected, {returnValue:true,controllerAddress:"02:00:00:00:00:07",previousHost:"00:00:00:00:00:00",writeEnabled:false});
         responses++;
         console.log("Extracted service verified read-only DS3 inspection arguments");
+        const selected={event:"event6",bus:3,vendor:1118,product:654,version:272,name:"Controller",unique:"",physical:"usb-fixture",sysfs:"/devices/fixture/input/input9"};
+        const instance="00000000-0000-0000-0000-000000000001:3:7:1:99";
+        const consent={...selected,instance,confirmed:true,baselineActuated:true};
+        const request=(method,payload)=>new Promise(resolve=>service.handlers[method]({sender:"com.fjtrujy.webosgamepad",payload,respond:resolve}));
+        (async()=>{
+          assert.equal((await request("xinput/initialize",consent)).errorCode,7);responses++;
+          assert.deepEqual(await request("xinput/inspect",selected),{returnValue:true,instance,attempted:false});responses++;
+          assert.equal((await request("input/observe",selected)).changedFrames,0);responses++;
+          assert.deepEqual(await request("xinput/initialize",consent),{returnValue:true,status:"transferred"});responses++;
+          assert.equal((await request("xinput/initialize",consent)).errorCode,7);responses++;
+          console.log("Extracted service verified XInput consent, fixed arguments and replay rejection");
+        })().catch(error=>{console.error(error);process.exitCode=1;});
       } });
     } });
   `], { cwd: smokeDir, stdio: "inherit", timeout: 10000 });
 } finally {
   rmSync(smokeDir, { recursive: true, force: true });
 }
-console.log("Verified development IPK: isolated namespace, legacy JS, read-only service, ARM helper and executable mode");
+console.log("Verified development IPK: isolated namespace, legacy JS, restricted service, ARM helper and executable mode");

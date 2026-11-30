@@ -962,3 +962,13 @@ Record progress here after each milestone, including failures and their causes, 
   Next design and test a production LS2 operation with explicit consent,
   exact native fingerprint and per-instance attempt ownership; verify
   service permissions before exposing or deploying it. No broad auto-init.
+- Production API v7 and Recover USB input screen implemented. Shared
+  Linux adapter checks full native identity and USB/event FDs, binds a
+  boot/USB/sysfs instance token, and atomically reserves a private
+  volatile /dev/shm marker before a transfer. Service requires authorized
+  manager sender, explicit confirmation, recent quiet observation, and
+  consumes consent. No generic USB API or auto-activation. Linux 21/21,
+  macOS 17/17, contracts 84/84, browser 33/33; local IPK smoke and six
+  ARM ELF checks passed. Actual installed service identity/permissions,
+  UI runtime and recovery validation remain pending approval; root-level
+  USB node mode0600 confirmed without changing permissions.

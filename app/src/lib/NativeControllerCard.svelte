@@ -5,24 +5,20 @@
   import Gamepad from "svelte-material-icons/GoogleController.svelte";
   import Ds3Inspection from "./Ds3Inspection.svelte";
   import ControllerCapabilities from "./ControllerCapabilities.svelte";
-  import { isUsbDs3 } from "./management";
+  import { isUsbDs3,isXInputCandidate } from "./management";
+  import XInputRecovery from "./XInputRecovery.svelte";
   import { profileAddress } from "./profiles";
   import { isMock, scenario } from "./backend";
   import {t} from "./localization";
   export let controller: Controller;
   export let player: number | undefined = undefined;
   $: ds3 = controller.native.find(isUsbDs3);
+  $: xinput = controller.native.find(isXInputCandidate);
   async function activationDemo() {
     // Keep the mock-only component outside the production module graph.
     if (import.meta.env.DEV && import.meta.env.MODE === "mock") {
       const { default: Demo } = await import("./Ds3ActivationDemo.svelte");
       openModal(Demo, { input: controller.native[0] });
-    }
-  }
-  async function xinputDemo(){
-    if(import.meta.env.DEV && import.meta.env.MODE==="mock"){
-      const {default:Demo}=await import("./XInputInitializationDemo.svelte");
-      openModal(Demo,{input:controller.native[0]});
     }
   }
 </script>
@@ -42,9 +38,7 @@
   {#if isMock && ["ds3-inactive", "ds3-activation-error", "ds3-no-input"].includes(scenario)}
     <button class="focusable" on:click={activationDemo}>Simulate DS3 activation</button>
   {/if}
-  {#if isMock && scenario==="xinput-inactive"}
-    <button class="focusable" on:click={xinputDemo}>Simulate XInput initialization</button>
-  {/if}
+  {#if xinput}<button class="focusable" on:click={()=>openModal(XInputRecovery,{input:xinput})}>{$t("Recover USB input")}</button>{/if}
 </div>
 
 <style>

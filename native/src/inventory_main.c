@@ -3,6 +3,7 @@
 #include "gamepad/ds3_usb.h"
 #include "gamepad/capabilities.h"
 #include "gamepad/observation.h"
+#include "gamepad/xinput_session.h"
 
 #include <limits.h>
 #include <string.h>
@@ -69,14 +70,17 @@ int main(int argc, char **argv)
     bool inspect_ds3 = argc > 1 && strcmp(argv[1], "--ds3-inspect") == 0;
     bool capabilities = argc > 1 && strcmp(argv[1], "--capabilities") == 0;
     bool observe = argc > 1 && strcmp(argv[1], "--observe") == 0;
-    if (argc != 1 && (argc != 11 || (!inspect_ds3 && !capabilities && !observe && strcmp(argv[1], "--snapshot") != 0) ||
+    bool xinput_inspect = argc > 1 && strcmp(argv[1], "--xinput-inspect") == 0;
+    bool xinput_activate = argc > 1 && strcmp(argv[1], "--xinput-activate") == 0;
+    if (argc != 1 && (argc != (xinput_activate ? 12 : 11) || (!inspect_ds3 && !capabilities && !observe && !xinput_inspect && !xinput_activate && strcmp(argv[1], "--snapshot") != 0) ||
         !string_arg(selected.event, sizeof(selected.event), argv[2]) ||
         !u16_arg(argv[3], &selected.bus) || !u16_arg(argv[4], &selected.vendor) ||
         !u16_arg(argv[5], &selected.product) || !u16_arg(argv[6], &selected.version) ||
         !string_arg(selected.name, sizeof(selected.name), argv[7]) ||
         !string_arg(selected.unique, sizeof(selected.unique), argv[8]) ||
         !string_arg(selected.physical, sizeof(selected.physical), argv[9]) ||
-        !string_arg(selected.sysfs, sizeof(selected.sysfs), argv[10]) || !selected.sysfs[0]))
+        !string_arg(selected.sysfs, sizeof(selected.sysfs), argv[10]) || !selected.sysfs[0] ||
+        (xinput_activate && (!argv[11][0] || strlen(argv[11]) >= GP_XINPUT_INSTANCE_SIZE))))
         return report_error(GP_SNAPSHOT_INVALID);
     result = load_inventory(devices, &count);
     if (result != GP_OK) {
@@ -93,6 +97,21 @@ int main(int argc, char **argv)
         gp_snapshot_result sampled;
         if (!gp_device_matches(&selected, &devices[i]))
             continue;
+        if (xinput_inspect) {
+            gp_xinput_session_info info;
+            sampled = gp_linux_xinput_inspect(&devices[i], &info);
+            if (sampled != GP_SNAPSHOT_OK) return report_error(sampled);
+            printf("{\"returnValue\":true,\"instance\":\"%s\",\"attempted\":%s}\n",info.instance,info.attempted?"true":"false");
+            return 0;
+        }
+        if (xinput_activate) {
+            gp_xinput_init_result activation;
+            sampled = gp_linux_xinput_activate(&devices[i],argv[11],&activation);
+            if (sampled != GP_SNAPSHOT_OK) return report_error(sampled);
+            printf("{\"returnValue\":true,\"status\":\"%s\"}\n",
+                activation==GP_XINPUT_INIT_OK?"transferred":activation==GP_XINPUT_INIT_ALREADY_ATTEMPTED?"already-attempted":"uncertain");
+            return 0;
+        }
         sampled = observe ? gp_linux_observe(&devices[i], &observation) :
             capabilities ? gp_read_capabilities("/sys", &devices[i], &caps) :
             inspect_ds3 ? gp_linux_ds3_inspect(&devices[i], &usb_info) :

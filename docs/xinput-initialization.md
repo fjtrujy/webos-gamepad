@@ -50,26 +50,55 @@ The USB FD is opened read/write as required by usbfs; the transfer is
 IN but may change the live device mode. The event FD is read-only.
 The response payload is discarded. Exit success establishes only that
 the transfer completed with the expected length on the selected instance.
-Observe actual input afterward. The tool does not enforce a persistent
-per-connection attempt limit across separate manual invocations; the
-operator must not rerun it blindly. Do not copy it to a TV without
-authorization. Remove every temporary copy after use.
+Observe actual input afterward. The diagnostic and inventory helper now
+share `gamepad/xinput_session.h` and a Linux adapter. They verify the full
+inventory identity, sysfs USB inode, current USB device number, event FD
+and usbfs descriptor. A boot-scoped instance token binds consent to that
+selection. Inspection opens the USB FD read/write to check permissions,
+but sends no vendor request and creates no attempt marker.
+
+A confirmed activation reserves an empty marker before the transfer, in
+a private mode-0700 UID-specific directory under root-owned sticky tmpfs
+`/dev/shm`. The key includes boot ID, bus/device and sysfs device/inode.
+Atomic exclusive creation and a bounded directory lock prevent duplicate
+transfers across subprocess or service restarts. At most 128 markers are
+allowed; errors fail closed. No attempt markers are written to persistent
+storage or removed automatically while the TV is running. The markers
+are volatile and disappear on reboot. Never use an insecure `/tmp`
+fallback. Do not copy a diagnostic to a TV without authorization; remove
+the temporary executable after use.
 
 ## UI workflow and production boundary
 
-The mock-only `xinput-inactive` scenario demonstrates the proposed
-workflow: observe input, confirm physical actuation was attempted,
-explicitly confirm a single request, recheck selection and fingerprint,
-skip an already-active device, and observe bounded post-query windows.
+The production dashboard offers **Recover USB input** for a reported USB
+045e:028e revision 0110 candidate. The same real UI is exercised using
+the `xinput-inactive` mock transport. It inspects the full fingerprint,
+observes 16 short windows (gaps are not monitored), asks the user to
+confirm physical actuation, then separately confirms one initialization
+attempt. It rechecks selection, fingerprint, capabilities and fresh
+quiet input before the request, skips already-active devices, and
+observes up to 20 post-query windows.
 No loss or changed capabilities count as verified input. A consumed or
 uncertain attempt is never automatically retried. Cancellation prevents
 late UI updates and further queries; it cannot undo a completed transfer.
 
-The production tester provides passive guidance only. The LS2 service
-remains API v6 and read-only; there is no XInput initialization endpoint.
-The fresh physical experiment has succeeded. Before exposing a
-production endpoint, validate service permissions, the explicit user
-consent flow and per-instance attempt ownership in production.
+The ordinary input tester remains passive. API v7 exposes only two new
+manager-sender-gated methods, `xinput/inspect` and `xinput/initialize`.
+There is no arbitrary control-transfer endpoint. The service accepts
+one pending exact inspection for 60 seconds, and a quiet observation
+within five seconds; loss/activity invalidates consent. The activation
+payload requires the instance token and two explicit confirmation flags.
+Consent is consumed before spawning the helper, independently of the
+native volatile attempt marker. A successful response means a transfer,
+not proven input. The UI verifies observed changes on the same instance.
+
+The root-level physical experiment succeeded with the earlier standalone
+diagnostic. The refactored adapter, service and production UI have passed
+local tests and package verification, but have not been deployed to the
+TV. The primary TV has root-owned mode-0600 USB nodes and sticky tmpfs
+`/dev/shm`; actual LS2 UID/access remains unverified. If insufficient,
+report the permission error, without chmod, privilege escalation or
+automatic fallback. Physical deployment requires explicit approval.
 Never select the quirk by VID/PID alone or force a PS3 driver onto XInput.
 
 ## Local verification
@@ -82,7 +111,11 @@ unconfirmed baseline, already-active input, duplicate selection,
 fingerprint rejection, cancellation, capability changes, reordered
 controls, concurrent requests and no automatic retry. Linux CI builds
 the optional diagnostic and tests its help/argument-rejection paths.
-The diagnostic passed the webOS ARM EABI5/glibc compatibility check
-and the matched physical TV experiment. All temporary copies were
-removed and independently verified absent. The production app/service
-has not been installed or validated on this TV.
+The earlier diagnostic passed the matched physical TV experiment. All
+temporary copies were removed and independently verified absent. The
+shared production adapter passed 21 Linux ASan/UBSan tests (including
+ledger reservation/reopen/locking/symlink/capacity/permissions), 17 macOS
+native tests, 84 contract tests and 33 browser tests. Type checking,
+six ARM ELF compatibility checks and extracted IPK service smoke tests
+passed. The production app/service has not been installed or validated
+on this TV.

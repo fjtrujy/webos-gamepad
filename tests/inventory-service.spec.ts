@@ -13,10 +13,10 @@ function setup(run: Parameters<typeof registerInventoryService>[1],
   return { handlers, request };
 }
 
-test("service exposes only health and read-only inventory", async () => {
+test("service exposes only inventory and explicitly gated XInput recovery", async () => {
   const { handlers, request } = setup(done => done(null, '{"returnValue":true,"devices":[]}'));
-  expect(Object.keys(handlers).sort()).toEqual(["ds3/inspect", "health", "input/capabilities", "input/list", "input/observe", "input/snapshot"]);
-  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 6, readOnly: true });
+  expect(Object.keys(handlers).sort()).toEqual(["ds3/inspect", "health", "input/capabilities", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"]);
+  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 7, readOnly: false, xinputInitialization: true });
   expect(await request("input/list", { subscribe: false })).toEqual({ returnValue: true, devices: [] });
 });
 
@@ -148,5 +148,92 @@ test("event observation is fixed-window and rejects invalid counters", async () 
   for (const invalid of [{frames:1025},{changedFrames:3},{buttonTransitions:73},{lost:-1},{state:null}]) {
     const malformed = setup(() => {}, (_args,done) => done(null,JSON.stringify({...result,...invalid})));
     expect(await malformed.request("input/observe",payload)).toMatchObject({errorCode:4});
+  }
+});
+
+const xinputSelection={event:"event6",bus:3,vendor:1118,product:654,version:272,
+  name:"Controller",unique:"",physical:"usb-fixture",sysfs:"/devices/fixture/input/input9"};
+const xinputInstance="00000000-0000-0000-0000-000000000001:3:7:1:99";
+const xinputConsent={...xinputSelection,instance:xinputInstance,confirmed:true,baselineActuated:true};
+const quietObservation={returnValue:true,frames:0,changedFrames:0,buttonTransitions:0,lost:0,
+  state:{returnValue:true,buttons:[{code:304,pressed:false}],axes:[]}};
+function xinputService(){
+  const calls:string[][]=[];
+  let attempted=false,observe=quietObservation,activateError=false,inspectResult:unknown;
+  const service=setup(()=>{},(args,done)=>{
+    calls.push(args);
+    switch(args[0]){
+      case "--xinput-inspect":done(null,JSON.stringify(inspectResult||{returnValue:true,instance:xinputInstance,attempted}));break;
+      case "--observe":done(null,JSON.stringify(observe));break;
+      case "--xinput-activate":
+        attempted=true;
+        if(activateError)done(Error("timeout"),"");
+        else done(null,JSON.stringify({returnValue:true,status:"transferred",unexpected:"discard"}));
+        break;
+      default:done(Error("unexpected"),"");
+    }
+  });
+  return {...service,calls,setObservation:(o:typeof quietObservation)=>{observe=o;},
+    failActivation:()=>{activateError=true;},setInspection:(o:unknown)=>{inspectResult=o;}};
+}
+test("XInput service requires authorized sender, strict identity, explicit consent and fresh quiet observation",async()=>{
+  const f=xinputService();
+  expect(await f.request("xinput/inspect",xinputSelection,false,"other.app")).toMatchObject({errorCode:6});
+  expect(await f.request("xinput/initialize",xinputConsent,false,"other.app")).toMatchObject({errorCode:6});
+  for(const payload of [{...xinputConsent,confirmed:false},{...xinputConsent,baselineActuated:false},
+    {...xinputConsent,request:1},{...xinputConsent,version:1},{...xinputConsent,instance:"../bad"},
+    JSON.parse(JSON.stringify(xinputConsent).replace(/}$/,',"__proto__":{}}'))])
+    expect(await f.request("xinput/initialize",payload)).toMatchObject({errorCode:1});
+  expect(await f.request("xinput/initialize",xinputConsent,true)).toMatchObject({errorCode:1});
+  expect(await f.request("xinput/inspect",{...xinputSelection,bus:5})).toMatchObject({errorCode:1});
+  expect(await f.request("xinput/initialize",xinputConsent)).toMatchObject({errorCode:7});
+  expect(f.calls).toHaveLength(0);
+  expect(await f.request("xinput/inspect",xinputSelection)).toEqual({returnValue:true,instance:xinputInstance,attempted:false});
+  expect(await f.request("xinput/initialize",xinputConsent)).toMatchObject({errorCode:7});
+  await f.request("xinput/inspect",xinputSelection);
+  await f.request("input/observe",xinputSelection);
+  expect(await f.request("xinput/initialize",xinputConsent)).toEqual({returnValue:true,status:"transferred"});
+  const commands=f.calls.filter(c=>c[0]==="--xinput-activate");
+  expect(commands).toEqual([["--xinput-activate","event6","3","1118","654","272","Controller","","usb-fixture",xinputSelection.sysfs,xinputInstance]]);
+  expect(await f.request("xinput/initialize",xinputConsent)).toMatchObject({errorCode:7});
+  expect(await f.request("xinput/inspect",xinputSelection)).toMatchObject({attempted:true});
+  await f.request("input/observe",xinputSelection);
+  expect(await f.request("xinput/initialize",xinputConsent)).toMatchObject({errorCode:7});
+  expect(f.calls.filter(c=>c[0]==="--xinput-activate")).toHaveLength(1);
+});
+test("XInput consent expires and is invalidated by changed input, loss, mismatched selection or native failure",async()=>{
+  for(const observation of [{...quietObservation,frames:1,changedFrames:1},{...quietObservation,lost:1},
+    {...quietObservation,state:{...quietObservation.state,buttons:[]}}]){
+    const f=xinputService();await f.request("xinput/inspect",xinputSelection);
+    f.setObservation(observation);await f.request("input/observe",xinputSelection);
+    f.setObservation(quietObservation);await f.request("input/observe",xinputSelection);
+    expect(await f.request("xinput/initialize",xinputConsent)).toMatchObject({errorCode:7});
+    expect(f.calls.filter(c=>c[0]==="--xinput-activate")).toHaveLength(0);
+  }
+  const f=xinputService();
+  await f.request("xinput/inspect",xinputSelection);await f.request("input/observe",xinputSelection);
+  expect(await f.request("xinput/initialize",{...xinputConsent,sysfs:"/devices/other/input/input9"})).toMatchObject({errorCode:7});
+  const realNow=Date.now;
+  try{
+    let now=1000;Date.now=()=>now;
+    await f.request("xinput/inspect",xinputSelection);await f.request("input/observe",xinputSelection);
+    now+=5001;
+    expect(await f.request("xinput/initialize",xinputConsent)).toMatchObject({errorCode:7});
+    await f.request("xinput/inspect",xinputSelection);now+=60001;await f.request("input/observe",xinputSelection);
+    expect(await f.request("xinput/initialize",xinputConsent)).toMatchObject({errorCode:7});
+  }finally{Date.now=realNow;}
+  await f.request("xinput/inspect",xinputSelection);await f.request("input/observe",xinputSelection);
+  f.failActivation();
+  expect(await f.request("xinput/initialize",xinputConsent)).toMatchObject({errorCode:3});
+  expect(await f.request("xinput/initialize",xinputConsent)).toMatchObject({errorCode:7});
+  expect(f.calls.filter(c=>c[0]==="--xinput-activate")).toHaveLength(1);
+});
+test("XInput malformed or unavailable native inspection cannot authorize an activation",async()=>{
+  for(const response of [{returnValue:true,instance:"bad",attempted:false},{returnValue:true,instance:xinputInstance,attempted:0},
+    {returnValue:false,errorCode:13,errorText:"Input device permission denied"}]){
+    const f=xinputService();f.setInspection(response);
+    expect(await f.request("xinput/inspect",xinputSelection)).toMatchObject({returnValue:false});
+    await f.request("input/observe",xinputSelection);
+    expect(await f.request("xinput/initialize",xinputConsent)).toMatchObject({errorCode:7});
   }
 });

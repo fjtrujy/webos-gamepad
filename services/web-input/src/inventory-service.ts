@@ -18,6 +18,11 @@ const isU16 = (value: unknown): value is number =>
   typeof value === "number" && isFinite(value) && Math.floor(value) === value && value >= 0 && value <= 65535;
 const isField = (value: unknown, limit = 128): value is string =>
   typeof value === "string" && value.indexOf("\0") < 0 && Buffer.byteLength(value, "utf8") < limit;
+const isInstance = (value: unknown): value is string => typeof value === "string" &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[0-9]{1,3}:[0-9]{1,3}:[0-9]{1,20}:[0-9]{1,20}$/.test(value);
+const isXInput = (args: string[]) => args[2] === "3" && args[3] === "1118" && args[4] === "654" && args[5] === "272";
+const consentLifetime = 60000;
+const baselineLifetime = 5000;
 
 function snapshotArgs(payload: Record<string, unknown> | undefined): string[] | undefined {
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
@@ -33,11 +38,14 @@ function snapshotArgs(payload: Record<string, unknown> | undefined): string[] | 
 
 export function registerInventoryService(service: InventoryRegistrar, run: RunInventory, sample: RunSnapshot): void {
   let busy = false;
+  // Only one pending selection. A service restart invalidates consent;
+  // the native tmpfs ledger independently prevents duplicate transfers.
+  let pending: { selection:string; instance:string; issued:number; baselineAt:number|undefined } | undefined;
   service.register("health", message => {
-    message.respond({ returnValue: true, apiVersion: 6, readOnly: true });
+    message.respond({ returnValue: true, apiVersion: 7, readOnly: false, xinputInitialization: true });
   });
 
-  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe"): void {
+  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe" | "xinput-inspect" | "xinput-activate", accepted?: (result: Record<string,unknown>)=>void): void {
     if (busy) {
       message.respond({ returnValue: false, errorCode: 2, errorText: "Inventory already running" });
       return;
@@ -70,6 +78,9 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
             !isU16(result.lost) || result.lost > 1024 || !state || state.returnValue !== true ||
             !Array.isArray(state.buttons) || state.buttons.length > 36 ||
             !Array.isArray(state.axes) || state.axes.length > 64 :
+            mode === "xinput-inspect" ? !isInstance(result.instance) || typeof result.attempted !== "boolean" :
+            mode === "xinput-activate" ? typeof result.status !== "string" ||
+            ["transferred","already-attempted","uncertain"].indexOf(result.status)<0 :
             mode === "snapshot" ? !Array.isArray(result.buttons) || result.buttons.length > 36 ||
             !Array.isArray(result.axes) || result.axes.length > 64 : mode === "ds3" ?
             !address(result.controllerAddress) || result.controllerAddress === "00:00:00:00:00:00" ||
@@ -92,7 +103,10 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
         message.respond({ returnValue: false, errorCode: 4, errorText: "Invalid native inventory response" });
         return;
       }
-      message.respond(result);
+      if (accepted) accepted(result);
+      // Do not forward unsolicited native fields for the restricted operation.
+      message.respond(mode === "xinput-inspect" ? {returnValue:true,instance:result.instance,attempted:result.attempted} :
+        mode === "xinput-activate" ? {returnValue:true,status:result.status} : result);
     }
     try { operation(finish); }
     catch (error) { finish(error as Error, ""); }
@@ -165,6 +179,55 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       return;
     }
     args[0] = "--observe";
-    invoke(message, done => sample(args, done), "observe");
+    const key=JSON.stringify(args.slice(1));
+    // A failed observation cannot leave an older clean baseline usable.
+    if(pending && pending.selection===key)pending.baselineAt=undefined;
+    invoke(message, done => sample(args, done), "observe", result=>{
+      if(pending && pending.selection===key){
+        const state=result.state as {buttons:unknown[];axes:unknown[]};
+        if(result.lost!==0||result.changedFrames!==0||result.buttonTransitions!==0||!state.buttons.length)
+          pending=undefined;
+        else pending.baselineAt=Date.now();
+      }
+    });
+  });
+
+  service.register("xinput/inspect", message=>{
+    if(message.sender!==APP_ID){message.respond({returnValue:false,errorCode:6,errorText:"XInput caller not authorized"});return;}
+    const args=!message.isSubscription&&snapshotArgs(message.payload);
+    if(!args||!isXInput(args)){message.respond({returnValue:false,errorCode:1,errorText:"Select a compatible USB XInput candidate"});return;}
+    if(busy){message.respond({returnValue:false,errorCode:2,errorText:"Inventory already running"});return;}
+    pending=undefined;
+    args[0]="--xinput-inspect";
+    invoke(message,done=>sample(args,done),"xinput-inspect",result=>{
+      if(result.attempted===false&&isInstance(result.instance))
+        pending={selection:JSON.stringify(args.slice(1)),instance:result.instance,issued:Date.now(),baselineAt:undefined};
+    });
+  });
+
+  service.register("xinput/initialize", message=>{
+    if(message.sender!==APP_ID){message.respond({returnValue:false,errorCode:6,errorText:"XInput caller not authorized"});return;}
+    const payload=message.payload;
+    if(message.isSubscription||!payload||typeof payload!=="object"||Array.isArray(payload)||
+      payload.confirmed!==true||payload.baselineActuated!==true||!isInstance(payload.instance)){
+      message.respond({returnValue:false,errorCode:1,errorText:"Explicit XInput confirmation required"});return;
+    }
+    const identity:Record<string,unknown>=Object.create(null);
+    Object.keys(payload).forEach(key=>{if(["confirmed","baselineActuated","instance"].indexOf(key)<0)identity[key]=payload[key];});
+    const args=snapshotArgs(identity);
+    if(!args||!isXInput(args)){message.respond({returnValue:false,errorCode:1,errorText:"Invalid XInput selection"});return;}
+    if(busy){message.respond({returnValue:false,errorCode:2,errorText:"Inventory already running"});return;}
+    const now=Date.now();
+    if(!pending||pending.instance!==payload.instance||pending.selection!==JSON.stringify(args.slice(1))||
+      pending.baselineAt===undefined||now<pending.issued||now-pending.issued>consentLifetime||
+      now<pending.baselineAt||now-pending.baselineAt>baselineLifetime){
+      pending=undefined;
+      message.respond({returnValue:false,errorCode:7,errorText:"Fresh XInput inspection and quiet observation required"});return;
+    }
+    // Consume before starting the subprocess, including spawn or timeout failure.
+    pending=undefined;
+    args[0]="--xinput-activate";
+    args.push(payload.instance);
+    invoke(message,done=>sample(args,done),"xinput-activate");
   });
 }

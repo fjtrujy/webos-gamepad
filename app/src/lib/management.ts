@@ -46,6 +46,15 @@ export interface Ds3Inspection {
   writeEnabled: false;
 }
 
+export interface XInputInspection { instance:string; attempted:boolean; }
+export type XInputTransferStatus="transferred"|"already-attempted"|"uncertain";
+export function isXInputCandidate(input:NativeInput):boolean {
+  return input.bus===3&&input.vendor===0x045e&&input.product===0x028e&&input.version===0x0110;
+}
+function validInstance(value:unknown):value is string {
+  return typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[0-9]{1,3}:[0-9]{1,3}:[0-9]{1,20}:[0-9]{1,20}$/.test(value);
+}
+
 export function isUsbDs3(input: NativeInput): boolean {
   return input.bus === 3 && input.vendor === 0x054c && input.product === 0x0268;
 }
@@ -65,6 +74,8 @@ export interface GamepadManager {
   observeInput(input: NativeInput): Promise<InputObservation>;
   readCapabilities(input: NativeInput): Promise<Capabilities>;
   inspectDs3(input: NativeInput): Promise<Ds3Inspection>;
+  inspectXInput(input:NativeInput):Promise<XInputInspection>;
+  initializeXInput(input:NativeInput,instance:string):Promise<XInputTransferStatus>;
   watchConnection(address: string): Observable<HidStatus>;
   startDiscovery(): Promise<void>;
   stopDiscovery(): Promise<void>;
@@ -170,6 +181,25 @@ export class BluetoothGamepadManager implements GamepadManager {
         result.controllerAddress === "FF:FF:FF:FF:FF:FF" || !address(result.previousHost) ||
         result.writeEnabled !== false) throw new Error("Invalid DS3 inspection response");
     return { controllerAddress: result.controllerAddress, previousHost: result.previousHost, writeEnabled: false };
+  }
+
+  async inspectXInput(input:NativeInput):Promise<XInputInspection> {
+    if(!isXInputCandidate(input))throw new Error("Select a compatible USB XInput candidate");
+    const result=checked(await this.nativeLuna.request<LunaResult&XInputInspection>("xinput/inspect",selection(input)));
+    if(result.returnValue!==true||!validInstance(result.instance)||typeof result.attempted!=="boolean")
+      throw new Error("Invalid XInput inspection response");
+    return {instance:result.instance,attempted:result.attempted};
+  }
+
+  // Only the explicit consent workflow calls this method; the service
+  // independently requires fresh inspection/observation and a one-shot token.
+  async initializeXInput(input:NativeInput,instance:string):Promise<XInputTransferStatus> {
+    if(!isXInputCandidate(input)||!validInstance(instance))throw new Error("Invalid XInput selection");
+    const result=checked(await this.nativeLuna.request<LunaResult&{status:XInputTransferStatus}>("xinput/initialize",
+      {...selection(input),instance,confirmed:true,baselineActuated:true}));
+    if(result.returnValue!==true||!["transferred","already-attempted","uncertain"].includes(result.status))
+      throw new Error("Invalid XInput initialization response");
+    return result.status;
   }
 
   watchConnection(address: string): Observable<HidStatus> {

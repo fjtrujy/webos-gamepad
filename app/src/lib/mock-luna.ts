@@ -22,6 +22,9 @@ export class MockLuna implements LunaTransport {
   private readonly sampleCounts = new Map<string, number>();
   private ds3Reconnected = false;
   private activated = false;
+  private xinputPrepared = false;
+  private xinputQuiet = false;
+  private readonly xinputInstance = "00000000-0000-0000-0000-000000000001:3:7:1:99";
   activationAttempts = 0;
 
   constructor(readonly scenario: MockScenario = "default", private readonly latency = 150) {
@@ -37,13 +40,6 @@ export class MockLuna implements LunaTransport {
 
   get activeSubscriptions(): number { return this.watchers; }
   get discoveryActive(): boolean { return this.discovering; }
-  simulateXInputFingerprint(input:NativeInput):boolean {
-    return this.scenario==="xinput-inactive" && this.nativeInputs().some(candidate=>JSON.stringify(candidate)===JSON.stringify(input));
-  }
-  async simulateXInputQuery(input:NativeInput):Promise<void>{
-    if(!this.simulateXInputFingerprint(input)||this.activated)throw new Error("Unsupported or already initialized simulation");
-    this.activated=true;++this.activationAttempts;
-  }
   simulateDs3Reconnect(): void {
     if (this.scenario === "ds3-reconnect") this.ds3Reconnected = true;
   }
@@ -130,12 +126,25 @@ export class MockLuna implements LunaTransport {
   }
 
   async request<T>(method: string, parameters: Record<string, unknown> = {}): Promise<T> {
-    if (method === "input/snapshot" || method === "ds3/inspect" || method === "input/capabilities" || method === "input/observe") {
+    if (method === "input/snapshot" || method === "ds3/inspect" || method === "input/capabilities" || method === "input/observe" || method === "xinput/inspect" || method === "xinput/initialize") {
       const input = this.nativeInputs().find(d => d.event === parameters.event &&
         d.bus === parameters.bus && d.vendor === parameters.vendor && d.product === parameters.product &&
         d.version === parameters.version && d.name === parameters.name && d.unique === parameters.unique &&
         d.physical === parameters.physical && d.sysfs === parameters.sysfs);
       if (!input || this.scenario === "native-error") return this.fail("Controller no longer available", 5);
+      if(method==="xinput/inspect"){
+        if(this.scenario!=="xinput-inactive")return this.fail("Unsupported controller capabilities",14);
+        this.xinputPrepared=!this.activated;this.xinputQuiet=false;
+        return {returnValue:true,instance:this.xinputInstance,attempted:this.activated} as unknown as T;
+      }
+      if(method==="xinput/initialize"){
+        if(this.scenario!=="xinput-inactive"||!this.xinputPrepared||!this.xinputQuiet||
+          parameters.instance!==this.xinputInstance||parameters.confirmed!==true||parameters.baselineActuated!==true)
+          return this.fail("Fresh XInput inspection and quiet observation required",7);
+        this.xinputPrepared=false;this.xinputQuiet=false;
+        this.activated=true;++this.activationAttempts;
+        return {returnValue:true,status:"transferred"} as unknown as T;
+      }
       if (method === "input/capabilities") {
         const battery = input.bus === 5 || input.vendor === 0x054c;
         return { returnValue: true, batteryPresent: battery,
@@ -178,6 +187,7 @@ export class MockLuna implements LunaTransport {
       }
       if (method === "input/observe") {
         if(this.scenario==="xinput-inactive"&&!this.activated){
+          if(this.xinputPrepared)this.xinputQuiet=true;
           state.buttons=state.buttons.map(button=>({...button,pressed:false}));
           state.axes=state.axes.map(axis=>({...axis,value:128}));
           return {returnValue:true,frames:0,changedFrames:0,buttonTransitions:0,lost:0,state} as unknown as T;
