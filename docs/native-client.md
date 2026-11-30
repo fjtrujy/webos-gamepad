@@ -85,8 +85,31 @@ codes (decimal numbers). Subsequent lines bind action indices from
 snapshot. The parser rejects invalid versions, identities, duplicate
 bindings, malformed numbers, truncation and trailing data. Applying
 requires the exact controller identity and button set; the caller must
-resolve live identity conflicts. Axis assignments/calibration and
-player-slot export remain separate future extensions.
+resolve live identity conflicts.
+
+The complete native profile export uses a separate versioned format:
+
+```text
+WGP-PAD-1
+02:00:00:00:00:01/5/1356/616/1/304,305
+P 2
+B 0 304
+B 1 305
+A 0 0 -32768 32767 -12 5 1
+A 4 2 0 255 0 0 0
+END
+```
+
+`P` is the suggested logical player reservation (0 unassigned, 1..4).
+`B` binds a logical button index to a physical code. `A` binds a
+logical axis index (0..5), physical code, minimum, maximum, center,
+deadzone percent and inversion flag. Trigger roles 4 and 5 are
+unipolar and require center 0. Stick roles use explicit saved
+compatible calibration or default center. Axis choices are session-only
+until exported. The C functions `gp_controller_profile_parse` and
+`gp_controller_profile_map` validate the identity, button set and
+bound axis ranges. The consumer must explicitly resolve player conflicts
+and apply the mapping; no profile automatically assigns a player.
 
 ### Limitations
 

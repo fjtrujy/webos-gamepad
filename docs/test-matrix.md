@@ -272,3 +272,16 @@ driver operations and real TV browser/service execution remain pending.
   trailing data; applying requires the exact button set.
 - Manual export only. Axis profile sharing, game integration and
   physical target runtime remain unverified.
+
+## Native multiplayer, event windows and complete profile (offline)
+
+- Four-player injected transport: 40,000 per-player pumps, 20,000
+  deterministic hotplug operations, balanced handle lifetimes, failed
+  replacement, loss/resync, reused event and suspend.
+- Event-window fixture and browser test count a brief press/release
+  with neutral final state; unresolved loss is an error. Service
+  rejects arbitrary duration, unauthorized caller and subscriptions.
+- WGP-PAD-1 shared C/TS fixture covers axis range and calibration,
+  player reservation and invalid/truncated/duplicate records.
+- 14 native macOS tests, 50 contracts, 19 browser tests and ARM
+  IPK/SDK checks pass. No physical target access.

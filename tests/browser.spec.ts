@@ -286,6 +286,12 @@ test("controller button mappings preview, reject conflicts and persist independe
   await expect(mapping.getByRole("button", { name: "East · 305" })).toBeVisible();
   await mapping.getByRole("button", { name: "Export native button profile" }).click();
   await expect(mapping.getByRole("textbox", { name: "Native button profile" })).toHaveValue(/^WGP-BUTTONS-1\n02:00:00:00:00:01\/5\/1356\/616\/\d+\/304,305\n0 304\n1 305\nEND\n$/);
+  await mapping.getByRole("button",{name:"Configure native axis profile"}).click();
+  await mapping.getByRole("button",{name:"Assign axis X",exact:true}).click();
+  await mapping.getByRole("button",{name:"Left trigger",exact:true}).click();
+  await mapping.getByRole("button",{name:"Assign axis RX",exact:true}).click();
+  await mapping.getByRole("button",{name:"Export complete native profile"}).click();
+  await expect(mapping.getByRole("textbox",{name:"Complete native profile"})).toHaveValue(/^WGP-PAD-1\n02:00:00:00:00:01\/5\/1356\/616\/\d+\/304,305\nP 0\nB 0 304\nB 1 305\nA 0 0 0 255 128 0 0\nA 4 3 0 255 0 0 0\nEND\n$/);
   await mapping.getByRole("button", { name: "Remove saved button mapping" }).click();
   await expect(mapping.getByText("Saved button mapping removed")).toBeVisible();
   await page.goto("/?scenario=usb");

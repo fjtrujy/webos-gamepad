@@ -573,4 +573,18 @@ validation remain pending; do not install without explicit approval.
   and warnings, Linux observation fixture under sanitizers, ARM
   IPK/SDK verification passed. No TV access.
 
+### Offline complete native controller profile interchange
+
+- WGP-PAD-1 adds logical player reservation, explicit six-role
+  stick/trigger bindings and compatible centered calibration to
+  existing button mapping interchange; WGP-BUTTONS-1 remains supported.
+- Native parser validates signed ranges, unique physical/logical
+  assignments, identity, exact button set and bound axis ranges.
+  Player is a suggestion, not an automatic assignment.
+- UI configures axis roles explicitly and exports current mappings
+  and saved slot; role choices are session-only until exported.
+  No filesystem sharing or automatic native-game installation.
+- Shared C/TS fixture, 14 native, 50 contract and 19 browser tests,
+  zero type errors/warnings and ARM IPK/SDK checks passed.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

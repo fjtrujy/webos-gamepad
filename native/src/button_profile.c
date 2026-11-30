@@ -55,7 +55,17 @@ static bool field(cursor *c, uint16_t *out)
     if (!consume(c, '/') || !number(c, UINT16_MAX, &n)) return false;
     *out = (uint16_t)n; return true;
 }
-bool gp_button_profile_parse(const char *text, size_t size, gp_button_profile *out)
+static bool signed_number(cursor *c, int32_t *out)
+{
+    bool negative = consume(c, '-');
+    unsigned n;
+    if (!number(c, negative ? UINT32_C(2147483648) : INT32_MAX, &n) || (negative && !n))
+        return false;
+    *out = (int32_t)(negative ? -(int64_t)n : (int64_t)n);
+    return true;
+}
+
+static bool parse_profile(const char *text, size_t size, gp_button_profile *out, unsigned *player)
 {
     gp_button_profile p = {0};
     gp_snapshot signature = {0};
@@ -66,7 +76,7 @@ bool gp_button_profile_parse(const char *text, size_t size, gp_button_profile *o
     memset(out, 0, sizeof(*out));
     if (!text || !size || size > GP_BUTTON_PROFILE_MAX) return false;
     c = (cursor){text, text + size};
-    if (!literal(&c, "WGP-BUTTONS-1\n") || !address(&c, p.address) ||
+    if (!literal(&c, player ? "WGP-PAD-1\n" : "WGP-BUTTONS-1\n") || !address(&c, p.address) ||
         !field(&c, &p.bus) || (p.bus != 3 && p.bus != 5) ||
         !field(&c, &p.vendor) || !field(&c, &p.product) || !field(&c, &p.version) ||
         !consume(&c, '/')) return false;
@@ -78,7 +88,32 @@ bool gp_button_profile_parse(const char *text, size_t size, gp_button_profile *o
         if (consume(&c, '\n')) break;
         if (!consume(&c, ',')) return false;
     }
+    if (player && (!literal(&c, "P ") || !number(&c, 4, player) || !consume(&c, '\n')))
+        return false;
     while (!literal(&c, "END\n")) {
+        if (player && literal(&c, "A ")) {
+            unsigned deadzone, inverted;
+            int32_t minimum, maximum, center;
+            gp_axis_binding b = {0};
+            if (p.mapping.axis_count >= GP_LOGICAL_AXIS_COUNT ||
+                !number(&c, GP_LOGICAL_AXIS_COUNT - 1, &action) || !consume(&c, ' ') ||
+                !number(&c, GP_MAX_AXES - 1, &code) || !consume(&c, ' ') ||
+                !signed_number(&c, &minimum) || !consume(&c, ' ') ||
+                !signed_number(&c, &maximum) || !consume(&c, ' ') ||
+                !signed_number(&c, &center) || !consume(&c, ' ') ||
+                !number(&c, 50, &deadzone) || !consume(&c, ' ') ||
+                !number(&c, 1, &inverted) || !consume(&c, '\n')) return false;
+            b.code = (uint16_t)code;
+            b.logical_axis = (uint8_t)action;
+            b.mode = action >= GP_LEFT_TRIGGER ? GP_AXIS_UNIPOLAR : GP_AXIS_CENTERED;
+            if (b.mode == GP_AXIS_UNIPOLAR && center != 0) return false;
+            b.minimum = minimum; b.maximum = maximum; b.center = center;
+            b.deadzone_percent = (uint8_t)deadzone; b.inverted = inverted != 0;
+            if (!gp_snapshot_add_axis(&signature, code, minimum, minimum, maximum, 0)) return false;
+            p.mapping.axes[p.mapping.axis_count++] = b;
+            continue;
+        }
+        if (player && !literal(&c, "B ")) return false;
         if (p.mapping.button_count >= GP_ACTION_COUNT ||
             !number(&c, GP_ACTION_COUNT - 1, &action) || !consume(&c, ' ') ||
             !number(&c, UINT16_MAX, &code) || !consume(&c, '\n')) return false;
@@ -86,6 +121,21 @@ bool gp_button_profile_parse(const char *text, size_t size, gp_button_profile *o
     }
     if (c.p != c.end || !gp_map_snapshot(&p.mapping, &signature, &checked)) return false;
     *out = p;
+    return true;
+}
+
+bool gp_button_profile_parse(const char *text, size_t size, gp_button_profile *out)
+{
+    return parse_profile(text, size, out, NULL);
+}
+
+bool gp_controller_profile_parse(const char *text, size_t size, gp_controller_profile *out)
+{
+    gp_controller_profile result = {0};
+    if (!out) return false;
+    memset(out, 0, sizeof(*out));
+    if (!parse_profile(text, size, &result.controls, &result.player)) return false;
+    *out = result;
     return true;
 }
 
@@ -107,4 +157,14 @@ bool gp_button_profile_map(const gp_button_profile *p, const gp_device *d,
         seen |= UINT64_C(1) << j;
     }
     return gp_map_snapshot(&p->mapping, s, out);
+}
+
+bool gp_controller_profile_map(const gp_controller_profile *p, const gp_device *d,
+    const gp_snapshot *s, gp_mapped_state *out)
+{
+    if (!p || p->player > 4) {
+        if (out) memset(out, 0, sizeof(*out));
+        return false;
+    }
+    return gp_button_profile_map(&p->controls, d, s, out);
 }

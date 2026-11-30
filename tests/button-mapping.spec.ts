@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons, MAPPING_KEY, exportButtonProfile } from "../app/src/lib/button-mapping";
 import { readFileSync } from "node:fs";
+import { assignNativeAxis, exportControllerProfile } from "../app/src/lib/controller-profile";
 import type { NativeInput } from "../app/src/lib/management";
 import type { InputSnapshot } from "../app/src/lib/input-state";
 
@@ -53,4 +54,19 @@ test("native profile export matches the exact shared C fixture", () => {
     .toBe(readFileSync("native/tests/fixtures/button-profile.txt", "utf8"));
   expect(() => exportButtonProfile(key, [{action:"East", code:305}, {action:"South", code:305}])).toThrow();
   expect(() => exportButtonProfile("invalid", [])).toThrow();
+});
+
+test("complete native profile shares exact calibrated axis and player fixture with C", () => {
+  const state = {...snapshot, axes:[
+    {code:0,value:0,minimum:-32768,maximum:32767,flat:0},
+    {code:2,value:0,minimum:0,maximum:255,flat:0}
+  ]};
+  const key = mappingKey(input,input.unique,state,[input])!;
+  let axes = assignNativeAxis([],0,state.axes[0],{minimum:-32768,maximum:32767,center:-12,deadzone:5,inverted:true});
+  expect(() => assignNativeAxis(axes,1,state.axes[0])).toThrow("already assigned");
+  axes = assignNativeAxis(axes,4,state.axes[1]);
+  const buttons = [{action:"South" as const,code:304},{action:"East" as const,code:305}];
+  expect(exportControllerProfile(key,buttons,axes,2,state)).toBe(readFileSync("native/tests/fixtures/controller-profile.txt","utf8"));
+  expect(() => exportControllerProfile(key,buttons,axes,5,state)).toThrow();
+  expect(() => exportControllerProfile(key,buttons,axes,2,{...state,axes:[{...state.axes[0],maximum:10},state.axes[1]]})).toThrow();
 });

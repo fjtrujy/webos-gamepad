@@ -117,6 +117,10 @@ API v5 input/observe now provides optional bounded event windows in
 the tester; brief press/release, dropped markers and final state
 reported. 13 native, 49 contract and 19 browser tests pass. No
 persistent LS2 stream or physical verification yet.
+Complete WGP-PAD-1 manual export/parser includes explicit stick/trigger
+axis roles, compatible calibration and suggested player reservation.
+Old WGP-BUTTONS-1 supported. 14 native, 50 contract, 19 browser tests
+and ARM IPK/SDK passed. Axis roles session-only until export.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

@@ -20,4 +20,15 @@ bool gp_button_profile_parse(const char *text, size_t size, gp_button_profile *o
  * applying. Caller must separately resolve live identity conflicts. */
 bool gp_button_profile_map(const gp_button_profile *profile, const gp_device *device,
     const gp_snapshot *snapshot, gp_mapped_state *out);
+
+/* WGP-PAD-1 extends the button-only format with explicit logical axis
+ * bindings and a suggested player reservation (0 unassigned, 1..4).
+ * No player assignment or hardware action is performed by parsing. */
+typedef struct {
+    gp_button_profile controls;
+    unsigned player;
+} gp_controller_profile;
+bool gp_controller_profile_parse(const char *text, size_t size, gp_controller_profile *out);
+bool gp_controller_profile_map(const gp_controller_profile *profile, const gp_device *device,
+    const gp_snapshot *snapshot, gp_mapped_state *out);
 #endif
