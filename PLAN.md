@@ -693,4 +693,15 @@ validation remain pending; do not install without explicit approval.
 - Darwin feature macro required to expose ru_maxrss; corrected
   and both builds passed. No device I/O or TV latency claim.
 
+### Offline DS3 host transaction simulation UI
+
+- Mock-only host pairing and restoration lab models explicit prepare,
+  confirmation, backup-before-write, readback and no automatic retry.
+  Simulates backup failure, host changes, uncertain unplug and
+  readback mismatch. Backups remain in the session, not native files.
+- Four new contract tests and browser uncertain-write recovery
+  regression pass (66 contracts total). This is a separate TypeScript
+  model, not execution of the native C transaction in the browser.
+  Production writes remain disabled.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

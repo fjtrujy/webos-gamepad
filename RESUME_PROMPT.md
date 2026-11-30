@@ -151,6 +151,9 @@ ioctl sanitizer/ARM package pass. No physical writes.
 Optional C benchmark records three one-million-frame mapped trials,
 identical checksum across macOS/Linux, CPU time and peak RSS.
 See docs/benchmark.md; not a physical TV benchmark.
+Mock DS3 host transaction lab models pairing/restore confirmation,
+backup failure, changed host, uncertain unplug and readback mismatch.
+66 contracts and focused browser test pass. No native writes.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

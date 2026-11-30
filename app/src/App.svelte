@@ -135,6 +135,12 @@
       openModal(Demo);
     }
   }
+  async function ds3PairingDemo() {
+    if (import.meta.env.DEV && import.meta.env.MODE === "mock") {
+      const {default:Demo}=await import("./lib/Ds3PairingDemo.svelte");
+      openModal(Demo);
+    }
+  }
 
   $: controllers = reconcileControllers(devices, nativeInputs);
 </script>
@@ -167,6 +173,7 @@
     <button class="focusable" on:click={() => openModal(MultiplayerTester,{profiles})}>Four-player tester</button>
     {#if isMock}<button class="focusable" on:click={reconnectDemo}>Simulate reconnect policy</button>{/if}
     {#if isMock}<button class="focusable" on:click={feedbackDemo}>Simulate controller feedback</button>{/if}
+    {#if isMock}<button class="focusable" on:click={ds3PairingDemo}>Simulate DS3 host transaction</button>{/if}
     <button class="focusable" on:click={() => openModal(PlayerProfiles, { controllers, profiles, save: saveProfiles,
       loadFailed: profileLoadFailed, reset: resetProfiles })}>Player profiles</button>
   </div>

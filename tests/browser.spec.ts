@@ -501,3 +501,27 @@ test("feedback simulation isolates player LEDs and expires or clears rumble",asy
   await lab.getByRole("region",{name:"fixture-d"}).getByRole("button").click();
   await expect(lab.getByRole("button",{name:"Start simulated rumble"})).toHaveCount(0);
 });
+
+test("DS3 host simulation backs up before writing and restores only after explicit recovery",async({page})=>{
+  await page.goto("/?scenario=four");
+  await page.getByRole("button",{name:"Simulate DS3 host transaction"}).click();
+  const demo=page.getByRole("region",{name:"DS3 host transaction simulation"});
+  await demo.getByRole("button",{name:"Backup failure",exact:true}).click();
+  await demo.getByRole("button",{name:"Prepare simulated pairing"}).click();
+  await demo.getByRole("button",{name:"Confirm simulated host change"}).click();
+  await expect(demo.getByRole("status")).toContainText("no write");
+  await expect(demo).toContainText("Simulated writes: 0 · Backups: 0");
+  await demo.getByRole("button",{name:"Unplug after write"}).click();
+  await demo.getByRole("button",{name:"Prepare simulated pairing"}).click();
+  await demo.getByRole("button",{name:"Confirm simulated host change"}).click();
+  await expect(demo.getByRole("status")).toContainText("uncertain");
+  await expect(demo.getByRole("button",{name:"Prepare restore backup 1"})).toBeDisabled();
+  await demo.getByRole("button",{name:"Simulate USB reconnect"}).click();
+  await demo.getByRole("button",{name:"Normal operation"}).click();
+  await demo.getByRole("button",{name:"Prepare restore backup 1"}).click();
+  await expect(demo).toContainText("Simulated writes: 1 · Backups: 1");
+  await demo.getByRole("button",{name:"Confirm simulated host change"}).click();
+  await expect(demo.getByRole("status")).toContainText("verified by readback");
+  await expect(demo).toContainText("Stored host: 02:00:00:00:FF:01");
+  await expect(demo).toContainText("Simulated writes: 2 · Backups: 2");
+});
