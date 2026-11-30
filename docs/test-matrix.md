@@ -411,3 +411,11 @@ driver operations and real TV browser/service execution remain pending.
   eight varying axes (including both triggers and both hat axes).
   All temporary probe directories verified absent. Matched fresh baseline
   and production integration remain pending; do not infer universal quirk.
+
+- Guarded initialization implementation: macOS native 17/17; Linux
+  ARM64 ASan/UBSan with opt-in diagnostic 20/20; contract tests 81/81;
+  browser tests 33/33. Zero Svelte errors/warnings. Production app/service
+  builds passed and mock initialization UI was absent from app assets.
+  Pinned ARM diagnostic cross-build and the six standard helper/SDK ELF
+  checks passed. Actual execution of the new diagnostic on TV remains
+  pending; all tests here were local/simulated.

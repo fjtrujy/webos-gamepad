@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configure C tests
-        run: cmake -S . -B build/native -DBUILD_TESTING=ON -DGAMEPAD_SANITIZERS=ON -DGAMEPAD_REQUIRE_EVDEV=ON -DCMAKE_BUILD_TYPE=Debug
+        run: cmake -S . -B build/native -DBUILD_TESTING=ON -DGAMEPAD_SANITIZERS=ON -DGAMEPAD_REQUIRE_EVDEV=ON -DGAMEPAD_BUILD_XINPUT_DIAGNOSTIC=ON -DCMAKE_BUILD_TYPE=Debug
       - run: cmake --build build/native --parallel
       - run: ctest --test-dir build/native --output-on-failure
       - name: Verify installed native client SDK

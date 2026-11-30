@@ -19,6 +19,12 @@
       openModal(Demo, { input: controller.native[0] });
     }
   }
+  async function xinputDemo(){
+    if(import.meta.env.DEV && import.meta.env.MODE==="mock"){
+      const {default:Demo}=await import("./XInputInitializationDemo.svelte");
+      openModal(Demo,{input:controller.native[0]});
+    }
+  }
 </script>
 
 <div class="native-card" role="group" aria-label={"Native " + controller.name}>
@@ -35,6 +41,9 @@
   {#if ds3}<button class="focusable" on:click={() => openModal(Ds3Inspection, { input: ds3 })}>{$t("Inspect USB pairing")}</button>{/if}
   {#if isMock && ["ds3-inactive", "ds3-activation-error", "ds3-no-input"].includes(scenario)}
     <button class="focusable" on:click={activationDemo}>Simulate DS3 activation</button>
+  {/if}
+  {#if isMock && scenario==="xinput-inactive"}
+    <button class="focusable" on:click={xinputDemo}>Simulate XInput initialization</button>
   {/if}
 </div>
 

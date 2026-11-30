@@ -250,5 +250,13 @@ uninitialized active test negative, fresh matched baseline/repetition
 needed before causal or general compatibility claim. Next add a guarded
 optional initialization design and verify fresh baseline/repeat; no
 automatic writes, driver overrides or production deployment without approval.
+Guarded XInput foundation implemented: `gamepad/xinput_init.h`, opt-in
+`GAMEPAD_BUILD_XINPUT_DIAGNOSTIC=ON` executable, mock-only
+`xinput-inactive` UI with explicit passive baseline and one-shot
+confirmation. Native fingerprint matches complete 66-byte descriptor,
+strings and xpad; no actual new diagnostic execution on TV yet. It is
+not bundled in IPK, no LS2 endpoint, production passive guidance only.
+See docs/xinput-initialization.md; next fresh physical baseline before
+any additional query, then validate diagnostic and confirm cleanup.
 Actually run builds and tests, report exact results and limitations, and ask
 for physical interaction only when specific hardware validation requires it.

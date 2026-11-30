@@ -948,3 +948,9 @@ Record progress here after each milestone, including failures and their causes, 
   Next fresh active baseline, repeat guarded query, explicit XInput
   trigger/hat mapping verification; optional initialization only for
   verified signature, never automatically for VID/PID alone.
+- Implemented portable exact-descriptor fingerprint and one-shot
+  transaction; opt-in Linux diagnostic uses owned event/USB FDs and
+  fixed request. Not installed or included in IPK. Mock-only UI tests
+  baseline/confirmation, already-active skip, cancellation and no retry.
+  Production service remains read-only. Next validate fresh connection
+  baseline and new diagnostic on TV with coordinated user input.

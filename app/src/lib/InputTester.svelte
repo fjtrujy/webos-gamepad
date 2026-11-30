@@ -157,6 +157,9 @@
     {#if isUsbDs3(input) && !changed}
       <p>{$t("No changes yet does not prove a controller is inactive. Press and release a button or use event windows before considering USB inspection. No activation command is sent by this tester.")}</p>
     {/if}
+    {#if controllerFamily(input).id === "xinput-usb" && !changed}
+      <p>{$t("Some USB-compatible clones need special initialization. First press and release controls and observe event windows. This tester sends no initialization request.")}</p>
+    {/if}
     <h2>{$t("Buttons")}</h2>
     <div class="buttons">
       {#each state.buttons as button (button.code)}

@@ -13,7 +13,7 @@ validation steps. A mock result is never hardware support.
 | Original DS3 / Bluetooth | Scoped generic driver workaround and feature report yielded native input; read-only procfs snapshot reports 054c:0268 with joystick handler | Native candidate classification verified on snapshot; activation/pairing not implemented |
 | Sony-compatible DS3 / USB | Sony driver, per-instance LED | Not implemented |
 | DS3 clone / USB | One clone disconnected with EPROTO | Unverified; no blanket quirk |
-| XInput 045e:028e / USB | xpad enumeration, native inventory, neutral snapshot, event observation and FF capability query; reported button presses produced no input in the coordinated capture | Root-level read-only helper verified; usable input not established, installed app/service pending |
+| XInput 045e:028e / USB | xpad enumeration and FF capability query; tested clone initially silent, then physical input observed after guarded vendor IN query | Root-level native input verified after query; fresh matched baseline, experimental diagnostic and installed app/service pending |
 | DS4, DualSense, Switch Pro | No current evidence | Reported-ID family classification and simulated generic tester; hardware untested |
 | Xbox BT | No current evidence | Generic candidate only; USB IDs do not imply Bluetooth support |
 | RetroArch and Micro Machines 2 | Two simultaneous controllers observed in prior sessions | Manager integration untested |
@@ -355,3 +355,8 @@ No package installed, no changes to TV settings, files or drivers.
   baseline/repeated activation test is still needed to establish causality
   and necessity. Individual control associations and full ranges remain
   unverified. Do not blanket-enable the request for Microsoft VID/PID.
+
+- Portable fingerprint/transaction and opt-in Linux diagnostic now
+  implement the exact observed signature. See [XInput initialization](xinput-initialization.md).
+  The new tool has not yet been executed on the TV. Mock workflow and
+  passive production guidance added; no LS2 initialization endpoint.

@@ -307,6 +307,7 @@ const spanish={
   "Standard Bluetooth pairing or USB data cable. Native input, battery and feedback require validation on this TV.":"Emparejamiento Bluetooth estándar o cable USB de datos. Hay que validar la entrada nativa, batería y respuesta háptica en este televisor.",
   "Standard Bluetooth pairing or USB data cable. Native input and advanced feedback require validation on this TV.":"Emparejamiento Bluetooth estándar o cable USB de datos. Hay que validar la entrada nativa y la respuesta háptica avanzada en este televisor.",
   "USB identification does not imply Bluetooth support. Test the native controls with the cable connected.":"La identificación USB no implica compatibilidad Bluetooth. Prueba los controles nativos con el cable conectado.",
+  "Some USB-compatible clones need special initialization. First press and release controls and observe event windows. This tester sends no initialization request.":"Algunos clones USB compatibles necesitan una inicialización especial. Primero pulsa y suelta los controles y observa las ventanas de eventos. Este probador no envía peticiones de inicialización.",
   "Native candidate only; pairing, input and feedback compatibility need validation on this TV.":"Solo posible mando nativo; hay que validar el emparejamiento, la entrada y la respuesta háptica en este televisor.",
   "Use the native tester. No model-specific configuration is assumed.":"Usa la prueba nativa. No se presupone una configuración específica del modelo."
 } as const;

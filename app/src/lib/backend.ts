@@ -12,6 +12,10 @@ export const scenario = mockScenarios.includes(requested as MockScenario) ? requ
 
 const mock = isMock ? new MockLuna(scenario) : undefined;
 export function simulateDs3Reconnect(): void { mock?.simulateDs3Reconnect(); }
+export async function inspectSimulatedXInput(input:NativeInput):Promise<boolean>{return !!mock?.simulateXInputFingerprint(input);}
+export async function initializeSimulatedXInput(input:NativeInput):Promise<void>{
+  if(!mock)throw new Error("Simulation only");await mock.simulateXInputQuery(input);
+}
 export async function simulateDs3Activation(input: NativeInput, active: () => boolean): Promise<ActivationResult> {
   if (!mock) return "cancelled";
   return activateDs3(input, {
