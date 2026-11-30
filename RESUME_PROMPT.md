@@ -187,9 +187,13 @@ with 16 slots, no battery/LED metadata. Neutral snapshots and idle
 event observations succeeded. Retail Node 0.12.2: 20/20 snapshots and
 10/10 observations; median 41.5/244.5 ms. All temporary files removed
 and independently confirmed absent. See docs/compatibility.md.
-Next coordinate deliberate physical input changes, then verify mapping
-(including hat-axis D-pad), continuous event behavior and actual service
-permissions. Obtain approval before TV IPK installation; actual LS2
-registration, Chromium 53 and physical input changes remain unverified.
+User-confirmed button presses during 95-second capture yielded no native
+input (387 successful windows, 389 neutral state samples). Independent
+raw evdev/joystick read returned zero evdev records and only 19 joystick
+initialization records; user confirmation for that separate test pending.
+Next isolate the controller/USB/driver path with a known-working pad;
+verify real input before mapping (including hat-axis D-pad), continuous
+event behavior and actual service permissions. Obtain approval before
+TV IPK installation; actual LS2 registration and Chromium 53 remain unverified.
 Actually run builds and tests, report exact results and limitations, and ask
 for physical interaction only when specific hardware validation requires it.

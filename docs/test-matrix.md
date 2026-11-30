@@ -336,3 +336,10 @@ driver operations and real TV browser/service execution remain pending.
   temporary directories independently confirmed absent after cleanup.
 - Physical input changes, installed LS2 permissions, Chromium 53,
   normalized mappings, real feedback and multiplayer remain pending.
+
+- XInput follow-up: 387 successful observation windows over 95 seconds
+  during user-confirmed button presses; zero frames or changes, 389
+  neutral state samples. Independent 75-second raw read returned zero
+  evdev records and 19 joystick initialization records only; user
+  confirmation of actuation in that separate raw capture is pending.
+  No successful physical input claim. Temporary directories removed.

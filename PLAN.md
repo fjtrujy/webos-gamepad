@@ -833,4 +833,15 @@ validation remain pending; do not install without explicit approval.
 - See docs/compatibility.md and docs/test-matrix.md. No IPK installation,
   driver changes, pairing writes, effects or privileged persistence.
 
+### XInput physical input investigation
+
+- User-confirmed button presses during 95-second native capture yielded
+  zero frames, transitions or changed values (387 successful windows,
+  389 state samples). Independent raw evdev/joystick capture returned
+  zero evdev records and 19 joystick initialization records only;
+  actuation in the separate raw capture is not yet confirmed.
+- Investigate the controller/USB/driver path with a known-working pad
+  before assuming a native reader or mapping defect. All temporary
+  helper files removed; no package or driver changes.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

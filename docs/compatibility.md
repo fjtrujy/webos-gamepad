@@ -13,7 +13,7 @@ validation steps. A mock result is never hardware support.
 | Original DS3 / Bluetooth | Scoped generic driver workaround and feature report yielded native input; read-only procfs snapshot reports 054c:0268 with joystick handler | Native candidate classification verified on snapshot; activation/pairing not implemented |
 | Sony-compatible DS3 / USB | Sony driver, per-instance LED | Not implemented |
 | DS3 clone / USB | One clone disconnected with EPROTO | Unverified; no blanket quirk |
-| XInput 045e:028e / USB | xpad enumeration, native inventory, neutral snapshot, event observation and FF capability query | Root-level read-only helper verified; physical actuation and installed app/service pending |
+| XInput 045e:028e / USB | xpad enumeration, native inventory, neutral snapshot, event observation and FF capability query; reported button presses produced no input in the coordinated capture | Root-level read-only helper verified; usable input not established, installed app/service pending |
 | DS4, DualSense, Switch Pro | No current evidence | Reported-ID family classification and simulated generic tester; hardware untested |
 | Xbox BT | No current evidence | Generic candidate only; USB IDs do not imply Bluetooth support |
 | RetroArch and Micro Machines 2 | Two simultaneous controllers observed in prior sessions | Manager integration untested |
@@ -108,3 +108,23 @@ No package installed, no changes to TV settings, files or drivers.
 - Root-level helper execution does not establish LS2 sender permissions,
   installed service startup, Chromium compatibility or native game behavior.
   Explicit physical actuation, normalized mappings and multiplayer are next.
+
+### XInput physical input investigation — 2026-11-30
+
+- An initial 65-second observation was unattended; its 265 windows
+  do not test physical actuation. A subsequent 95-second capture after
+  rediscovering the replugged xpad instance recorded 387 successful event
+  windows and 389 state samples. The user confirmed pressing all buttons
+  during the second capture. Zero frames or button transitions arrived;
+  all eight sampled axes remained neutral. No overflow reported.
+- Independent read-only raw Linux capture bypassed the C helper and
+  opened the verified matching evdev and joystick character devices
+  nonblocking. Over 75 seconds, evdev returned zero records and joystick
+  returned only 19 initialization records (11 keys and eight axes), with
+  no subsequent changes. Actuation during this separate raw test has not
+  yet been independently confirmed by the user. This does not establish
+  a hardware fault or a driver bug.
+- Both temporary helper directories were removed and verified absent;
+  raw capture used the existing Node runtime with no file transfer.
+  Next compare a known-working controller or test this pad on another
+  system, and verify raw event delivery before changing mapping or drivers.
