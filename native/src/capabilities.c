@@ -126,7 +126,7 @@ static bool scan(const char *root, const char *parent, const char *kind, gp_capa
 gp_snapshot_result gp_read_capabilities(const char *root, const gp_device *device, gp_capabilities *out)
 {
     char relative[GP_SYSFS_SIZE], expected[PATH_MAX], parent[PATH_MAX], canonical[PATH_MAX];
-    gp_capabilities caps = {-1, GP_CHARGE_UNKNOWN, 0, false};
+    gp_capabilities caps = {-1, GP_CHARGE_UNKNOWN, 0, false, {GP_RUMBLE_UNKNOWN, -1}};
     if (!root || !out || !parent_path(device, relative, sizeof(relative)))
         return GP_SNAPSHOT_UNSUPPORTED;
     if (!realpath(root, canonical) ||
@@ -145,13 +145,19 @@ gp_snapshot_result gp_read_capabilities(const char *root, const gp_device *devic
 bool gp_capabilities_json(FILE *out, const gp_capabilities *caps)
 {
     const char *names[] = {"unknown", "charging", "discharging", "full", "not-charging"};
+    const char *rumble[] = {"unknown", "not-reported", "advertised"};
     if (!out || !caps || caps->capacity < -1 || caps->capacity > 100 ||
-        (unsigned)caps->charge >= sizeof(names) / sizeof(names[0]) || caps->leds > 256)
+        (unsigned)caps->charge >= sizeof(names) / sizeof(names[0]) || caps->leds > 256 ||
+        (unsigned)caps->feedback.rumble >= sizeof(rumble) / sizeof(rumble[0]) ||
+        caps->feedback.effects < -1 ||
+        (caps->feedback.rumble == GP_RUMBLE_UNKNOWN && caps->feedback.effects != -1))
         return false;
     fprintf(out, "{\"returnValue\":true,\"batteryPresent\":%s,\"capacity\":",
         caps->battery_present ? "true" : "false");
     if (caps->capacity < 0) fputs("null", out); else fprintf(out, "%d", caps->capacity);
-    fprintf(out, ",\"charge\":\"%s\",\"ledCount\":%u,\"writeEnabled\":false}\n",
-        names[caps->charge], caps->leds);
+    fprintf(out, ",\"charge\":\"%s\",\"ledCount\":%u,\"rumble\":\"%s\",\"effectSlots\":",
+            names[caps->charge], caps->leds, rumble[caps->feedback.rumble]);
+    if (caps->feedback.effects < 0) fputs("null", out); else fprintf(out, "%d", caps->feedback.effects);
+    fputs(",\"writeEnabled\":false}\n", out);
     return !ferror(out);
 }

@@ -13,6 +13,8 @@ typedef struct {
     bool remote;
     bool fail_axis;
     unsigned reads;
+    bool ff, rumble, fail_ff, fail_count;
+    unsigned feedback_reads;
 } fixture;
 
 static void set_bit(unsigned char *bits, unsigned code)
@@ -49,6 +51,17 @@ static int fake_ioctl(void *context, unsigned long request, void *argument)
         struct input_absinfo axis = {128, 0, 255, 0, 4, 0};
         if (f->fail_axis) { errno = ENODEV; return -1; }
         memcpy(argument, &axis, sizeof(axis));
+    } else if (request == EVIOCGBIT(0, (EV_CNT + 7) / 8)) {
+        ++f->feedback_reads;
+        if (f->ff) set_bit(argument, EV_FF);
+    } else if (request == EVIOCGBIT(EV_FF, (FF_CNT + 7) / 8)) {
+        ++f->feedback_reads;
+        if (f->fail_ff) return -1;
+        if (f->rumble) set_bit(argument, FF_RUMBLE);
+    } else if (request == EVIOCGEFFECTS) {
+        ++f->feedback_reads;
+        if (f->fail_count) return -1;
+        *(int *)argument = 16;
     } else {
         fprintf(stderr, "Unexpected ioctl %lu\n", request);
         exit(1);
@@ -61,6 +74,7 @@ int main(void)
     fixture f = {0};
     gp_device expected;
     gp_snapshot state;
+    gp_feedback feedback;
     f.device.bus = 5; f.device.vendor = 0x054c; f.device.product = 0x0268;
     strcpy(f.device.name, "Fixture controller");
     strcpy(f.device.unique, "02:00:00:00:00:01");
@@ -87,6 +101,20 @@ int main(void)
     expected = f.device;
     f.fail_axis = true;
     CHECK(gp_linux_read_state(fake_ioctl, &f, &expected, &state) == GP_SNAPSHOT_IO);
+    CHECK(gp_linux_read_feedback(fake_ioctl, &f, &feedback) == GP_SNAPSHOT_OK);
+    CHECK(feedback.rumble == GP_RUMBLE_NOT_REPORTED && feedback.effects == 0 && f.feedback_reads == 1);
+    f.ff = f.rumble = true;
+    CHECK(gp_linux_read_feedback(fake_ioctl, &f, &feedback) == GP_SNAPSHOT_OK);
+    CHECK(feedback.rumble == GP_RUMBLE_SUPPORTED && feedback.effects == 16);
+    f.fail_count = true;
+    CHECK(gp_linux_read_feedback(fake_ioctl, &f, &feedback) == GP_SNAPSHOT_OK);
+    CHECK(feedback.rumble == GP_RUMBLE_SUPPORTED && feedback.effects == -1);
+    f.fail_ff = true;
+    CHECK(gp_linux_read_feedback(fake_ioctl, &f, &feedback) == GP_SNAPSHOT_IO);
+    CHECK(feedback.rumble == GP_RUMBLE_UNKNOWN && feedback.effects == -1);
+    f.fail_ff = f.rumble = f.fail_count = false;
+    CHECK(gp_linux_read_feedback(fake_ioctl, &f, &feedback) == GP_SNAPSHOT_OK);
+    CHECK(feedback.rumble == GP_RUMBLE_NOT_REPORTED && feedback.effects == 16);
     puts("Injected Linux snapshot tests passed");
     return 0;
 }

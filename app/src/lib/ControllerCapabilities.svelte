@@ -35,7 +35,10 @@
     {#if caps.batteryPresent}<p>Charge status: {caps.charge}</p>{/if}
     <h2>LEDs</h2>
     <p>{caps.ledCount} readable LED entries detected. Player assignment and LED writes are not enabled.</p>
-    <p>Rumble and other feedback have not been verified.</p>
+    <h2>Force feedback</h2>
+    <p>{caps.rumble === "advertised" ? "Rumble advertised by selected input interface" : caps.rumble === "not-reported" ? "Rumble not reported by selected input interface" : "Rumble capability unavailable"}</p>
+    <p>Effect slots: {caps.effectSlots === null ? "unknown" : caps.effectSlots}</p>
+    <p>Read-only capability detection; physical vibration and write permission are not verified.</p>
   {:else}<p>Reading selected controller capabilities…</p>{/if}
 </section>
 <svelte:window on:keydown={back} />

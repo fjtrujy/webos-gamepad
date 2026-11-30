@@ -144,6 +144,10 @@ arrow/Tab traversal, opener restoration and editable-field handling.
 Native profile import now validates both interchange formats against
 selected snapshot, requires explicit preview replacement and separate
 save; suggested player is not applied. 62 contracts and browser test pass.
+API v6 read-only force-feedback detection adds advertised/not-reported/
+unknown rumble and effect slots from verified evdev. Fixed busy menu
+focus regression; 14 native, 62 contract, 24 browser tests and Linux
+ioctl sanitizer/ARM package pass. No physical writes.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

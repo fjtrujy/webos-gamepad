@@ -18,6 +18,29 @@ static bool bit(const unsigned char *bitmap, unsigned code)
     return (bitmap[code / 8u] & (1u << (code % 8u))) != 0;
 }
 
+gp_snapshot_result gp_linux_read_feedback(gp_ioctl_fn control, void *context, gp_feedback *out)
+{
+    unsigned char types[BYTES_FOR_BITS(EV_CNT)] = {0};
+    unsigned char effects[BYTES_FOR_BITS(FF_CNT)] = {0};
+    int count = -1;
+    if (!out) return GP_SNAPSHOT_INVALID;
+    *out = (gp_feedback){GP_RUMBLE_UNKNOWN, -1};
+    if (!control) return GP_SNAPSHOT_INVALID;
+    if (control(context, EVIOCGBIT(0, sizeof(types)), types) < 0)
+        return GP_SNAPSHOT_IO;
+    if (!bit(types, EV_FF)) {
+        out->rumble = GP_RUMBLE_NOT_REPORTED;
+        out->effects = 0;
+        return GP_SNAPSHOT_OK;
+    }
+    if (control(context, EVIOCGBIT(EV_FF, sizeof(effects)), effects) < 0)
+        return GP_SNAPSHOT_IO;
+    out->rumble = bit(effects, FF_RUMBLE) ? GP_RUMBLE_SUPPORTED : GP_RUMBLE_NOT_REPORTED;
+    if (control(context, EVIOCGEFFECTS, &count) >= 0 && count >= 0)
+        out->effects = count;
+    return GP_SNAPSHOT_OK;
+}
+
 static bool event_name_valid(const char *event)
 {
     size_t i;

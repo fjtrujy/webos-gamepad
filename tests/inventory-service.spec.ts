@@ -16,7 +16,7 @@ function setup(run: Parameters<typeof registerInventoryService>[1],
 test("service exposes only health and read-only inventory", async () => {
   const { handlers, request } = setup(done => done(null, '{"returnValue":true,"devices":[]}'));
   expect(Object.keys(handlers).sort()).toEqual(["ds3/inspect", "health", "input/capabilities", "input/list", "input/observe", "input/snapshot"]);
-  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 5, readOnly: true });
+  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 6, readOnly: true });
   expect(await request("input/list", { subscribe: false })).toEqual({ returnValue: true, devices: [] });
 });
 
@@ -112,7 +112,7 @@ test("DS3 inspection accepts only the manager's selected USB DS3 and never enabl
 test("capability metadata is bounded, read-only and restricted to a selected controller", async () => {
   const payload = { event: "event7", bus: 3, vendor: 0x054c, product: 0x0268, version: 1,
     name: "Controller", unique: "", physical: "", sysfs: "/devices/fixture/input/input7" };
-  const result = { returnValue: true, batteryPresent: true, capacity: 67, charge: "charging", ledCount: 4, writeEnabled: false };
+  const result = { returnValue: true, batteryPresent: true, capacity: 67, charge: "charging", ledCount: 4, rumble: "advertised", effectSlots: 16, writeEnabled: false };
   const calls: string[][] = [];
   const { request } = setup(() => {}, (args, done) => {
     calls.push(args);
@@ -125,7 +125,8 @@ test("capability metadata is bounded, read-only and restricted to a selected con
   expect(await request("input/capabilities", payload)).toEqual(result);
   expect(calls[0][0]).toBe("--capabilities");
   for (const invalid of [{ capacity: 101 }, { capacity: -1 }, { batteryPresent: false },
-    { charge: ["charging"] }, { ledCount: 257 }, { writeEnabled: true }]) {
+    { charge: ["charging"] }, { ledCount: 257 }, { rumble: "unknown" },
+    { rumble: "yes" }, { effectSlots: -1 }, { effectSlots: 1.5 }, { writeEnabled: true }]) {
     const malformed = setup(() => {}, (_args, done) => done(null, JSON.stringify({ ...result, ...invalid })));
     expect(await malformed.request("input/capabilities", payload)).toMatchObject({ errorCode: 4 });
   }

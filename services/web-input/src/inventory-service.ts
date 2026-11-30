@@ -34,7 +34,7 @@ function snapshotArgs(payload: Record<string, unknown> | undefined): string[] | 
 export function registerInventoryService(service: InventoryRegistrar, run: RunInventory, sample: RunSnapshot): void {
   let busy = false;
   service.register("health", message => {
-    message.respond({ returnValue: true, apiVersion: 5, readOnly: true });
+    message.respond({ returnValue: true, apiVersion: 6, readOnly: true });
   });
 
   function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe"): void {
@@ -80,7 +80,12 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
             typeof result.charge !== "string" ||
             ["unknown", "charging", "discharging", "full", "not-charging"].indexOf(result.charge) < 0 ||
             (!result.batteryPresent && (result.capacity !== null || result.charge !== "unknown")) ||
-            !isU16(result.ledCount) || result.ledCount > 256 || result.writeEnabled !== false :
+            !isU16(result.ledCount) || result.ledCount > 256 ||
+            typeof result.rumble !== "string" ||
+            ["unknown", "not-reported", "advertised"].indexOf(result.rumble) < 0 ||
+            !(result.effectSlots === null || (typeof result.effectSlots === "number" &&
+              result.effectSlots >= 0 && result.effectSlots <= 2147483647 && Math.floor(result.effectSlots) === result.effectSlots)) ||
+            (result.rumble === "unknown" && result.effectSlots !== null) || result.writeEnabled !== false :
             !Array.isArray(result.devices) || result.devices.length > 64)
           throw new Error("Invalid native result");
       } catch (_) {

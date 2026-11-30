@@ -300,3 +300,9 @@ driver operations and real TV browser/service execution remain pending.
   and disconnect reset. 60 contract and 22 browser tests, 14 native
   macOS tests, ARM IPK/SDK validation passed. Feedback simulation
   excluded from the production package.
+
+- Remote navigation, explicit profile import and read-only evdev
+  feedback capability reporting validated. 14 macOS native tests,
+  62 contracts, 24 browser tests, Linux injected ioctl sanitizer and
+  ARM IPK/SDK checks pass. Actual remote and feedback hardware remain
+  unverified. A busy-menu focus regression was fixed and retested.

@@ -99,6 +99,12 @@ int main(int argc, char **argv)
             gp_linux_snapshot(&devices[i], &state);
         if (sampled != GP_SNAPSHOT_OK)
             return report_error(sampled);
+        if (capabilities) {
+            gp_snapshot_result feedback = gp_linux_feedback(&devices[i], &caps.feedback);
+            if (feedback == GP_SNAPSHOT_GONE) return report_error(feedback);
+            /* Preserve independently verified battery/LED data if evdev
+             * capability inspection is unsupported or inaccessible. */
+        }
         /* Discard samples if the kernel's instance changed during the read.
          * Never interpret the sysfs string as a caller-controlled pathname. */
         if (load_inventory(devices, &count) != GP_OK)

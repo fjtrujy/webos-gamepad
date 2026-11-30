@@ -668,4 +668,18 @@ validation remain pending; do not install without explicit approval.
   imports preserve existing axes. User can save each mapping separately.
 - 62 contract tests and focused browser import regression passed.
 
+### Offline read-only force-feedback capability inspection
+
+- API v6 adds advertised/not-reported/unknown rumble status and
+  optional effect capacity using verified read-only evdev FD and
+  EVIOCGBIT/EVIOCGEFFECTS queries. No effect upload or write.
+- Independently verified battery/LED data remains available if
+  feedback metadata cannot be read; changed instances are rejected.
+  Injected Linux ioctl fixture distinguishes missing support,
+  advertised support and inaccessible capabilities under sanitizers.
+- Full browser regression exposed busy connection menu losing focus;
+  fixed by retaining focused aria-disabled controls during work.
+  14 native macOS, 62 contract and 24 browser tests pass, clean
+  typecheck and ARM IPK/SDK verification. Physical motors untested.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

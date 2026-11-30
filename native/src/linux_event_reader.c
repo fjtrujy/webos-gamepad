@@ -1,5 +1,6 @@
 #define _XOPEN_SOURCE 700
 #include "event_reader_internal.h"
+#include "gamepad/feedback.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -163,6 +164,23 @@ bool gp_linux_event_snapshot(const gp_linux_event_reader *r, gp_snapshot *out)
     return r && gp_event_stream_snapshot(&r->stream, out);
 }
 
+gp_snapshot_result gp_linux_feedback(const gp_device *device, gp_feedback *out)
+{
+    gp_linux_event_reader *r = NULL;
+    gp_snapshot_result result;
+    gp_feedback fresh = {GP_RUMBLE_UNKNOWN, -1};
+    if (!out) return GP_SNAPSHOT_INVALID;
+    *out = fresh;
+    result = gp_linux_event_open(device, &r);
+    if (result != GP_SNAPSHOT_OK) return result;
+    if (!same_node(r)) result = GP_SNAPSHOT_GONE;
+    else result = gp_linux_read_feedback(control, r, &fresh);
+    if (!same_node(r) || !fresh_candidate(device)) result = GP_SNAPSHOT_GONE;
+    gp_linux_event_close(r);
+    if (result == GP_SNAPSHOT_OK) *out = fresh;
+    return result;
+}
+
 void gp_linux_event_close(gp_linux_event_reader *r)
 {
     if (r) {
@@ -187,4 +205,11 @@ bool gp_linux_event_snapshot(const gp_linux_event_reader *r, gp_snapshot *out)
     (void)r; (void)out; return false;
 }
 void gp_linux_event_close(gp_linux_event_reader *r) { (void)r; }
+gp_snapshot_result gp_linux_feedback(const gp_device *device, gp_feedback *out)
+{
+    (void)device;
+    if (!out) return GP_SNAPSHOT_INVALID;
+    *out = (gp_feedback){GP_RUMBLE_UNKNOWN, -1};
+    return GP_SNAPSHOT_UNSUPPORTED;
+}
 #endif

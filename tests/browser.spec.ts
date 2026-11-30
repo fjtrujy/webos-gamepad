@@ -291,12 +291,17 @@ test("read-only capability screen reports battery and LEDs or unavailable metada
   await expect(screen.getByText("67%", { exact: true })).toBeVisible();
   await expect(screen.getByText("Charge status: charging")).toBeVisible();
   await expect(screen.getByText(/4 readable LED entries detected/)).toBeVisible();
+  await expect(screen.getByText("Rumble capability unavailable")).toBeVisible();
   await screen.getByRole("button", { name: "Refresh" }).click();
   await expect(screen.getByText("67%", { exact: true })).toBeVisible();
   await page.goto("/?scenario=mixed");
   await page.getByRole("group", { name: "Native Fixture XInput USB" }).getByRole("button", { name: "Capabilities" }).click();
   await expect(screen.getByText("No owned battery metadata found")).toBeVisible();
   await expect(screen.getByText(/0 readable LED entries detected/)).toBeVisible();
+  await screen.getByRole("button",{name:"Back to devices"}).click();
+  await page.getByRole("group",{name:"Native Fixture DS4"}).getByRole("button",{name:"Capabilities"}).click();
+  await expect(screen.getByText("Rumble advertised by selected input interface")).toBeVisible();
+  await expect(screen.getByText("Effect slots: 16")).toBeVisible();
 });
 
 test("DS3 simulated activation is explicit and distinguishes input from command success", async ({ page }) => {

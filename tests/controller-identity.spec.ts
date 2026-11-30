@@ -113,9 +113,11 @@ test("controller capability metadata distinguishes absent data and real zero cap
   const ds4 = await manager.readCapabilities(inputs[0]);
   const xbox = await manager.readCapabilities(inputs[2]);
   expect(ds4).toMatchObject({ batteryPresent: true, capacity: 84, writeEnabled: false });
-  expect(xbox).toEqual({ batteryPresent: false, capacity: null, charge: "unknown", ledCount: 0, writeEnabled: false });
+  expect(xbox).toEqual({ batteryPresent: false, capacity: null, charge: "unknown", ledCount: 0, rumble: "unknown", effectSlots: null, writeEnabled: false });
   expect(validCapabilities({ ...ds4, capacity: 0 })).toBe(true);
   expect(validCapabilities({ ...xbox, capacity: 0 })).toBe(false);
   expect(validCapabilities({ ...ds4, ledCount: -1 })).toBe(false);
+  expect(ds4).toMatchObject({rumble:"advertised",effectSlots:16});
+  expect(validCapabilities({...ds4,rumble:"unknown"})).toBe(false);
   await expect(manager.readCapabilities({ ...inputs[0], event: "event99" })).rejects.toBeDefined();
 });
