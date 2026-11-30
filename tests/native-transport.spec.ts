@@ -1,0 +1,49 @@
+import {test,expect} from "@playwright/test";
+import {runNative,type NativeExec} from "../services/web-input/src/native-transport";
+
+const args=["--observe","event6","3","1118","654","272","Controller","","usb","/devices/test"];
+const failed=(code:number|string)=>Object.assign(new Error("fixture"),{code});
+async function fixture(request:string[],brokerError:Error|null,localError:Error|null=null) {
+  const calls:{name:string,args:string[]}[]=[];
+  const execute:NativeExec=(name,parameters,done)=>{
+    calls.push({name,args:parameters.slice()});
+    const broker=name==="gamepad-broker-client";
+    done(broker?brokerError:localError,broker?"broker":"local");
+  };
+  const result=await new Promise<{error:Error|null,output:string}>(resolve=>runNative(execute,request,(error,output)=>resolve({error,output})));
+  return {calls,result};
+}
+test("passive native operations use broker, but inventory and USB operations remain local",async()=>{
+  for(const op of ["--snapshot","--observe","--capabilities"]){
+    const req=[op,...args.slice(1)];
+    const f=await fixture(req,null);
+    expect(f.calls).toEqual([{name:"gamepad-broker-client",args:req}]);
+    expect(f.result).toEqual({error:null,output:"broker"});
+  }
+  for(const req of [[],["--ds3-inspect",...args.slice(1)],["--xinput-inspect",...args.slice(1)],["--xinput-activate",...args.slice(1),"token"]]){
+    const f=await fixture(req,null);
+    expect(f.calls).toEqual([{name:"gamepad-inventory",args:req}]);
+  }
+});
+test("only explicit missing-listener status falls back to local",async()=>{
+  const f=await fixture(args,failed(3));
+  expect(f.calls.map(c=>c.name)).toEqual(["gamepad-broker-client","gamepad-inventory"]);
+  expect(f.result).toEqual({error:null,output:"local"});
+  for(const code of [1,2,"3","ENOENT","EACCES","ETIMEDOUT"]){
+    const g=await fixture(args,failed(code));
+    expect(g.calls.map(c=>c.name)).toEqual(["gamepad-broker-client"]);
+    expect(g.result.error).toMatchObject({code});
+    expect(g.result.output).toBe("");
+  }
+});
+test("fallback spawn failure is delivered without a second attempt",async()=>{
+  const calls:string[]=[];
+  const exec:NativeExec=(name,_,done)=>{
+    calls.push(name);
+    if(name==="gamepad-inventory")throw Error("spawn failure");
+    done(failed(3),"");
+  };
+  const result=await new Promise<Error|null>(resolve=>runNative(exec,args,error=>resolve(error)));
+  expect(result?.message).toBe("spawn failure");
+  expect(calls).toEqual(["gamepad-broker-client","gamepad-inventory"]);
+});

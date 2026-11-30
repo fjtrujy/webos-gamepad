@@ -9,11 +9,15 @@ mkdir -p "$output"
 docker run --rm --platform linux/arm64 --entrypoint sh \
     -v "$root:/src:ro" -v "$output:/out" "$image" -c '
     set -eu
-    cmake -S /src -B /tmp/build -DBUILD_TESTING=OFF -DGAMEPAD_REQUIRE_EVDEV=ON -DGAMEPAD_BUILD_EXAMPLES=ON \
+    cmake -S /src -B /tmp/build -DBUILD_TESTING=OFF -DGAMEPAD_REQUIRE_EVDEV=ON -DGAMEPAD_BUILD_EXAMPLES=ON -DGAMEPAD_BUILD_BROKER=ON \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE="$WEBOS_SDK/share/buildroot/toolchainfile.cmake"
     cmake --build /tmp/build --parallel
     sh /src/scripts/verify-webos-elf.sh /tmp/build/gamepad-inventory
+    sh /src/scripts/verify-webos-elf.sh /tmp/build/gamepad-broker --allow-librt
+    sh /src/scripts/verify-webos-elf.sh /tmp/build/gamepad-broker-client --allow-librt
+    cp /tmp/build/gamepad-broker /out/gamepad-broker
+    cp /tmp/build/gamepad-broker-client /out/gamepad-broker-client
     sh /src/scripts/verify-webos-elf.sh /tmp/build/gamepad-monitor --allow-librt
     sh /src/scripts/verify-webos-elf.sh /tmp/build/gamepad-four-player
     cmake --install /tmp/build --prefix /tmp/sdk

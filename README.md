@@ -32,7 +32,9 @@ Chromium 53 execution and controller acceptance tests are still pending.
 
 GitHub Actions' **Build and test gamepad manager** workflow runs host
 tests and produces an artifact named `webos-gamepad-ipk-<commit>`, containing
-the IPK, SHA256SUMS, BUILD_COMMIT and BUILD_TOOLS. It does not publish releases.
+the IPK, native SDK, separate experimental passive broker, SHA256SUMS,
+BUILD_COMMIT and BUILD_TOOLS. It does not publish releases. The broker is
+not installed by the IPK; see [broker pilot](docs/input-broker.md).
 
 On a Docker-capable ARM64 host, reproduce the committed-HEAD artifact locally:
 

@@ -1010,3 +1010,15 @@ Record progress here after each milestone, including failures and their causes, 
   deployed because TV SSH stopped responding before transfer. Next run
   temporary passive pilot on TV, then connect LS2; privileged startup and
   broker-owned XInput consent/ledger are later gates.
+
+- Offline LS2 integration: separate 13 KiB client-only ARM binary packaged
+  in the IPK; passive selected operations use the broker, and only explicit
+  missing-listener status falls back to unprivileged local access. USB
+  operations are not forwarded. Actual client in disposable Linux chroot
+  passed authentication and stale/forbidden selection tests; socket wire
+  regression covers spoofed non-root listener, timeout and malformed frames.
+  Linux 23/23, contracts 87/87, browser 33/33, eight ARM ELF gates and IPK
+  smoke passed. CI artifact now includes separate checksum-covered broker;
+  no automatic installation/startup. TV remains unavailable by user report.
+  Next: temporary passive pilot and actual LS2 calls, then broker-owned
+  XInput consent/ledger and separately authorized privileged lifecycle.

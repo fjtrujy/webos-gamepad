@@ -78,6 +78,7 @@ jobs:
           path: |
             build/ci/${{ github.sha }}/com.fjtrujy.webosgamepad_*.ipk
             build/ci/${{ github.sha }}/webos-gamepad-native-sdk.tar.gz
+            build/ci/${{ github.sha }}/gamepad-broker
             build/ci/${{ github.sha }}/SHA256SUMS
             build/ci/${{ github.sha }}/BUILD_COMMIT
             build/ci/${{ github.sha }}/BUILD_TOOLS

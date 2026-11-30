@@ -41,7 +41,7 @@ for (const name of legacy) {
   check(!/Simulation mode|Pairing rejected or failed|02:00:00:00:00:0|Simulate unplug and PS|Simulated feature reports|ds3-reconnect|DS3 activation simulation|Simulated activation result uncertain|Simulate DS3 activation|ds3-inactive|Reconnect policy simulation|Simulate reconnect policy|Run reconnect simulation|Feedback simulation lab|Simulate controller feedback|Start simulated rumble|DS3 host transaction simulation|Simulate DS3 host transaction|Fixture XInput clone|xinput-inactive|Simulate XInput initialization/.test(code),
     "Mock data leaked into production");
 }
-const serviceFiles = ["index.js", "inventory-service.js", "package.json", "services.json"];
+const serviceFiles = ["index.js", "inventory-service.js", "native-transport.js", "package.json", "services.json"];
 for (const name of serviceFiles.filter(name => name.endsWith(".js"))) {
   const code = extract(serviceDir + name).toString();
   parse(code, { ecmaVersion: 5 });
@@ -57,6 +57,15 @@ check(native.length >= 52 && native.readUInt32BE(0) === 0x7f454c46 &&
 const verbose = tar(["-tvzf", "-"]).toString().split("\n");
 check(verbose.some(line => line.endsWith(nativePath) && /^-rwx/.test(line)),
   "Packaged native helper is not executable");
+const clientPath = serviceDir + "gamepad-broker-client";
+const client = extract(clientPath);
+check(client.length >= 52 && client.readUInt32BE(0) === 0x7f454c46 &&
+  client[4] === 1 && client[5] === 1 && client.readUInt16LE(18) === 40 &&
+  (client.readUInt32LE(36) & 0xff000600) === 0x05000200,
+  "Packaged broker client is not ARM EABI5 soft-float");
+check(verbose.some(line => line.endsWith(clientPath) && /^-rwx/.test(line)),
+  "Packaged broker client is not executable");
+check(!files.some(name => /(^|\/)gamepad-broker$/.test(name)), "Privileged broker leaked into application IPK");
 check(readFileSync(file).length > 0, "Empty IPK");
 
 // Execute the extracted service using a fake LS2 registrar and a host-side
@@ -91,6 +100,20 @@ case "$1" in
 esac
 `);
   chmodSync(fixture, 0o755);
+  // The broker transport is tested with a separate executable. With no
+  // listener (exit 3), the previous unprivileged helper remains usable.
+  const brokerFixture=join(smokeDir,"gamepad-broker-client");
+  writeFileSync(brokerFixture,`#!/bin/sh
+case "$1" in
+  --snapshot)
+    [ "$#" = 10 ] && [ "$2" = event6 ] && [ "$3" = 3 ] && [ "$4" = 1118 ] && [ "$5" = 654 ] || exit 1
+    echo '{"returnValue":true,"buttons":[{"code":304,"pressed":true}],"axes":[]}' ;;
+  --capabilities) exit 1 ;;
+  --observe) exit 3 ;;
+  *) exit 2 ;;
+esac
+`);
+  chmodSync(brokerFixture,0o755);
   execFileSync(process.execPath, ["-e", `
     const assert = require("node:assert/strict");
     require("./index.js");
@@ -101,7 +124,7 @@ esac
       assert.equal(result.errorCode, 6);
     } });
     let responses = 0;
-    process.on("exit", () => assert.equal(responses, 7));
+    process.on("exit", () => assert.equal(responses, 9));
     service.handlers["input/list"]({ sender: "com.fjtrujy.webosgamepad", payload: {}, respond(result) {
       assert.deepEqual(result, { returnValue: true, devices: [{ name: "Fixture gamepad" }] });
       responses++;
@@ -124,6 +147,9 @@ esac
           assert.deepEqual(await request("xinput/initialize",consent),{returnValue:true,status:"transferred"});responses++;
           assert.equal((await request("xinput/initialize",consent)).errorCode,7);responses++;
           console.log("Extracted service verified XInput consent, fixed arguments and replay rejection");
+          assert.deepEqual(await request("input/snapshot",selected),{returnValue:true,buttons:[{code:304,pressed:true}],axes:[]});responses++;
+          assert.equal((await request("input/capabilities",selected)).errorCode,3);responses++;
+          console.log("Extracted service verified broker success, missing-listener fallback and fail-closed errors");
         })().catch(error=>{console.error(error);process.exitCode=1;});
       } });
     } });

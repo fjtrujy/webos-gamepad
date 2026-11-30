@@ -25,10 +25,13 @@ docker run --rm -i --platform linux/arm64 --entrypoint sh \
     cmake -S . -B /tmp/native -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Debug
     cmake --build /tmp/native --parallel
     ctest --test-dir /tmp/native --output-on-failure
-    cmake -S . -B /tmp/arm -DBUILD_TESTING=OFF -DGAMEPAD_REQUIRE_EVDEV=ON -DGAMEPAD_BUILD_EXAMPLES=ON -DCMAKE_BUILD_TYPE=Release \
+    cmake -S . -B /tmp/arm -DBUILD_TESTING=OFF -DGAMEPAD_REQUIRE_EVDEV=ON -DGAMEPAD_BUILD_EXAMPLES=ON -DGAMEPAD_BUILD_BROKER=ON -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE="$WEBOS_SDK/share/buildroot/toolchainfile.cmake"
     cmake --build /tmp/arm --parallel
     sh scripts/verify-webos-elf.sh /tmp/arm/gamepad-inventory
+    sh scripts/verify-webos-elf.sh /tmp/arm/gamepad-broker --allow-librt
+    sh scripts/verify-webos-elf.sh /tmp/arm/gamepad-broker-client --allow-librt
+    cp /tmp/arm/gamepad-broker /out/gamepad-broker
     sh scripts/verify-webos-elf.sh /tmp/arm/gamepad-monitor --allow-librt
     sh scripts/verify-webos-elf.sh /tmp/arm/gamepad-four-player
     cmake --install /tmp/arm --prefix /tmp/sdk
@@ -40,7 +43,7 @@ docker run --rm -i --platform linux/arm64 --entrypoint sh \
     sh scripts/verify-webos-elf.sh /tmp/client/gamepad-monitor --allow-librt
     sh scripts/verify-webos-elf.sh /tmp/client/gamepad-four-player
     tar -C /tmp/sdk -czf /out/webos-gamepad-native-sdk.tar.gz .
-    WEBOS_NATIVE_BINARY=/tmp/arm/gamepad-inventory npm run package
+    WEBOS_NATIVE_BINARY=/tmp/arm/gamepad-inventory WEBOS_BROKER_CLIENT_BINARY=/tmp/arm/gamepad-broker-client npm run package
     ipk=$(node -p "const a=require(\"./dist/app/appinfo.json\"); a.id+\"_\"+a.version+\"_all.ipk\"")
     cp "dist/$ipk" "/out/$ipk"
     printf "%s\n" "$BUILD_COMMIT" > /out/BUILD_COMMIT
@@ -51,7 +54,7 @@ docker run --rm -i --platform linux/arm64 --entrypoint sh \
         arm-webos-linux-gnueabi-gcc --version | head -1
     } > /out/BUILD_TOOLS
     cd /out
-    sha256sum "$ipk" webos-gamepad-native-sdk.tar.gz > SHA256SUMS
+    sha256sum "$ipk" webos-gamepad-native-sdk.tar.gz gamepad-broker > SHA256SUMS
     sha256sum -c SHA256SUMS
     ' < "$archive"
 printf 'Verified IPK and provenance: %s\n' "$output"

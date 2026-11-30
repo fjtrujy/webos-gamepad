@@ -5,6 +5,8 @@
 #define GP_BROKER_MAX_REQUEST 2048
 #define GP_BROKER_MAX_RESPONSE (256*1024)
 #define GP_BROKER_MAX_ARGS 11
+/* Fixed versioned endpoint for the packaged unprivileged client. */
+#define GP_BROKER_PILOT_NAME "wgp-pilot-7767700000000001"
 /* Wire format: NUL-separated arguments, final NUL, no argv[0].
  * Empty frame = inventory. Only passive selected operations. */
 bool gp_broker_parse(char *data,size_t size,char **argv,int *argc);

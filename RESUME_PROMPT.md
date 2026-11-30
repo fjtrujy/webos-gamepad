@@ -308,3 +308,14 @@ transfer, so no root pilot executed or files copied. Next verify actual
 service UID/GID and namespaces, transfer temporary checksum-verified binary,
 run passive probe and remove. Actual LS2 integration and USB activation
 not implemented in broker; no persistent startup or access policy changes.
+
+Offline progress: LS2 passive routing integrated. Separate client-only
+binary in IPK, fixed versioned abstract socket wgp-pilot-7767700000000001;
+broker root peer and dedicated service jail/UID/GID checked. Only exit 3
+(no listener) falls back to local unprivileged helper; USB operations stay
+local. Separate CI broker artifact with SHA-256; no privileged binary in IPK.
+Actual client in disposable Linux chroot and wire/authentication tests pass;
+23 Linux sanitizer, 87 contracts, 33 browser, eight ARM ELF checks and
+extracted IPK smoke passed. User cannot access TV for hours; no SSH or
+deployment attempted. Next temporary TV passive pilot and verify LS2
+connectivity, then broker-owned XInput consent and volatile ledger.
