@@ -102,6 +102,10 @@ mapping, installed SDK and sample client now implemented. macOS CTest
 9/9, 1M raw and 400K mapped multiplayer frames, Linux sanitizer tests
 and ARM SDK consumer verification pass. UI still samples, native game
 profile export and actual evdev runtime pending.
+Native DS3 prepare-restore validates a backup and selected identity/host,
+requires explicit ordinary commit and a fresh backup, rejects blank
+restore targets and never auto-rolls back. CTest 10/10, Linux sanitizer
+restore and ARM SDK checks pass. No physical write/restore UI.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

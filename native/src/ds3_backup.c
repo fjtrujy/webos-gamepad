@@ -57,6 +57,27 @@ bool gp_ds3_backup_decode(const uint8_t *data, size_t size, gp_ds3_pair_plan *pl
     return true;
 }
 
+gp_ds3_result gp_ds3_prepare_restore(const gp_ds3_io *io,
+    const uint8_t *record, size_t size, gp_ds3_pair_plan *plan)
+{
+    gp_ds3_pair_plan saved, current;
+    gp_ds3_result result;
+    if (!plan) return GP_DS3_INVALID;
+    memset(plan, 0, sizeof(*plan));
+    if (!gp_ds3_backup_decode(record, size, &saved) ||
+        !gp_bt_address_valid(&saved.previous_host) ||
+        !memcmp(saved.previous_host.bytes, saved.controller.bytes, 6))
+        return GP_DS3_INVALID;
+    result = gp_ds3_prepare(io, &saved.previous_host, &current);
+    if (result != GP_DS3_OK) return result;
+    if (memcmp(current.controller.bytes, saved.controller.bytes, 6) ||
+        (memcmp(current.previous_host.bytes, saved.target_host.bytes, 6) &&
+         memcmp(current.previous_host.bytes, saved.previous_host.bytes, 6)))
+        return GP_DS3_CHANGED;
+    *plan = current;
+    return GP_DS3_OK;
+}
+
 static bool write_all(int fd, const uint8_t *data, size_t size)
 {
     while (size) {

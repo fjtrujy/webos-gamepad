@@ -67,3 +67,15 @@ one attempt it samples up to eight times and distinguishes changed input
 from an uncertain command, no input changes, cancellation or identity/
 capability change. No automatic write retry or real transport is provided.
 Only the mock app exposes the simulation; production excludes its UI.
+
+The C transaction library also supports explicit restoration from a
+validated backup record via `gp_ds3_prepare_restore`. It re-inspects
+the selected controller and accepts only the recorded target host or
+the already-restored previous host. A different controller/third host
+rejects the plan. Blank, broadcast or self-host backups are evidence
+only, not writable targets. Restoration uses the same confirmed
+transaction, creates a new backup of the current host and verifies
+readback. Already restored is a confirmed no-op. No automatic rollback
+or retry is attempted after uncertainty. An injected feature-report
+fixture tests the complete pairing/restore round-trip and failure
+paths; physical USB report behavior and restoration UI remain pending.

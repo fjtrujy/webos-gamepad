@@ -519,4 +519,17 @@ validation remain pending; do not install without explicit approval.
   and client smoke remain libc-only. Actual TV stream/LS2 integration
   and real latency still pending. No TV access.
 
+### Offline DS3 backup restoration
+
+- Added native prepare-restore operation for a validated backup, requiring
+  exact selected controller and current host equal to recorded target
+  or already-restored previous host. Blank/broadcast/self-host targets
+  remain non-writable evidence.
+- Restore uses normal explicit confirmation, new durable backup,
+  revalidation, one report attempt and readback. Simulated complete
+  round trip, uncertain-write recovery, changed identity/host, failed
+  backup, corrupt record and already-restored no-op tested.
+- macOS CTest 10/10, Linux ASan/UBSan restore fixture and ARM SDK
+  cross-build pass. No physical restore adapter, UI or TV access.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

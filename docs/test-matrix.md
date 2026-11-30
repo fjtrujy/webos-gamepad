@@ -254,3 +254,11 @@ driver operations and real TV browser/service execution remain pending.
   helper, monitor and external client cross-link/ELF checks pass;
   SDK archive is included in development CI. No continuous LS2 API or
   physical device testing.
+
+## DS3 backup restoration (offline)
+
+- macOS CTest 10/10, Linux sanitizer restore fixture and ARM SDK
+  cross-build passed. Injected USB report transaction tests pair,
+  backup, confirmed restore, uncertainty after unplug, changed host,
+  changed controller, corrupt record, backup failure and no-op restore.
+- No production hardware write or restore UI.
