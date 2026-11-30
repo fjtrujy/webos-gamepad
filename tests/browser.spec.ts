@@ -297,6 +297,15 @@ test("controller button mappings preview, reject conflicts and persist independe
   await expect(mapping.getByTestId("logical-right-analog-trigger")).toHaveAttribute("data-state","unmapped");
   await mapping.getByRole("button",{name:"Export complete native profile"}).click();
   await expect(mapping.getByRole("textbox",{name:"Complete native profile"})).toHaveValue(/^WGP-PAD-1\n02:00:00:00:00:01\/5\/1356\/616\/\d+\/304,305\nP 0\nB 0 304\nB 1 305\nA 0 0 0 255 128 0 0\nA 4 3 0 255 0 0 0\nEND\n$/);
+  await mapping.getByRole("button",{name:"Save axis assignments"}).click();
+  await expect(mapping.getByText("Axis assignments saved")).toBeVisible();
+  await page.reload();
+  await open();
+  await mapping.getByRole("button",{name:"Configure native axis profile"}).click();
+  await expect(mapping.getByText("Saved axis assignments loaded")).toBeVisible();
+  await expect(mapping.getByTestId("logical-left-analog-trigger")).toHaveAttribute("data-state","mapped");
+  await mapping.getByRole("button",{name:"Remove saved axis assignments"}).click();
+  await expect(mapping.getByText("Saved axis assignments removed")).toBeVisible();
   await mapping.getByRole("button", { name: "Remove saved button mapping" }).click();
   await expect(mapping.getByText("Saved button mapping removed")).toBeVisible();
   await page.goto("/?scenario=usb");

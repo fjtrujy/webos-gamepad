@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons, MAPPING_KEY, exportButtonProfile } from "../app/src/lib/button-mapping";
 import { readFileSync } from "node:fs";
+import { axisProfileKey, loadAxisProfiles, saveAxisProfile, AXIS_PROFILE_KEY } from "../app/src/lib/axis-profiles";
 import { assignNativeAxis, exportControllerProfile, logicalAxisValue } from "../app/src/lib/controller-profile";
 import type { NativeInput } from "../app/src/lib/management";
 import type { InputSnapshot } from "../app/src/lib/input-state";
@@ -83,4 +84,25 @@ test("logical preview distinguishes missing axes from neutral and respects calib
   expect(logicalAxisValue(state,axes,1)).toBeUndefined();
   expect(logicalAxisValue({...state,axes:[{...state.axes[0],value:0},state.axes[1]]},axes,0)).toBe(0);
   expect(logicalAxisValue({...state,axes:[{...state.axes[0],maximum:101},state.axes[1]]},axes,0)).toBeUndefined();
+});
+
+test("axis assignments persist only for exact identity and complete capabilities", () => {
+  const state = {...snapshot, axes:[{code:0,value:0,minimum:-100,maximum:100,flat:0},
+    {code:2,value:0,minimum:0,maximum:255,flat:0}]};
+  const key = axisProfileKey(input,input.unique,state,[input])!;
+  const store = storage();
+  const bindings = assignNativeAxis([],0,state.axes[0]);
+  saveAxisProfile(store,key,bindings);
+  expect(loadAxisProfiles(store)).toEqual([{key,bindings}]);
+  expect(axisProfileKey(input,input.unique,{...state,axes:state.axes.slice().reverse()},[input])).toBe(key);
+  expect(axisProfileKey(input,input.unique,{...state,axes:[{...state.axes[0],flat:1},state.axes[1]]},[input])).not.toBe(key);
+  expect(axisProfileKey(input,input.unique,state,[input,{...input,event:"event99"}])).toBeUndefined();
+  expect(axisProfileKey(input,undefined,state,[input])).toBeUndefined();
+  expect(() => saveAxisProfile(store,key,[...bindings,{...bindings[0],role:1}])).toThrow();
+  saveAxisProfile(store,key,[]);
+  expect(loadAxisProfiles(store)).toEqual([]);
+  const corrupt = JSON.stringify({version:1,entries:[{key,bindings:[{...bindings[0],center:100}]}]});
+  store.setItem(AXIS_PROFILE_KEY,corrupt);
+  expect(() => saveAxisProfile(store,key,[])).toThrow();
+  expect(store.getItem(AXIS_PROFILE_KEY)).toBe(corrupt);
 });

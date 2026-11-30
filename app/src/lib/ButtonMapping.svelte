@@ -6,6 +6,7 @@
   import { calibrationKey, loadCalibrations } from "./calibration";
   import { loadProfiles } from "./profiles";
   import ControllerPreview from "./ControllerPreview.svelte";
+  import { axisProfileKey, loadAxisProfiles, saveAxisProfile } from "./axis-profiles";
   import { actions, assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons, exportButtonProfile,
     type Action, type Binding } from "./button-mapping";
   export let input: NativeInput;
@@ -15,6 +16,7 @@
   export let close: () => void;
   const signature = buttonSignature(state);
   const key = mappingKey(input, address, state, alternatives);
+  const axisKey = axisProfileKey(input,address,state,alternatives);
   let selected: Action = "South";
   let bindings: Binding[] = [];
   let message = "";
@@ -24,12 +26,20 @@
   let axisBindings: AxisBinding[] = [];
   let axisRole = 0;
   let showAxes = false;
+  let axisMessage = "";
   try {
     if (key) {
       const saved = loadMappings(window.localStorage).find(entry => entry.key === key);
       if (saved) { bindings = saved.bindings; message = "Saved button mapping loaded"; }
     }
   } catch (failure) { error = errorMessage(failure); }
+  try {
+    if (axisKey) {
+      const saved = loadAxisProfiles(window.localStorage).find(entry => entry.key === axisKey);
+      if (saved) { axisBindings = saved.bindings; axisMessage = "Saved axis assignments loaded"; }
+    }
+  } catch (failure) { error = errorMessage(failure); }
+  $: axisCompatible = !!axisKey && axisKey === axisProfileKey(input,address,state,alternatives);
   $: compatible = !!signature && signature === buttonSignature(state);
   $: mapped = compatible ? mappedButtons(state, bindings) : [];
   function assign(code?: number) {
@@ -62,20 +72,31 @@
     catch (failure) { error = errorMessage(failure); }
   }
   function assignAxis(axis: InputAxis) {
-    if (!key || !compatible) return;
+    if (!key || !compatible || !axisCompatible) return;
     try {
       const id = calibrationKey(input, address, axis.code);
       const saved = axisRole < 4 && id ? loadCalibrations(window.localStorage).entries.find(entry => entry.key === id)?.settings : undefined;
       axisBindings = assignNativeAxis(axisBindings, axisRole, axis, saved);
+      axisMessage = "Unsaved axis assignments";
       completeExport = ""; error = "";
     } catch (failure) { error = errorMessage(failure); }
   }
   function exportComplete() {
-    if (!key || !compatible) return;
+    if (!key || !compatible || !axisCompatible) return;
     completeExport = "";
     try {
       const slot = loadProfiles(window.localStorage).entries.find(entry => entry.address === address)?.slot || 0;
       completeExport = exportControllerProfile(key, bindings, axisBindings, slot, state);
+      error = "";
+    } catch (failure) { error = errorMessage(failure); }
+  }
+  function persistAxes(remove = false) {
+    if (!axisCompatible || !axisKey) return;
+    try {
+      saveAxisProfile(window.localStorage,axisKey,remove ? [] : axisBindings);
+      if (remove) axisBindings = [];
+      completeExport = "";
+      axisMessage = remove ? "Saved axis assignments removed" : "Axis assignments saved";
       error = "";
     } catch (failure) { error = errorMessage(failure); }
   }
@@ -114,7 +135,7 @@
       <button class="focusable" aria-expanded={showAxes} on:click={() => showAxes = !showAxes}>Configure native axis profile</button>
       {#if showAxes}
         <section aria-label="Native axis assignments">
-          <p>Choose explicit axis roles. Stick assignments use saved compatible calibration or default center; triggers use their full range. Axis choices are session-only until exported.</p>
+          <p>Choose explicit axis roles. Stick assignments use saved compatible calibration or default center; triggers use their full range. Save explicitly to retain assignments.</p>
           <div class="buttons">
             {#each axisRoles as role, index}
               <button class="focusable" aria-pressed={axisRole === index} on:click={() => axisRole = index}>
@@ -126,9 +147,14 @@
             {#each state.axes as axis}
               <button class="focusable" on:click={() => assignAxis(axis)}>Assign axis {axisName(axis.code)}</button>
             {/each}
-            <button class="focusable" on:click={() => { axisBindings = axisBindings.filter(b => b.role !== axisRole); completeExport = ""; }}>Release selected axis</button>
+            <button class="focusable" on:click={() => { axisBindings = axisBindings.filter(b => b.role !== axisRole); completeExport = ""; axisMessage = "Unsaved axis assignments"; }}>Release selected axis</button>
           </div>
           <button class="focusable" on:click={exportComplete}>Export complete native profile</button>
+          {#if axisCompatible}
+            <button class="focusable" on:click={() => persistAxes()}>Save axis assignments</button>
+            <button class="focusable" on:click={() => persistAxes(true)}>Remove saved axis assignments</button>
+          {:else}<p>Axis capabilities changed; reopen before saving.</p>{/if}
+          {#if axisMessage}<p>{axisMessage}</p>{/if}
           {#if completeExport}
             <p>Contains the selected controller identity, current mappings, axis calibration and saved logical player reservation. Native games must explicitly apply it.</p>
             <textarea class="focusable" aria-label="Complete native profile" readonly rows="10" value={completeExport} />

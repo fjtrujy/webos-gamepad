@@ -599,4 +599,13 @@ validation remain pending; do not install without explicit approval.
   IPK/SDK verification passed. Physical television layout and
   controller behavior remain unverified.
 
+### Offline persistent axis role assignments
+
+- Independent bounded versioned axis profiles keyed by the exact
+  identity, model, transport, button set and full axis code/range/flat
+  signature. Explicit save, reload and removal; changed capabilities
+  cannot overwrite an old profile. Corrupt storage fails closed.
+- 52 contract tests, focused browser save/reload/removal regression
+  and clean typecheck passed. No hardware writes.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

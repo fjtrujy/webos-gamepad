@@ -124,6 +124,9 @@ and ARM IPK/SDK passed. Axis roles session-only until export.
 Graphical logical controller preview now uses explicit button/axis
 mappings, calibration, availability and normalized values. 51 contract
 and 19 browser tests passed, ARM IPK verified.
+Axis role assignments now persist independently with full capability
+signature, explicit save/remove and corrupt-storage protection.
+52 contract tests and targeted browser regression passed.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

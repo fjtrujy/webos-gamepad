@@ -105,8 +105,9 @@ END
 logical axis index (0..5), physical code, minimum, maximum, center,
 deadzone percent and inversion flag. Trigger roles 4 and 5 are
 unipolar and require center 0. Stick roles use explicit saved
-compatible calibration or default center. Axis choices are session-only
-until exported. The C functions `gp_controller_profile_parse` and
+compatible calibration or default center. Axis choices can be saved
+in the manager for the exact identity, transport and full axis/button
+capability signature. Export remains explicit. The C functions `gp_controller_profile_parse` and
 `gp_controller_profile_map` validate the identity, button set and
 bound axis ranges. The consumer must explicitly resolve player conflicts
 and apply the mapping; no profile automatically assigns a player.
