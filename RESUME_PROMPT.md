@@ -246,17 +246,23 @@ returned 20 bytes on two separate instances. Latest bus3/dev6 input8/event6
 then yielded 1279 records, 545 frames, 152 key and 582 ABS records, eight
 buttons and eight varying axes in 95s coordinated passive capture, zero
 drops. Temporary files verified removed; xpad unchanged. Earlier
-uninitialized active test negative, fresh matched baseline/repetition
-needed before causal or general compatibility claim. Next add a guarded
-optional initialization design and verify fresh baseline/repeat; no
+uninitialized active test negative. Subsequent matched experiment below
+reproduces recovery; no universal compatibility claim. No
 automatic writes, driver overrides or production deployment without approval.
 Guarded XInput foundation implemented: `gamepad/xinput_init.h`, opt-in
 `GAMEPAD_BUILD_XINPUT_DIAGNOSTIC=ON` executable, mock-only
 `xinput-inactive` UI with explicit passive baseline and one-shot
 confirmation. Native fingerprint matches complete 66-byte descriptor,
-strings and xpad; no actual new diagnostic execution on TV yet. It is
+strings and xpad; new diagnostic validated on TV (see below). It is
 not bundled in IPK, no LS2 endpoint, production passive guidance only.
-See docs/xinput-initialization.md; next fresh physical baseline before
-any additional query, then validate diagnostic and confirm cleanup.
+See docs/xinput-initialization.md. Fresh bus3/dev7 input9/event6,
+95s coordinated pre-query baseline zero records; opt-in diagnostic
+fingerprint matched and result=0 attempted=1. Same-instance post-query
+95s yielded 543 records, 261 frames, 134 key, 148 ABS, zero drops,
+ten pressed button codes, five varying axes (eight across captures).
+Temporary diagnostic directory verified absent; xpad unchanged.
+Next design production LS2 explicit-consent operation and per-instance
+attempt ownership with mocked regression tests, verify service
+permissions and physical deployment only with explicit approval.
 Actually run builds and tests, report exact results and limitations, and ask
 for physical interaction only when specific hardware validation requires it.

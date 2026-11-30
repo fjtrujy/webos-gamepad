@@ -954,3 +954,11 @@ Record progress here after each milestone, including failures and their causes, 
   baseline/confirmation, already-active skip, cancellation and no retry.
   Production service remains read-only. Next validate fresh connection
   baseline and new diagnostic on TV with coordinated user input.
+- Matched TV validation completed: fresh device 7, baseline 0 records
+  in 95s; opt-in guarded diagnostic fingerprint matched and one query
+  succeeded; same-instance 95s post-query capture 543 records, 261
+  frames, 134 key, 148 ABS, zero drops. Ten pressed button codes and
+  eight varying axes across positive captures. All temp copies removed.
+  Next design and test a production LS2 operation with explicit consent,
+  exact native fingerprint and per-instance attempt ownership; verify
+  service permissions before exposing or deploying it. No broad auto-init.

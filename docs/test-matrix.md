@@ -419,3 +419,12 @@ driver operations and real TV browser/service execution remain pending.
   Pinned ARM diagnostic cross-build and the six standard helper/SDK ELF
   checks passed. Actual execution of the new diagnostic on TV remains
   pending; all tests here were local/simulated.
+
+- Subsequent matched TV validation: fresh bus3/dev7 input9/event6,
+  95s coordinated passive baseline zero events, guarded diagnostic
+  fingerprint match and one successful request, 95s post-query 543
+  records / 261 frames / 134 key / 148 ABS / zero drops. Ten pressed
+  button codes and five varying axes in this capture; eight axes across
+  both positive captures. Same instance and xpad driver before/after;
+  temporary diagnostic removed and absence verified. Production LS2
+  permissions and consent/attempt ownership remain pending.

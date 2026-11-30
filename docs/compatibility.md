@@ -13,7 +13,7 @@ validation steps. A mock result is never hardware support.
 | Original DS3 / Bluetooth | Scoped generic driver workaround and feature report yielded native input; read-only procfs snapshot reports 054c:0268 with joystick handler | Native candidate classification verified on snapshot; activation/pairing not implemented |
 | Sony-compatible DS3 / USB | Sony driver, per-instance LED | Not implemented |
 | DS3 clone / USB | One clone disconnected with EPROTO | Unverified; no blanket quirk |
-| XInput 045e:028e / USB | xpad enumeration and FF capability query; tested clone initially silent, then physical input observed after guarded vendor IN query | Root-level native input verified after query; fresh matched baseline, experimental diagnostic and installed app/service pending |
+| XInput 045e:028e / USB | xpad enumeration and FF capability query; tested clone initially silent, then physical input observed after guarded vendor IN query, reproduced on a fresh instance | Root-level native input and experimental diagnostic verified; installed app/service pending |
 | DS4, DualSense, Switch Pro | No current evidence | Reported-ID family classification and simulated generic tester; hardware untested |
 | Xbox BT | No current evidence | Generic candidate only; USB IDs do not imply Bluetooth support |
 | RetroArch and Micro Machines 2 | Two simultaneous controllers observed in prior sessions | Manager integration untested |
@@ -350,13 +350,38 @@ No package installed, no changes to TV settings, files or drivers.
   Same USB instance and xpad binding verified afterward; all three
   temporary directories independently verified absent. No new files
   transferred for the passive Node capture.
-- This establishes usable XInput input after the vendor query. Earlier
-  active uninitialized captures were negative, but a matched fresh
-  baseline/repeated activation test is still needed to establish causality
-  and necessity. Individual control associations and full ranges remain
-  unverified. Do not blanket-enable the request for Microsoft VID/PID.
+- This establishes usable XInput input after the vendor query. The
+  subsequent matched experiment below reproduces the effect. Individual
+  control associations and full ranges remain unverified. Do not
+  blanket-enable the request for Microsoft VID/PID.
 
 - Portable fingerprint/transaction and opt-in Linux diagnostic now
   implement the exact observed signature. See [XInput initialization](xinput-initialization.md).
-  The new tool has not yet been executed on the TV. Mock workflow and
-  passive production guidance added; no LS2 initialization endpoint.
+  Mock workflow and passive production guidance added; no LS2
+  initialization endpoint.
+
+### Matched fresh-instance validation — 2026-11-30
+
+- User disconnected and reconnected the same pad. USB bus 3/device 7,
+  input9/event6 replaced device 6/input8. Same reported USB identity,
+  strings and xpad binding. Coordinated 95-second passive baseline before
+  any special query returned zero records, frames, key/ABS events and
+  drops; instance remained unchanged.
+- Transferred the opt-in ARM diagnostic built from 9faccb4 (SHA-256
+  bfca666b944a83e27470e8010fc8bf8a3ba601a85716ff0a3550354340e76355).
+  Passive invocation matched the fingerprint without sending a query.
+  Explicit invocation returned result=0, attempted=1. Temporary
+  directory /tmp/wgp-xinput.qklnqh removed; absence independently verified.
+- Coordinated 95-second passive capture after the query, on the same
+  instance, returned 543 records: 261 SYN_REPORT, 134 key records,
+  148 ABS records, zero SYN_DROPPED. First event 57 ms after capture
+  start (not initialization latency). Pressed codes 304,305,307,308,
+  310,311,314,315,317,318. Observed axes 2 and 5: 0..255; 4:
+  -32513..-1; 16 and 17: -1..1. Together with device 6 capture this
+  covers ten distinct button codes and eight varying axes. Same USB
+  instance, xpad binding and temporary cleanup verified at completion.
+- Strong within-instance evidence of successful recovery after the
+  fixed vendor query; actuation was user-coordinated, not instrumented.
+  Generalization to other hardware, precise button associations,
+  automatic activation policy, and LS2 service permissions remain
+  unverified. No driver change or production installation.

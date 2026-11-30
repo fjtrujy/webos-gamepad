@@ -6,10 +6,13 @@ The tested compatible controller presents DS3 HID 054c:0268 on macOS
 and XInput 045e:028e on the primary TV, even with the same data cable.
 The TV uses xpad. Two authorized vendor/interface IN transfers returned
 20 bytes; one coordinated post-query capture yielded real controller
-input (1279 evdev records in 95 seconds). See compatibility.md and
-test-matrix.md for details, negative baselines and interruptions. A
-fresh matched baseline and repeated post-query capture remain required
-to establish whether the transfer is necessary. It is not a mode switch.
+input (1279 evdev records in 95 seconds). A subsequent fresh connection
+and matched 95-second before/after experiment using the new guarded
+diagnostic yielded 0 versus 543 records, with no change of USB instance
+or driver. See compatibility.md and test-matrix.md for exact counts,
+negative baselines and interruptions. This supports the quirk on the
+tested clone, not all devices reporting the same VID/PID. It is not a
+USB identity mode switch.
 
 ## Native development interface
 
@@ -64,8 +67,9 @@ late UI updates and further queries; it cannot undo a completed transfer.
 
 The production tester provides passive guidance only. The LS2 service
 remains API v6 and read-only; there is no XInput initialization endpoint.
-Do not expose a production endpoint until the fresh physical experiment,
-service permission checks and explicit user consent flow are validated.
+The fresh physical experiment has succeeded. Before exposing a
+production endpoint, validate service permissions, the explicit user
+consent flow and per-instance attempt ownership in production.
 Never select the quirk by VID/PID alone or force a PS3 driver onto XInput.
 
 ## Local verification
@@ -78,5 +82,7 @@ unconfirmed baseline, already-active input, duplicate selection,
 fingerprint rejection, cancellation, capability changes, reordered
 controls, concurrent requests and no automatic retry. Linux CI builds
 the optional diagnostic and tests its help/argument-rejection paths.
-The diagnostic passed the webOS ARM EABI5/glibc compatibility check;
-the new executable has not been run on the TV.
+The diagnostic passed the webOS ARM EABI5/glibc compatibility check
+and the matched physical TV experiment. All temporary copies were
+removed and independently verified absent. The production app/service
+has not been installed or validated on this TV.
