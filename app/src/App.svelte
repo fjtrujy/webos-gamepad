@@ -126,6 +126,12 @@
       openModal(Demo);
     }
   }
+  async function feedbackDemo() {
+    if (import.meta.env.DEV && import.meta.env.MODE === "mock") {
+      const {default:Demo}=await import("./lib/FeedbackDemo.svelte");
+      openModal(Demo);
+    }
+  }
 
   afterUpdate(() => {
     if (!initialized) return;
@@ -164,6 +170,7 @@
     <button class="focusable" on:click={() => openModal(NativeInventory)}>Native input inventory</button>
     <button class="focusable" on:click={() => openModal(MultiplayerTester,{profiles})}>Four-player tester</button>
     {#if isMock}<button class="focusable" on:click={reconnectDemo}>Simulate reconnect policy</button>{/if}
+    {#if isMock}<button class="focusable" on:click={feedbackDemo}>Simulate controller feedback</button>{/if}
     <button class="focusable" on:click={() => openModal(PlayerProfiles, { controllers, profiles, save: saveProfiles,
       loadFailed: profileLoadFailed, reset: resetProfiles })}>Player profiles</button>
   </div>

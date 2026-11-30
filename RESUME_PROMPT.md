@@ -134,6 +134,10 @@ Bounded opt-in reconnect policy implemented in mock only; fresh
 adapter/device/HID checks, 1–3 retries, cancellation and no inferred
 success. 57 contracts, 21 browser tests and ARM IPK verification pass.
 Production auto-reconnect remains disabled.
+Mock-only LED/rumble lab now supports four isolated fixtures, unique
+player LEDs, bounded dual-motor pulses and disconnect/visibility reset.
+60 contract, 22 browser and 14 native tests pass; ARM package verified.
+No actual hardware feedback or production write endpoints.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

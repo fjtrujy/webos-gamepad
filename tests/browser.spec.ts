@@ -412,3 +412,28 @@ test("reconnect policy is explicitly enabled, bounded and cancellable in simulat
   await expect(demo.getByRole("status")).toContainText("cancelled");
   await expect(demo.getByRole("button",{name:"Automatic reconnect: off"})).toBeVisible();
 });
+
+test("feedback simulation isolates player LEDs and expires or clears rumble",async({page})=>{
+  await page.goto("/?scenario=four");
+  await page.getByRole("button",{name:"Simulate controller feedback"}).click();
+  const lab=page.getByRole("region",{name:"Feedback simulation lab"});
+  const a=lab.getByRole("region",{name:"fixture-a"});
+  const b=lab.getByRole("region",{name:"fixture-b"});
+  await lab.getByRole("button",{name:"LED 1",exact:true}).click();
+  await expect(a.getByLabel("Simulated player LED: 1")).toBeVisible();
+  await b.getByRole("button").click();
+  await lab.getByRole("button",{name:"LED 1",exact:true}).click();
+  await expect(lab.getByRole("alert")).toContainText("already assigned");
+  await lab.getByRole("button",{name:"LED 2",exact:true}).click();
+  await lab.getByRole("button",{name:"Start simulated rumble"}).click();
+  await expect(b).toContainText("Rumble active");
+  await expect(b).toContainText("Rumble off");
+  await lab.getByRole("button",{name:"2000 ms"}).click();
+  await lab.getByRole("button",{name:"Start simulated rumble"}).click();
+  await lab.getByRole("button",{name:"Simulate unplug",exact:true}).click();
+  await expect(b).toContainText("Disconnected");
+  await expect(b).toContainText("Rumble off");
+  await expect(b.getByLabel("Simulated player LED: off")).toBeVisible();
+  await lab.getByRole("region",{name:"fixture-d"}).getByRole("button").click();
+  await expect(lab.getByRole("button",{name:"Start simulated rumble"})).toHaveCount(0);
+});

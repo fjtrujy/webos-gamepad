@@ -294,3 +294,9 @@ driver operations and real TV browser/service execution remain pending.
   and simulated bounded reconnect policy verified. Latest 57 contract
   and 21 browser tests, zero type errors/warnings, ARM IPK/SDK checks.
   Production auto-reconnect remains disabled; no real TV tests.
+
+- Synthetic LED/rumble feedback tests cover duplicate assignment,
+  unsupported capabilities, independent pulses, expiry, cancellation
+  and disconnect reset. 60 contract and 22 browser tests, 14 native
+  macOS tests, ARM IPK/SDK validation passed. Feedback simulation
+  excluded from the production package.

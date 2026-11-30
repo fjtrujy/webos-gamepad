@@ -634,4 +634,16 @@ validation remain pending; do not install without explicit approval.
   verification passed. Real LS2 status semantics and manual action
   ownership coordination remain gates for production reconnect.
 
+### Offline LED and rumble feedback simulation
+
+- Four synthetic controller fixtures with explicit capability flags,
+  isolated player LED assignments and independent two-motor intensity.
+  Duplicate player LED assignments are rejected. Pulses expire after
+  their bounded duration and cannot be extended without stopping.
+- Disconnect, visibility loss and destruction clear feedback state.
+  Unsupported controls are unavailable. No hardware commands, real
+  feedback capability claims or persistent service are introduced.
+- 60 contract, 22 browser and 14 native macOS tests passed; typecheck
+  and ARM IPK/SDK verification passed, including mock exclusion.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.
