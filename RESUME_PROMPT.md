@@ -296,3 +296,5 @@ proc inventory readable, event6 and usbfs EACCES. Host chmod alone will
 not solve isolation. No mutations made. Next design narrowly scoped
 privileged access, require authorization before deploying; don't expose
 arbitrary privileged commands, global permissions or broad jail mounts.
+
+User approved the privileged native broker architecture and requested implementation/pilot. Start with read-only, time-limited Unix socket broker, authenticate dedicated service UID and jail identity, strict framed request allowlist. No persistent startup or permission changes. Add USB activation only after broker-side consent is enforced and separately tested. Current host and jail /dev/shm both mode0777, not sticky; /tmp currently sticky. Do not rely on earlier mount observations without rechecking.

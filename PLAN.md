@@ -992,3 +992,12 @@ Record progress here after each milestone, including failures and their causes, 
   test confirms EACCES on both device nodes. Need restricted privileged
   access architecture, not blanket chmod or broad jail exposure. No
   hardware or permission mutations performed.
+
+### Privileged native input broker (approved)
+
+- [ ] Extract the native inventory/selected-operation dispatcher into reusable C code.
+- [ ] Build an opt-in Linux Unix-domain broker/client with bounded framing, exact peer credentials, jail identity checks, timeouts and strict operation allowlist. Initial pilot is read-only (inventory, snapshots, observation and capabilities); no USB activation until broker-side consent and attempt ownership are verified.
+- [ ] Exercise malformed frames, unauthorized peers, disconnects, timeouts and input selection with local tests and ARM cross-builds.
+- [ ] Run a temporary, time-limited root broker on the primary TV and verify connectivity from the service jail without changing permissions or mounting device nodes. Clean up after the pilot.
+- [ ] Integrate the validated client into LS2, then add explicit XInput recovery with broker-owned consent and volatile attempt ledger. Verify actual Magic Remote behavior and controller input.
+- [ ] Review installation lifecycle and narrowly scoped startup separately; no persistent root startup, broad mounts, chmod, arbitrary privileged shell/USB operations or driver modifications as part of the pilot.
