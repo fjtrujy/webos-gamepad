@@ -20,11 +20,13 @@ export function directionalIndex(origin: Rectangle, candidates: Rectangle[], dir
   return best;
 }
 
-function eligible(element: HTMLElement): boolean {
+function present(element: HTMLElement): boolean {
   return document.documentElement.contains(element) && !element.hasAttribute("disabled") &&
-    element.getAttribute("aria-disabled") !== "true" &&
     !element.closest("[hidden],[aria-hidden=true]") &&
     element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
+}
+function eligible(element:HTMLElement):boolean {
+  return present(element) && element.getAttribute("aria-disabled") !== "true";
 }
 function editable(element:HTMLElement) {
   return element.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName);
@@ -61,7 +63,11 @@ export class RemoteNavigation {
     const items=this.items();
     for(const item of items)if(item.tabIndex<0)item.tabIndex=0;
     if(preferred&&items.includes(preferred)){this.focus(preferred);return;}
-    if(items.includes(document.activeElement as HTMLElement))return;
+    const active=document.activeElement;
+    // Keep an already focused aria-disabled control during async work.
+    // Moving focus out of a device card would close its active menu.
+    if(active instanceof HTMLElement && this.root?.contains(active) &&
+       active.classList.contains("focusable") && present(active))return;
     if(this.last&&items.includes(this.last))this.focus(this.last);
     else if(items.length)this.focus(items[0]);
   }
@@ -73,7 +79,7 @@ export class RemoteNavigation {
   private focusin=(e:FocusEvent)=>{
     if(document.hidden)return;
     const target=e.target;
-    if(target instanceof HTMLElement&&this.root?.contains(target)&&eligible(target))this.last=target;
+    if(target instanceof HTMLElement&&this.root?.contains(target)&&present(target))this.last=target;
     else this.schedule();
   };
   private keydown=(e:KeyboardEvent)=>{
@@ -101,7 +107,7 @@ export class RemoteNavigation {
     }
     const direction:Direction|undefined=({ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down"} as Record<string,Direction>)[e.key] ||
       ({37:"left",38:"up",39:"right",40:"down"} as Record<number,Direction>)[e.keyCode];
-    if(!direction||index<0)return;
+    if(!direction||!current.classList.contains("focusable"))return;
     e.preventDefault();
     const others=items.filter(item=>item!==current);
     const next=directionalIndex(current.getBoundingClientRect(),others.map(item=>item.getBoundingClientRect()),direction);
