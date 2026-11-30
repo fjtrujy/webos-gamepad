@@ -17,6 +17,20 @@ export function canonicalAddress(value: string): string | undefined {
   return address === "00:00:00:00:00:00" || address === "FF:FF:FF:FF:FF:FF" ? undefined : address;
 }
 
+// Exact selected kernel identity. Joystick is display metadata, not
+// part of the verified event-reader identity.
+export function sameInput(a:NativeInput,b:NativeInput):boolean {
+  return a.bus===b.bus && a.vendor===b.vendor && a.product===b.product &&
+    a.version===b.version && a.name===b.name && a.unique===b.unique &&
+    a.physical===b.physical && a.sysfs===b.sysfs && a.event===b.event;
+}
+
+// Preserve list ordering and every displayed/identity field. Avoid
+// replacing Svelte props on identical polls; never hide node reuse.
+export function sameNativeInventory(a:NativeInput[],b:NativeInput[]):boolean {
+  return a.length===b.length && a.every((input,i)=>sameInput(input,b[i]) && input.joystick===b[i].joystick);
+}
+
 // Only correlate exact address evidence. Never merge by display name,
 // VID/PID, joystick number, or arrival order. Unknown USB identities are
 // intentionally session-local; a later verified F2 report may resolve them.

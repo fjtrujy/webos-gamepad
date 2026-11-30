@@ -7,11 +7,13 @@
   import { axisProfileKey, loadAxisProfiles } from "./axis-profiles";
   import { profileAddress, type Profiles } from "./profiles";
   import { errorMessage, type NativeInput } from "./management";
-  import { axisName, axisPercent } from "./input-state";
+  import { axisName, axisPercent,stateChanged } from "./input-state";
+  import {sameNativeInventory} from "./controller-identity";
   import ControllerPreview from "./ControllerPreview.svelte";
   export let profiles: Profiles;
   let positions: TestPosition[] = [1,2,3,4].map(slot=>({slot}));
   let available = candidates([]);
+  let inventory:NativeInput[]=[];
   let readings: TestReading[] = [];
   let selected = 1;
   let error = "";
@@ -38,17 +40,26 @@
     try {
       const inputs = await manager.listNativeInputs();
       if (!active()) return;
-      available = candidates(inputs);
+      if(!sameNativeInventory(inventory,inputs)){
+        inventory=inputs;
+        available=candidates(inputs);
+      }
       if (!initialized) { positions = initialPositions(inputs,profiles); initialized = true; }
-      readings = readings.filter(r => positions.some(p => p.slot === r.slot && p.input &&
+      const retained=readings.filter(r => positions.some(p => p.slot === r.slot && p.input &&
         available.some(c => sameInput(c.native[0],p.input))));
+      if(retained.length!==readings.length)readings=retained;
       // Reuse the current inventory for this sweep; each native sample
       // independently verifies the exact live kernel selection.
       await readPositions(positions,first,{listNativeInputs:async()=>inputs,sampleInput:i=>manager.sampleInput(i)},
-        active,r=>{readings=[...readings.filter(old=>old.slot!==r.slot),r];});
+        active,r=>{
+          const old=readings.find(item=>item.slot===r.slot);
+          if(old && old.error===r.error &&
+            (old.state&&r.state?!stateChanged(old.state,r.state):!old.state&&!r.state))return;
+          readings=[...readings.filter(item=>item.slot!==r.slot),r];
+        });
       if (active()) first = (first+1)%4;
     } catch (failure) {
-      if (active()) { readings=[]; error=errorMessage(failure); }
+      if (active()) { readings=[]; available=[]; inventory=[]; error=errorMessage(failure); }
     } finally {
       running=false;
       if (alive && !document.hidden) timer=setTimeout(sweep,token===generation?350:0);
@@ -63,7 +74,7 @@
     return {buttons:mappings.find(m=>m.key===key)?.bindings||[],axes:axisMappings.find(m=>m.key===axisKey)?.bindings||[]};
   }
   function visibility() {
-    generation++; clearTimeout(timer); readings=[]; available=[];
+    generation++; clearTimeout(timer); readings=[]; available=[]; inventory=[];
     if (!document.hidden) void sweep();
   }
   onMount(()=>{

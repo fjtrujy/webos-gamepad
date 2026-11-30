@@ -78,14 +78,15 @@
       const observed = eventMode ? await manager.observeInput(input) : undefined;
       const next = observed ? observed.state : await manager.sampleInput(input);
       if (alive && token === generation) {
-        if (state && stateChanged(state, next)) changed = true;
+        const different = !state || stateChanged(state,next);
+        if (state && different) changed = true;
         if (observed) {
           frames += observed.frames;
           transitions += observed.buttonTransitions;
           losses += observed.lost;
           if (observed.changedFrames) changed = true;
         }
-        state = next;
+        if(different)state=next;
         error = "";
         samples++;
       }

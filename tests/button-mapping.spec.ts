@@ -8,10 +8,28 @@ import { candidates, initialPositions, assignPosition, readPositions } from "../
 import { assignNativeAxis, exportControllerProfile, logicalAxisValue } from "../app/src/lib/controller-profile";
 import type { NativeInput } from "../app/src/lib/management";
 import type { InputSnapshot } from "../app/src/lib/input-state";
+import {stateChanged} from "../app/src/lib/input-state";
+import {sameNativeInventory} from "../app/src/lib/controller-identity";
 
 const input: NativeInput = { bus: 5, vendor: 0x054c, product: 0x0268, version: 1,
   name: "Controller", unique: "02:00:00:00:00:01", physical: "", sysfs: "/devices/mock/input/input1", event: "event1", joystick: "js1" };
 const snapshot: InputSnapshot = { buttons: [{code: 304, pressed: true}, {code: 305, pressed: false}], axes: [] };
+
+test("unchanged polls preserve identity but detect every relevant state or inventory change",()=>{
+  const state={...snapshot,axes:[{code:0,value:128,minimum:0,maximum:255,flat:4}]};
+  expect(stateChanged(state,JSON.parse(JSON.stringify(state)))).toBe(false);
+  for(const field of ["code","value","minimum","maximum","flat"] as const){
+    expect(stateChanged(state,{...state,axes:[{...state.axes[0],[field]:state.axes[0][field]+1}]})).toBe(true);
+  }
+  expect(stateChanged(state,{...state,buttons:[{...state.buttons[0],pressed:false},state.buttons[1]]})).toBe(true);
+  expect(stateChanged(state,{...state,buttons:state.buttons.slice().reverse()})).toBe(true);
+  expect(sameNativeInventory([input],[{...input}])).toBe(true);
+  for(const field of ["name","unique","physical","sysfs","event","joystick"] as const)
+    expect(sameNativeInventory([input],[{...input,[field]:input[field]+"x"}])).toBe(false);
+  for(const field of ["bus","vendor","product","version"] as const)
+    expect(sameNativeInventory([input],[{...input,[field]:input[field]+1}])).toBe(false);
+  expect(sameNativeInventory([input],[])).toBe(false);
+});
 
 test("suggested Linux layout requires known family and complete face cluster, and never guesses trigger axes",()=>{
   const state={buttons:[304,305,307,308,310,315,544,546].map(code=>({code,pressed:false})),

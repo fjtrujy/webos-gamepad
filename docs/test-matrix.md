@@ -312,3 +312,8 @@ driver operations and real TV browser/service execution remain pending.
   72 contracts and 27 browser tests, clean typecheck and ARM IPK/SDK
   checks pass. Browser storage restore is not crash-atomic; no physical
   DS3 write or TV access.
+
+- Standard mapping suggestions, partial English/Spanish localization,
+  exact polling equality and focus mutation filtering validated.
+  14 native, 75 contract, 30 browser tests, zero type errors/warnings
+  and ARM IPK/SDK checks pass. No physical performance measurements.

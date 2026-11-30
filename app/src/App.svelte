@@ -7,7 +7,7 @@
   import type { Device } from "./lib/interfaces/bluetooth-device.interface";
   import { isMock, manager, scenario } from "./lib/backend";
   import { errorMessage, type NativeInput } from "./lib/management";
-  import { reconcileControllers } from "./lib/controller-identity";
+  import { reconcileControllers,sameNativeInventory } from "./lib/controller-identity";
   import NativeControllerCard from "./lib/NativeControllerCard.svelte";
   import PlayerProfiles from "./lib/PlayerProfiles.svelte";
   import MultiplayerTester from "./lib/MultiplayerTester.svelte";
@@ -73,7 +73,10 @@
     const token = nativeGeneration;
     try {
       const inputs = await manager.listNativeInputs();
-      if (alive && token === nativeGeneration) { nativeInputs = inputs; nativeError = ""; }
+      if (alive && token === nativeGeneration) {
+        if(!sameNativeInventory(nativeInputs,inputs))nativeInputs=inputs;
+        nativeError="";
+      }
     } catch (failure) {
       if (alive && token === nativeGeneration) { nativeInputs = []; nativeError = errorMessage(failure); }
     } finally {

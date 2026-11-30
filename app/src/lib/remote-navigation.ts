@@ -32,6 +32,21 @@ function editable(element:HTMLElement) {
   return element.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName);
 }
 
+// Ignore rapidly changing labels, meter fills and SVG controller
+// indicators. Focusable controls and ancestor visibility/class changes
+// still trigger recovery, including removal of a focused subtree.
+function containsControls(node:Node):boolean {
+  return node instanceof HTMLElement && (node.classList.contains("focusable") ||
+    node.classList.contains("focusableArea") || !!node.querySelector(".focusable,.focusableArea"));
+}
+function relevantMutation(record:MutationRecord):boolean {
+  if(record.type==="childList")
+    return Array.from(record.addedNodes).some(containsControls) || Array.from(record.removedNodes).some(containsControls);
+  if(!(record.target instanceof HTMLElement))return false;
+  if(record.attributeName==="class" && /(^|\s)focusable(?:Area)?(\s|$)/.test(record.oldValue||""))return true;
+  return containsControls(record.target);
+}
+
 export class RemoteNavigation {
   private root:HTMLElement|undefined;
   private readonly observer:MutationObserver;
@@ -39,9 +54,9 @@ export class RemoteNavigation {
   private alive=true;
   private last:HTMLElement|undefined;
   constructor(private readonly resolveRoot:()=>HTMLElement|undefined) {
-    this.observer=new MutationObserver(()=>this.schedule());
+    this.observer=new MutationObserver(records=>{if(records.some(relevantMutation))this.schedule();});
     this.observer.observe(document.getElementById("app") || document.body,{
-      subtree:true,childList:true,attributes:true,attributeFilter:["class","disabled","aria-disabled","hidden","aria-hidden"]
+      subtree:true,childList:true,attributes:true,attributeOldValue:true,attributeFilter:["class","disabled","aria-disabled","hidden","aria-hidden"]
     });
     document.addEventListener("keydown",this.keydown,true);
     document.addEventListener("focusin",this.focusin);

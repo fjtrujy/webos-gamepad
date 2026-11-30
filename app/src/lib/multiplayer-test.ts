@@ -1,4 +1,4 @@
-import { canonicalAddress, reconcileControllers, type Controller } from "./controller-identity";
+import { canonicalAddress, reconcileControllers, sameInput, type Controller } from "./controller-identity";
 import { profileAddress, type Profiles } from "./profiles";
 import type { NativeInput } from "./management";
 import type { InputSnapshot } from "./input-state";
@@ -6,11 +6,7 @@ import type { InputSnapshot } from "./input-state";
 export interface TestPosition { slot: number; input?: NativeInput; name?: string; }
 export interface TestReading { slot: number; state?: InputSnapshot; error?: string; }
 
-export function sameInput(a: NativeInput,b: NativeInput): boolean {
-  return a.bus === b.bus && a.vendor === b.vendor && a.product === b.product &&
-    a.version === b.version && a.name === b.name && a.unique === b.unique &&
-    a.physical === b.physical && a.sysfs === b.sysfs && a.event === b.event;
-}
+export {sameInput};
 
 // Only unambiguous single-interface controllers. Multiple interfaces
 // require the individual tester's explicit interface selection.

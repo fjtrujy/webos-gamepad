@@ -46,7 +46,13 @@ export function axisPercent(axis: InputAxis): number {
 }
 
 export function stateChanged(previous: InputSnapshot, next: InputSnapshot): boolean {
-  return JSON.stringify(previous) !== JSON.stringify(next);
+  return previous.buttons.length!==next.buttons.length || previous.axes.length!==next.axes.length ||
+    previous.buttons.some((b,i)=>b.code!==next.buttons[i].code || b.pressed!==next.buttons[i].pressed) ||
+    previous.axes.some((a,i)=>{
+      const b=next.axes[i];
+      return a.code!==b.code || a.value!==b.value || a.minimum!==b.minimum ||
+        a.maximum!==b.maximum || a.flat!==b.flat;
+    });
 }
 
 // Kernel axis names, not an assumption about a particular controller layout.

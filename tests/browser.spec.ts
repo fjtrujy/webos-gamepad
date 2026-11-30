@@ -610,3 +610,43 @@ test("Spanish dashboard, pairing and player reservations persist across reload",
   await expect(page.getByRole("heading",{name:"Gamepad Manager"})).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang","en");
 });
+
+test("focus observer ignores visual-only changes and recovers when a focused control disappears",async({page})=>{
+  await page.goto("/?scenario=four");
+  await expect(page.getByRole("group",{name:"DualShock 3 02:00:00:00:00:01"})).toContainText("Native input present");
+  const result=await page.evaluate(async()=>{
+    const root=document.querySelector("main")!;
+    const decoration=document.createElement("span");
+    root.appendChild(decoration);
+    await Promise.resolve();
+    let scans=0;
+    const original=Element.prototype.querySelectorAll;
+    Element.prototype.querySelectorAll=function(selector:string){
+      if(selector===".focusable")scans++;
+      return original.call(this,selector);
+    };
+    try{
+      for(let i=0;i<100;i++){
+        decoration.className=i%2?"pressed":"released";
+        decoration.textContent=String(i);
+      }
+      await new Promise(resolve=>setTimeout(resolve,30));
+      const visualScans=scans;
+      const button=document.createElement("button");
+      button.className="focusable";
+      button.textContent="Temporary test control";
+      root.appendChild(button);button.focus();
+      await new Promise(resolve=>setTimeout(resolve,30));
+      button.remove();
+      await new Promise(resolve=>setTimeout(resolve,30));
+      return {visualScans,recoveryScans:scans-visualScans,
+        focusRecovered:root.contains(document.activeElement)&&document.activeElement?.classList.contains("focusable")};
+    }finally{
+      Element.prototype.querySelectorAll=original;
+      decoration.remove();
+    }
+  });
+  expect(result.visualScans).toBe(0);
+  expect(result.recoveryScans).toBeGreaterThan(0);
+  expect(result.focusRecovered).toBe(true);
+});

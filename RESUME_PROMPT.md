@@ -167,6 +167,10 @@ guessed trigger axes or automatic save. 73 contracts and browser test pass.
 Localization phase 1: persistent English/Spanish selection, dashboard,
 cards, pairing wizard, player reservations and inventory labels.
 Advanced screens and raw errors remain English. 74 contracts pass.
+Polling retains identical native inventory and snapshots; focus observer
+ignores visual-only changes, retains removal recovery. 100 mutations,
+zero full focus scans in browser test. Full 14 native, 75 contract,
+30 browser tests and ARM IPK/SDK pass.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

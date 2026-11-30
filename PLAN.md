@@ -753,4 +753,19 @@ validation remain pending; do not install without explicit approval.
   backups; interchange records and diagnostics remain language-neutral.
 - 74 contracts, four focused browser regressions and typecheck pass.
 
+### Offline polling and focus rendering optimization
+
+- Exact field comparison retains unchanged native inventory and input
+  snapshots instead of replacing reactive props. Identity, ordering,
+  joystick display metadata, button changes, axis values and capability
+  changes remain observable; four-player tester still verifies fresh
+  inventory and samples every selected controller.
+- Focus observer ignores non-control text, meter and SVG mutations but
+  continues recovering when controls disappear or visibility changes.
+  Instrumented browser regression: 100 visual-only updates trigger zero
+  full focus scans, removal of focused control triggers recovery.
+- Full local validation: 14 native macOS, 75 contracts, 30 browser,
+  clean typecheck and ARM IPK/SDK verification. No target startup,
+  rendering or polling timing claims; hardware access remains deferred.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.
