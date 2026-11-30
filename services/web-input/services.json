@@ -11,6 +11,10 @@
           "description": "Report service API version"
         },
         {
+          "name": "broker/status",
+          "description": "Check authenticated native broker availability and mode; no device access"
+        },
+        {
           "name": "input/list",
           "description": "List native gamepad candidates without opening input devices"
         },

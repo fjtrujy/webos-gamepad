@@ -7,6 +7,7 @@ const storage={getItem:()=>null,setItem:()=>{throw new Error("unexpected write")
 function fixture(){
   const calls:string[]=[];
   return {calls,io:{
+    brokerStatus:async()=>({mode:"recovery" as const,protocolVersion:2 as const,remainingMs:120000}),
     listAdapters:async()=>[{address:"AA:BB:CC:DD:EE:FF",powered:true}],
     listNativeInputs:async()=>Array.from({length:6},()=>({...input})),
     sampleInput:async()=>{calls.push("sample");return {buttons:[{code:304,pressed:true}],
@@ -18,7 +19,7 @@ function fixture(){
 test("diagnostic report allowlists model and capability data and limits collection to four interfaces",async()=>{
   const f=fixture();
   const report=await collectDiagnostics(f.io,storage,()=>true,true);
-  expect(report).toMatchObject({source:"simulation",adapters:{status:"ok",data:{count:1,powered:1}},
+  expect(report).toMatchObject({source:"simulation",broker:{status:"ok",data:{mode:"recovery",protocolVersion:2}},adapters:{status:"ok",data:{count:1,powered:1}},
     inventory:{status:"ok",count:6,sampled:4},settings:{status:"ok",data:[0,0,0,0]}});
   expect(f.calls).toEqual(["sample","capabilities","sample","capabilities","sample","capabilities","sample","capabilities"]);
   const serialized=JSON.stringify(report);

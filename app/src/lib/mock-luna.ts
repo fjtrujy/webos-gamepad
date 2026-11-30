@@ -126,6 +126,11 @@ export class MockLuna implements LunaTransport {
   }
 
   async request<T>(method: string, parameters: Record<string, unknown> = {}): Promise<T> {
+    if(method==="broker/status"){
+      if(this.scenario==="native-error")return this.fail("Native inventory unavailable",3);
+      if(this.scenario==="empty")return {returnValue:true,mode:"absent"} as unknown as T;
+      return {returnValue:true,mode:this.scenario==="usb"?"passive":"recovery",protocolVersion:2,remainingMs:120000} as unknown as T;
+    }
     if (method === "input/snapshot" || method === "ds3/inspect" || method === "input/capabilities" || method === "input/observe" || method === "xinput/inspect" || method === "xinput/initialize") {
       const input = this.nativeInputs().find(d => d.event === parameters.event &&
         d.bus === parameters.bus && d.vendor === parameters.vendor && d.product === parameters.product &&

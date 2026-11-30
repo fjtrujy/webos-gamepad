@@ -27,7 +27,7 @@ const service = JSON.parse(extract(serviceDir + "services.json"));
 const servicePackage = JSON.parse(extract(serviceDir + "package.json"));
 check(app.id === appId && service.id === serviceId && servicePackage.name === serviceId,
   "Package namespace mismatch");
-const commands=["ds3/inspect", "health", "input/capabilities", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"];
+const commands=["broker/status", "ds3/inspect", "health", "input/capabilities", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"];
 check(JSON.stringify(service.services[0].commands.map(command=>command.name).sort())===JSON.stringify(commands),"Unexpected LS2 command manifest");
 check(!files.some(name => name.includes("com.superd22.bluetoothhid")), "Package would overwrite upstream");
 const html = extract(appDir + "index.html").toString();
@@ -107,6 +107,7 @@ case "$1" in
     [ "$#" = 10 ] && [ "$2" = event6 ] && [ "$3" = 3 ] && [ "$4" = 1118 ] && [ "$5" = 654 ] || exit 1
     echo '{"returnValue":true,"buttons":[{"code":304,"pressed":true}],"axes":[]}' ;;
   --capabilities) exit 1 ;;
+  --status) [ "$#" = 1 ] || exit 1; echo '{"returnValue":true,"mode":"passive","protocolVersion":2,"remainingMs":30000}' ;;
   --observe) exit 3 ;;
   --xinput-inspect)
     [ "$#" = 10 ] && [ "$2" = event6 ] && [ "$3" = 3 ] && [ "$4" = 1118 ] && [ "$5" = 654 ] && [ "$6" = 272 ] || exit 1
@@ -128,7 +129,7 @@ esac
       assert.equal(result.errorCode, 6);
     } });
     let responses = 0;
-    process.on("exit", () => assert.equal(responses, 9));
+    process.on("exit", () => assert.equal(responses, 10));
     service.handlers["input/list"]({ sender: "com.fjtrujy.webosgamepad", payload: {}, respond(result) {
       assert.deepEqual(result, { returnValue: true, devices: [{ name: "Fixture gamepad" }] });
       responses++;
@@ -153,6 +154,7 @@ esac
           console.log("Extracted service verified XInput consent, fixed arguments and replay rejection");
           assert.deepEqual(await request("input/snapshot",selected),{returnValue:true,buttons:[{code:304,pressed:true}],axes:[]});responses++;
           assert.equal((await request("input/capabilities",selected)).errorCode,3);responses++;
+          assert.deepEqual(await request("broker/status",{}),{returnValue:true,mode:"passive",protocolVersion:2,remainingMs:30000});responses++;
           console.log("Extracted service verified broker success, missing-listener fallback and fail-closed errors");
         })().catch(error=>{console.error(error);process.exitCode=1;});
       } });

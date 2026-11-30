@@ -42,10 +42,19 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
   // the native tmpfs ledger independently prevents duplicate transfers.
   let pending: { selection:string; instance:string; issued:number; baselineAt:number|undefined } | undefined;
   service.register("health", message => {
-    message.respond({ returnValue: true, apiVersion: 7, readOnly: false, xinputInitialization: true });
+    message.respond({ returnValue: true, apiVersion: 8, readOnly: false, xinputInitialization: true });
   });
 
-  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe" | "xinput-inspect" | "xinput-activate", accepted?: (result: Record<string,unknown>)=>void): void {
+  service.register("broker/status", message=>{
+    if(message.sender!==APP_ID){message.respond({returnValue:false,errorCode:6,errorText:"Broker status caller not authorized"});return;}
+    const payload=message.payload||{};
+    if(message.isSubscription||typeof payload!=="object"||Array.isArray(payload)||Object.keys(payload).some(key=>key!=="subscribe"||payload[key]!==false)){
+      message.respond({returnValue:false,errorCode:1,errorText:"Unexpected broker status parameters"});return;
+    }
+    invoke(message,done=>sample(["--status"],done),"broker-status");
+  });
+
+  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe" | "xinput-inspect" | "xinput-activate" | "broker-status", accepted?: (result: Record<string,unknown>)=>void): void {
     if (busy) {
       message.respond({ returnValue: false, errorCode: 2, errorText: "Inventory already running" });
       return;
@@ -72,7 +81,8 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
         if (!result || result.returnValue !== true) throw new Error("Invalid native result");
         const address = (value: unknown) => typeof value === "string" && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(value);
         const state = result.state as Record<string, unknown> | undefined;
-        if (mode === "observe" ? !isU16(result.frames) || result.frames > 1024 ||
+        if (mode === "broker-status" ? (result.mode!=="absent" && ((result.mode!=="passive"&&result.mode!=="recovery")||result.protocolVersion!==2||typeof result.remainingMs!=="number"||!isFinite(result.remainingMs)||Math.floor(result.remainingMs)!==result.remainingMs||result.remainingMs<1||result.remainingMs>180000)) :
+            mode === "observe" ? !isU16(result.frames) || result.frames > 1024 ||
             !isU16(result.changedFrames) || result.changedFrames > result.frames ||
             !isU16(result.buttonTransitions) || result.buttonTransitions > result.changedFrames * 36 ||
             !isU16(result.lost) || result.lost > 1024 || !state || state.returnValue !== true ||
@@ -105,7 +115,8 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       }
       if (accepted) accepted(result);
       // Do not forward unsolicited native fields for the restricted operation.
-      message.respond(mode === "xinput-inspect" ? {returnValue:true,instance:result.instance,attempted:result.attempted} :
+      message.respond(mode === "broker-status" ? (result.mode==="absent"?{returnValue:true,mode:"absent"}:{returnValue:true,mode:result.mode,protocolVersion:result.protocolVersion,remainingMs:result.remainingMs}) :
+        mode === "xinput-inspect" ? {returnValue:true,instance:result.instance,attempted:result.attempted} :
         mode === "xinput-activate" ? {returnValue:true,status:result.status} : result);
     }
     try { operation(finish); }

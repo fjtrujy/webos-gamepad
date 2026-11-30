@@ -5,7 +5,7 @@ import {exportConfiguration,parseConfiguration,backupCounts} from "./configurati
 import type {ProfileStorage} from "./profiles";
 import type {NativeInput,GamepadManager} from "./management";
 
-type DiagnosticIO=Pick<GamepadManager,"listAdapters"|"listNativeInputs"|"sampleInput"|"readCapabilities">;
+type DiagnosticIO=Pick<GamepadManager,"listAdapters"|"listNativeInputs"|"sampleInput"|"readCapabilities"|"brokerStatus">;
 type Result<T>={status:"ok";data:T}|{status:"unavailable"};
 async function attempt<T>(operation:()=>Promise<T>):Promise<Result<T>>{
   try{return {status:"ok",data:await operation()};}
@@ -25,6 +25,11 @@ export async function collectDiagnostics(io:DiagnosticIO,storage:ProfileStorage,
   const adapters=await attempt(async()=>{
     const list=await io.listAdapters();
     return {count:list.length,powered:list.filter(a=>a.powered===true).length};
+  });
+  if(!active())return undefined;
+  const broker=await attempt(async()=>{
+    const status=await io.brokerStatus();
+    return status.mode==="absent"?{mode:"absent"}:{mode:status.mode,protocolVersion:status.protocolVersion};
   });
   if(!active())return undefined;
   const inventory=await attempt(()=>io.listNativeInputs());
@@ -52,6 +57,6 @@ export async function collectDiagnostics(io:DiagnosticIO,storage:ProfileStorage,
     }
   }
   return {format:"webos-gamepad-diagnostics",version:1,source:mock?"simulation":"device",
-    adapters,inventory:inventory.status==="ok"?{status:"ok",count:inventory.data.length,
+    adapters,broker,inventory:inventory.status==="ok"?{status:"ok",count:inventory.data.length,
       sampled:controllers.length,controllers}:{status:"unavailable"},settings};
 }

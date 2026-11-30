@@ -4,6 +4,7 @@
 static bool allowed(int argc,char **argv)
 {
     if(argc==1)return true;
+    if(argc==2)return !strcmp(argv[1],"--status");
     if(argc==14)return !strcmp(argv[1],"--xinput-activate")&&
         !strcmp(argv[12],"confirmed")&&!strcmp(argv[13],"actuated");
     if(argc!=11)return false;

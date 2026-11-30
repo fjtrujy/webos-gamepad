@@ -111,7 +111,7 @@ values remain visible even without mappings; hidden state is cleared.
   Metadata identity is ephemeral and is not logged or persisted. The conservative classifier can omit
   digital-only devices without joystick handlers.
 - `services/web-input/` contains a small ES5 CommonJS service exposing
-  `health`, `input/list`, `input/snapshot`, `input/observe`, `input/capabilities`, `ds3/inspect`, `xinput/inspect` and `xinput/initialize`. All device methods require the
+  `health`, `broker/status`, `input/list`, `input/snapshot`, `input/observe`, `input/capabilities`, `ds3/inspect`, `xinput/inspect` and `xinput/initialize`. All device methods and broker status require the
   manager's LS2 sender. It invokes the adjacent ARM helper with validated
   arguments, a 3-second timeout, 256 KiB output bound and at most one
   in-flight operation; subscription and caller-supplied path/argument
@@ -129,6 +129,10 @@ values remain visible even without mappings; hidden state is cleared.
   supported. No driver, global permissions, pairing or firmware changes.
   See [XInput initialization](xinput-initialization.md) for the production
   boundary and pending on-TV permission validation.
+- API v8 adds on-demand authenticated broker readiness (absent, passive,
+  recovery, or unavailable/incompatible), protocol v2 and remaining pilot
+  time. The app does not start or restart privileged processes. The
+  diagnostic export retains mode/version only. See [broker pilot](input-broker.md).
 - TypeScript compilation replaces Parcel, which incorrectly rewrote the
   installed helper path. No runtime Node package is bundled; webOS provides
   `webos-service`. The IPK verifier executes extracted JS with a fake

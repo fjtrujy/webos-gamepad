@@ -47,6 +47,16 @@ export interface Ds3Inspection {
 }
 
 export interface XInputInspection { instance:string; attempted:boolean; }
+export type BrokerStatus={mode:"absent"}|{mode:"passive"|"recovery";protocolVersion:2;remainingMs:number};
+export function parseBrokerStatus(value:unknown):BrokerStatus{
+  if(!value||typeof value!=="object")throw new Error("Invalid broker status response");
+  const status=value as Record<string,unknown>;
+  if(status.mode==="absent")return {mode:"absent"};
+  if((status.mode!=="passive"&&status.mode!=="recovery")||status.protocolVersion!==2||
+    typeof status.remainingMs!=="number"||!Number.isInteger(status.remainingMs)||status.remainingMs<1||status.remainingMs>180000)
+    throw new Error("Invalid broker status response");
+  return {mode:status.mode,protocolVersion:2,remainingMs:status.remainingMs};
+}
 export type XInputTransferStatus="transferred"|"already-attempted"|"uncertain";
 export function isXInputCandidate(input:NativeInput):boolean {
   return input.bus===3&&input.vendor===0x045e&&input.product===0x028e&&input.version===0x0110;
@@ -67,6 +77,7 @@ function selection(input: NativeInput) {
 }
 
 export interface GamepadManager {
+  brokerStatus():Promise<BrokerStatus>;
   listAdapters(): Promise<AdapterStatus[]>;
   watchDevices(): Observable<Device[]>;
   listNativeInputs(): Promise<NativeInput[]>;
@@ -135,6 +146,12 @@ export function displayPasskey(passkey: number | undefined): string {
 
 export class BluetoothGamepadManager implements GamepadManager {
   constructor(private readonly luna: LunaTransport, private readonly nativeLuna = luna) {}
+
+  async brokerStatus():Promise<BrokerStatus>{
+    const result=checked(await this.nativeLuna.request<LunaResult&BrokerStatus>("broker/status"));
+    if(result.returnValue!==true)throw new Error("Invalid broker status response");
+    return parseBrokerStatus(result);
+  }
 
   async listAdapters(): Promise<AdapterStatus[]> {
     const result = checked(await this.luna.request<LunaResult & { adapters: unknown }>("adapter/getStatus"));

@@ -721,3 +721,26 @@ test("focus observer ignores visual-only changes and recovers when a focused con
   expect(result.recoveryScans).toBeGreaterThan(0);
   expect(result.focusRecovered).toBe(true);
 });
+
+test("diagnostic broker readiness distinguishes authenticated mode from input verification",async({page})=>{
+  await page.goto("/?scenario=four");
+  await page.getByRole("button",{name:"Diagnostic report",exact:true}).click();
+  const screen=page.getByRole("region",{name:"Diagnostic report"});
+  await screen.getByRole("button",{name:"Check native broker",exact:true}).click();
+  await expect(screen.getByRole("status")).toContainText("Native broker ready (explicit recovery).");
+  await expect(screen.getByRole("status")).toContainText("120 s");
+  await screen.getByRole("button",{name:"Generate diagnostic report"}).click();
+  const field=screen.getByRole("textbox",{name:"Diagnostic report text"});
+  await expect(field).toBeVisible();
+  expect(JSON.parse(await field.inputValue()).broker).toEqual({status:"ok",data:{mode:"recovery",protocolVersion:2}});
+});
+
+test("diagnostics distinguishes absent broker from service failure and passive mode",async({page})=>{
+  for(const [scenario,message,role] of [["empty","Native broker not running.","status"],["native-error","Native broker unavailable or incompatible.","alert"],["usb","Native broker ready (read-only).","status"]]){
+    await page.goto("/?scenario="+scenario);
+    await page.getByRole("button",{name:"Diagnostic report",exact:true}).click();
+    const screen=page.getByRole("region",{name:"Diagnostic report"});
+    await screen.getByRole("button",{name:"Check native broker",exact:true}).click();
+    await expect(screen.getByRole(role)).toContainText(message);
+  }
+});

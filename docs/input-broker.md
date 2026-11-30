@@ -100,3 +100,24 @@ chroot tests confirm that passive mode rejects even well-formed recovery
 requests and recovery mode rejects a missing selection. The positive USB
 transfer is simulated only; real broker USB and LS2 access are unverified.
 The latest UI, broker and ledger have not been deployed to the TV.
+
+## Readiness and lifecycle checks
+
+Protocol v2 adds `--status`, exposing only broker mode, protocol version
+and bounded remaining pilot lifetime. API v8 `broker/status` requires
+the manager's LS2 sender. An explicit missing-listener exit is reported
+as absent; authentication, protocol, timeout and executable failures
+remain unavailable errors, not an invitation to start a root process.
+The diagnostic screen offers an on-demand check, and diagnostic exports
+include only mode/version, not process identity, socket names or paths.
+Readiness is a transport check, not proof of actual controller input.
+
+Disposable Linux tests now verify duplicate-start rejection, stop,
+restart, natural expiry, and 225 requests from groups of two, three
+and four simultaneous authenticated clients (25 requests each). Distinct
+stale selections always return their expected error, not another device's
+data. No physical input was generated. CI runs the wire and chroot tests
+inside an isolated Ubuntu container, with a read-only source mount.
+The server remains single-request-at-a-time, with bounded lifetime;
+continuous multi-controller event delivery and persistent privileged
+startup are not implemented by these checks.

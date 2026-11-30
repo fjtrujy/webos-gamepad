@@ -15,8 +15,8 @@ function setup(run: Parameters<typeof registerInventoryService>[1],
 
 test("service exposes only inventory and explicitly gated XInput recovery", async () => {
   const { handlers, request } = setup(done => done(null, '{"returnValue":true,"devices":[]}'));
-  expect(Object.keys(handlers).sort()).toEqual(["ds3/inspect", "health", "input/capabilities", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"]);
-  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 7, readOnly: false, xinputInitialization: true });
+  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "ds3/inspect", "health", "input/capabilities", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"]);
+  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 8, readOnly: false, xinputInitialization: true });
   expect(await request("input/list", { subscribe: false })).toEqual({ returnValue: true, devices: [] });
 });
 
@@ -235,5 +235,22 @@ test("XInput malformed or unavailable native inspection cannot authorize an acti
     expect(await f.request("xinput/inspect",xinputSelection)).toMatchObject({returnValue:false});
     await f.request("input/observe",xinputSelection);
     expect(await f.request("xinput/initialize",xinputConsent)).toMatchObject({errorCode:7});
+  }
+});
+
+test("broker status is caller-gated, bounded and redacts unexpected fields",async()=>{
+  let output:Record<string,unknown>={returnValue:true,mode:"passive",protocolVersion:2,remainingMs:1000,privatePath:"/private"};
+  let calls=0;
+  const {request}=setup(()=>{},(args,done)=>{calls++;expect(args).toEqual(["--status"]);done(null,JSON.stringify(output));});
+  expect(await request("broker/status",{},false,"other.app")).toMatchObject({errorCode:6});
+  expect(await request("broker/status",{path:"/private"})).toMatchObject({errorCode:1});
+  expect(await request("broker/status",{},true)).toMatchObject({errorCode:1});
+  expect(calls).toBe(0);
+  expect(await request("broker/status")).toEqual({returnValue:true,mode:"passive",protocolVersion:2,remainingMs:1000});
+  output={returnValue:true,mode:"absent",privatePath:"/private"};
+  expect(await request("broker/status")).toEqual({returnValue:true,mode:"absent"});
+  for(const fields of [{mode:"unknown"},{protocolVersion:1},{remainingMs:0},{remainingMs:180001},{remainingMs:1.5}]){
+    output={returnValue:true,mode:"recovery",protocolVersion:2,remainingMs:1000,...fields};
+    expect(await request("broker/status")).toMatchObject({errorCode:4});
   }
 });

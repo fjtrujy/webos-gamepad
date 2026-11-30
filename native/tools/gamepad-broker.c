@@ -120,6 +120,13 @@ static gp_snapshot_result recovery_activate(void *context,const gp_device *d,con
 }
 static int dispatch(FILE *out,int argc,char **args,gp_broker_consent *consent,bool recovery,int64_t lifetime)
 {
+    if(argc==2&&!strcmp(args[1],"--status")){
+        int64_t now=now_ms(),remaining=lifetime-now;
+        if(now<0||remaining<=0||stopped)return 1;
+        fprintf(out,"{\"returnValue\":true,\"protocolVersion\":%d,\"mode\":\"%s\",\"remainingMs\":%ld}\n",
+            GP_BROKER_PROTOCOL_VERSION,recovery?"recovery":"passive",(long)remaining);
+        return ferror(out)?1:0;
+    }
     bool inspect=argc>1&&!strcmp(args[1],"--xinput-inspect");
     bool activate=argc>1&&!strcmp(args[1],"--xinput-activate");
     bool observe=argc>1&&!strcmp(args[1],"--observe");
@@ -182,7 +189,9 @@ static int serve(const char *name,uid_t uid,gid_t gid,unsigned seconds,bool reco
     fd=socket(AF_UNIX,SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK,0);
     if(fd<0)return 1;
     if(bind(fd,(struct sockaddr *)&a,len)||listen(fd,4)){close(fd);return 1;}
-    deadline=now_ms()+(int64_t)seconds*1000;
+    deadline=now_ms();
+    if(deadline<0){close(fd);return 1;}
+    deadline+=(int64_t)seconds*1000;
     puts(recovery?"BROKER READY (explicit recovery enabled)":"BROKER READY (passive only)");fflush(stdout);
     while(ready(fd,POLLIN,deadline)){
         if(stat(JAIL,&current)||current.st_dev!=jail.st_dev||current.st_ino!=jail.st_ino)break;

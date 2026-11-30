@@ -61,3 +61,13 @@ test("fallback spawn failure is delivered without a second attempt",async()=>{
   expect(result?.message).toBe("spawn failure");
   expect(calls).toEqual(["gamepad-broker-client","gamepad-inventory"]);
 });
+
+test("status distinguishes absent listener from other errors without fallback",async()=>{
+  const absent=await fixture(["--status"],failed(3));
+  expect(absent.calls).toEqual([{name:"gamepad-broker-client",args:["--status"]}]);
+  expect(JSON.parse(absent.result.output)).toEqual({returnValue:true,mode:"absent"});
+  for(const code of [1,2,"ENOENT","EACCES","ETIMEDOUT"]){
+    const f=await fixture(["--status"],failed(code));
+    expect(f.calls).toHaveLength(1);expect(f.result.error).toMatchObject({code});
+  }
+});

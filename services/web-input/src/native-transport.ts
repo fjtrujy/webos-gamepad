@@ -5,6 +5,14 @@ export type NativeExec = (name:string, args:string[], done:NativeDone) => void;
 const passive = ["--snapshot","--observe","--capabilities"];
 
 export function runNative(exec:NativeExec,args:string[],done:NativeDone):void {
+  if(args.length===1&&args[0]==="--status"){
+    exec("gamepad-broker-client",args,(error,output)=>{
+      if(error&&(error as Error & {code?:number|string}).code===3)
+        done(null,'{"returnValue":true,"mode":"absent"}');
+      else done(error,output);
+    });
+    return;
+  }
   // The registrar independently validates the two confirmation flags
   // before requesting activation. The broker owns its own native consent
   // and observation history, and must be explicitly recovery-enabled.

@@ -10,6 +10,8 @@ int main(void)
     size_t size;int count,i;
     CHECK(gp_broker_encode(1,args,buffer,&size)&&!size);
     CHECK(gp_broker_parse(buffer,size,decoded,&count)&&count==1);
+    {char *status[]={"broker","--status"};
+     CHECK(gp_broker_encode(2,status,buffer,&size));CHECK(gp_broker_parse(buffer,size,decoded,&count)&&count==2);}
     CHECK(gp_broker_encode(11,args,buffer,&size));
     CHECK(gp_broker_parse(buffer,size,decoded,&count)&&count==11);
     for(i=1;i<count;i++)CHECK(!strcmp(decoded[i],args[i]));

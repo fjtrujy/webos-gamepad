@@ -1033,3 +1033,14 @@ Record progress here after each milestone, including failures and their causes, 
   Tests use injected USB adapter, not physical hardware. Keep TV off per
   user request; next offline priorities are broker readiness/status,
   lifecycle/recovery design, multi-controller workloads and performance.
+
+- [x] Offline broker readiness: protocol v2 / LS2 API v8, authenticated
+  status and diagnostic UI/export, explicit absent/error distinction.
+- [x] Offline lifecycle and concurrency regression: duplicate start,
+  shutdown, restart, expiry and 225 requests across 2/3/4 concurrent
+  clients; CI container gate. No physical events or persistent startup.
+- [x] Native CPU scaling benchmark for 2/3/4 simulated streams, stable
+  ~3.16–3.18 million frames/s on ARM64 Mac, 1344 KiB process peak RSS.
+- [ ] Continue offline actual multi-controller event-window design,
+  bounded scheduling and DualShock capability/feedback integration;
+  defer TV execution and persistent privileged lifecycle until approved.

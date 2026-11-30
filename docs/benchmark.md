@@ -7,9 +7,11 @@ cmake -S . -B build/benchmark -DCMAKE_BUILD_TYPE=Release \
   -DBUILD_TESTING=OFF -DGAMEPAD_BUILD_BENCHMARKS=ON
 cmake --build build/benchmark --parallel
 build/benchmark/gamepad-benchmark
+build/benchmark/gamepad-benchmark 2
+build/benchmark/gamepad-benchmark 3
 ```
 
-Three runs of one million interleaved frames each, four independent
+By default, three runs of one million interleaved frames each, four independent
 streams, 16 logical buttons and six axes per controller. Every frame
 contains one button update, six axis updates, SYN_REPORT, snapshot
 and full mapping. The benchmark checks the assigned button state and
@@ -44,3 +46,21 @@ opt-in and not shipped in the IPK. Results are not representative
 of the TV's ARMv7 processor or real evdev, Bluetooth, LS2 or
 graphical rendering latency. The eventual target benchmark must
 measure those separately.
+
+## Offline scaling check (2026-11-30)
+
+ARM64 macOS release build; three runs per configuration, 250,000
+frames per controller per run. Median results:
+
+| Players | Frames/run | Mapped frames/s | CPU microseconds/frame | Peak RSS (KiB) |
+|---:|---:|---:|---:|---:|
+| 2 | 500,000 | 3,163,516 | 0.316 | 1,344 |
+| 3 | 750,000 | 3,175,652 | 0.315 | 1,344 |
+| 4 | 1,000,000 | 3,176,650 | 0.315 | 1,344 |
+
+Checksums: 88043798223, 132063752289 and 176086349019 respectively.
+The fixed-size stream array accounts for the identical allocation bound.
+These are synthetic mapping throughput measurements, not controller
+polling frequencies or end-to-end TV latency. The broker chroot workload
+is a separate concurrency/selection-isolation test, not a benchmark of
+actual controller event delivery.

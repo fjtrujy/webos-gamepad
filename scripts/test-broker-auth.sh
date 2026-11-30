@@ -32,6 +32,9 @@ for n in 1 2 3 4 5; do grep -q 'BROKER READY' "$log" && break; sleep 1; done
 grep -q 'BROKER READY' "$log"
 "$broker" --probe-jail "$name" 5904 5000 | grep -q '"returnValue":true'
 jailed_client | grep -q '"returnValue":true'
+jailed_client --status | grep -q '"protocolVersion":2,"mode":"passive"'
+if "$broker" --serve "$name" 5904 5000 1; then exit 1; fi
+jailed_client --status | grep -q '"mode":"passive"'
 jailed_client --snapshot event999 3 1118 654 272 Controller '' usb /devices/nonexistent | grep -q '"errorCode":12'
 rc=0
 jailed_client --xinput-activate event999 3 1118 654 272 Controller '' usb /devices/nonexistent token || rc=$?
@@ -51,6 +54,37 @@ kill "$pid"; wait "$pid"; pid=
 "$broker" --serve-recovery "$name" 5904 5000 30 >>"$log" 2>&1 & pid=$!
 for n in 1 2 3 4 5; do grep -q 'BROKER READY (explicit recovery enabled)' "$log" && break; sleep 1; done
 grep -q 'BROKER READY (explicit recovery enabled)' "$log"
+jailed_client --status | grep -q '"protocolVersion":2,"mode":"recovery"'
 jailed_client --xinput-inspect event999 3 1118 654 272 Controller '' usb /devices/nonexistent | grep -q '"errorCode":12'
 jailed_client --xinput-activate event999 3 1118 654 272 Controller '' usb /devices/nonexistent token confirmed actuated | grep -q '"errorCode":12'
 echo 'Explicit recovery mode rejects missing devices; passive mode rejects all recovery requests'
+kill "$pid"; wait "$pid"; pid=
+rc=0
+jailed_client --status || rc=$?
+[ "$rc" = 3 ]
+"$broker" --serve "$name" 5904 5000 2 >>"$log" 2>&1 & pid=$!
+wait "$pid"; pid=
+rc=0
+jailed_client --status || rc=$?
+[ "$rc" = 3 ]
+echo 'Duplicate start, mode reporting, shutdown, restart and natural expiry verified'
+"$broker" --serve "$name" 5904 5000 120 >>"$log" 2>&1 & pid=$!
+sleep 1
+# Exercise simultaneous independent clients, not simulated physical input.
+# Every request uses a distinct nonexistent controller identity and must
+# return a stale-selection error, never a different controller's result.
+for clients in 2 3 4; do
+    jobs=''
+    for player in $(seq 1 "$clients"); do
+        (
+            for round in $(seq 1 25); do
+                jailed_client --snapshot "event90$player" 3 1118 654 272 Controller '' "usb-$player" "/devices/nonexistent/input/input$player" | grep -q '"errorCode":12' || exit 1
+            done
+        ) & jobs="$jobs $!"
+    done
+    failed=0
+    for job in $jobs; do wait "$job" || failed=1; done
+    [ "$failed" = 0 ]
+    jailed_client --status | grep -q '"mode":"passive"'
+    echo "Concurrent clients=$clients requests=$((clients*25)) all passed"
+done

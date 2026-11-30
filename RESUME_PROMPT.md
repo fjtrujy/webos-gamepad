@@ -329,3 +329,13 @@ Typed injected recovery tests and chroot negative tests, no physical USB
 through broker. User explicitly wants to postpone TV execution as far as
 possible. Continue offline readiness/status, lifecycle design and
 multiplayer/performance tests. No TV access or persistent startup changes.
+
+Offline readiness milestone: protocol v2 --status and LS2 API v8
+broker/status, diagnostic screen check and redacted report. Tests distinguish
+absent/passive/recovery/unavailable. Linux disposable chroot verifies
+duplicate start, stop, restart, expiry, 225 requests from 2/3/4 concurrent
+clients using distinct stale selections. CI adds isolated Ubuntu container
+wire/lifecycle gate. Mac CPU benchmark now accepts 2/3/4, medians 3.16–3.18M
+frames/s; synthetic only. Actual simultaneous input delivery, persistent
+privileged lifecycle and physical TV tests are still pending. User wants
+continued autonomous offline work; do not connect to TV.

@@ -164,3 +164,11 @@ test("native USB inventory works independently of Bluetooth cache and errors", a
     errorText: "Native inventory unavailable"
   });
 });
+
+test("broker status recognizes only bounded compatible responses",async()=>{
+  const {manager}=setup("four");
+  expect(await manager.brokerStatus()).toEqual({mode:"recovery",protocolVersion:2,remainingMs:120000});
+  expect(await setup("usb").manager.brokerStatus()).toEqual({mode:"passive",protocolVersion:2,remainingMs:120000});
+  expect(await setup("empty").manager.brokerStatus()).toEqual({mode:"absent"});
+  await expect(setup("native-error").manager.brokerStatus()).rejects.toMatchObject({errorText:"Native inventory unavailable"});
+});

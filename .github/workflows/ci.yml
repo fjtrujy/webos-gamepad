@@ -18,6 +18,11 @@ jobs:
         run: cmake -S . -B build/native -DBUILD_TESTING=ON -DGAMEPAD_SANITIZERS=ON -DGAMEPAD_REQUIRE_EVDEV=ON -DGAMEPAD_BUILD_XINPUT_DIAGNOSTIC=ON -DGAMEPAD_BUILD_BROKER=ON -DCMAKE_BUILD_TYPE=Debug
       - run: cmake --build build/native --parallel
       - run: ctest --test-dir build/native --output-on-failure
+      - name: Broker isolation, wire and lifecycle tests (disposable container)
+        run: |
+          cmake -S . -B build/broker-ci -DBUILD_TESTING=ON -DGAMEPAD_REQUIRE_EVDEV=ON -DGAMEPAD_BUILD_BROKER=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/broker-ci --parallel --target gamepad-broker gamepad-broker-client test-broker-wire
+          docker run --rm --cap-add SYS_PTRACE --entrypoint sh -v "$PWD:/src:ro" ubuntu:24.04 -c 'set -eu; /src/build/broker-ci/test-broker-wire /src/build/broker-ci/gamepad-broker-client; sh /src/scripts/test-broker-auth.sh /src/build/broker-ci/gamepad-broker /src/build/broker-ci/gamepad-broker-client'
       - name: Verify installed native client SDK
         run: |
           cmake --install build/native --prefix "$PWD/build/sdk"
