@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons, MAPPING_KEY, exportButtonProfile } from "../app/src/lib/button-mapping";
 import { readFileSync } from "node:fs";
 import { axisProfileKey, loadAxisProfiles, saveAxisProfile, AXIS_PROFILE_KEY } from "../app/src/lib/axis-profiles";
+import {importNativeProfile} from "../app/src/lib/profile-import";
 import { candidates, initialPositions, assignPosition, readPositions } from "../app/src/lib/multiplayer-test";
 import { assignNativeAxis, exportControllerProfile, logicalAxisValue } from "../app/src/lib/controller-profile";
 import type { NativeInput } from "../app/src/lib/management";
@@ -85,6 +86,22 @@ test("logical preview distinguishes missing axes from neutral and respects calib
   expect(logicalAxisValue(state,axes,1)).toBeUndefined();
   expect(logicalAxisValue({...state,axes:[{...state.axes[0],value:0},state.axes[1]]},axes,0)).toBe(0);
   expect(logicalAxisValue({...state,axes:[{...state.axes[0],maximum:101},state.axes[1]]},axes,0)).toBeUndefined();
+});
+
+test("native profile import matches C fixtures and rejects malformed or incompatible records",()=>{
+  const state={...snapshot,axes:[{code:0,value:0,minimum:-32768,maximum:32767,flat:0},
+    {code:2,value:0,minimum:0,maximum:255,flat:0}]};
+  const key=mappingKey(input,input.unique,state,[input])!;
+  const text=readFileSync("native/tests/fixtures/controller-profile.txt","utf8");
+  const profile=importNativeProfile(text,key,state);
+  expect(profile.player).toBe(2);
+  expect(exportControllerProfile(key,profile.buttons,profile.axes!,profile.player!,state)).toBe(text);
+  const buttonText=readFileSync("native/tests/fixtures/button-profile.txt","utf8");
+  expect(importNativeProfile(buttonText,key,state).axes).toBeUndefined();
+  for(const invalid of [text.slice(0,-1),text.replace("P 2","P 5"),text.replace("B 1 305","B 1 304"),
+    text.replace("A 4 2","A 0 2"),text.replace("-32768","-32767"),text.replace(" 5 1"," 05 1"),
+    text.replace("02:00:00:00:00:01","02:00:00:00:00:02"),text.replace(/\n/g,"\r\n"),text+"END\n","x".repeat(1025)])
+    expect(()=>importNativeProfile(invalid,key,state)).toThrow();
 });
 
 test("axis assignments persist only for exact identity and complete capabilities", () => {

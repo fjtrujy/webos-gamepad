@@ -141,6 +141,9 @@ No actual hardware feedback or production write endpoints.
 RemoteNavigation now owns explicit active dashboard/modal focus,
 arrow/Tab traversal, opener restoration and editable-field handling.
 61 contracts and targeted browser regressions pass.
+Native profile import now validates both interchange formats against
+selected snapshot, requires explicit preview replacement and separate
+save; suggested player is not applied. 62 contracts and browser test pass.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

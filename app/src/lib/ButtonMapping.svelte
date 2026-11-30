@@ -7,6 +7,7 @@
   import { loadProfiles } from "./profiles";
   import ControllerPreview from "./ControllerPreview.svelte";
   import { axisProfileKey, loadAxisProfiles, saveAxisProfile } from "./axis-profiles";
+  import { importNativeProfile,type ImportedProfile } from "./profile-import";
   import { actions, assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons, exportButtonProfile,
     type Action, type Binding } from "./button-mapping";
   export let input: NativeInput;
@@ -27,6 +28,11 @@
   let axisRole = 0;
   let showAxes = false;
   let axisMessage = "";
+  let showImport = false;
+  let importText = "";
+  let pendingImport:ImportedProfile|undefined;
+  let importError = "";
+  let importMessage = "";
   try {
     if (key) {
       const saved = loadMappings(window.localStorage).find(entry => entry.key === key);
@@ -100,6 +106,25 @@
       error = "";
     } catch (failure) { error = errorMessage(failure); }
   }
+  function validateImport() {
+    pendingImport=undefined; importError=""; importMessage="";
+    if(!key||!compatible||!axisCompatible)return;
+    try { pendingImport=importNativeProfile(importText,key,state); }
+    catch(failure){importError=errorMessage(failure);}
+  }
+  function applyImport(){
+    if(!pendingImport||!key||!compatible||!axisCompatible)return;
+    // Validate the current snapshot again; never apply stale capabilities.
+    try{
+      const next=importNativeProfile(importText,key,state);
+      bindings=next.buttons;
+      if(next.axes!==undefined){axisBindings=next.axes;axisMessage="Unsaved axis assignments";showAxes=true;}
+      message="Unsaved mapping preview";exported="";completeExport="";
+      pendingImport=undefined;
+      importMessage="Imported into preview. Save button and axis assignments explicitly to persist.";
+      importError="";
+    }catch(failure){pendingImport=undefined;importError=errorMessage(failure);}
+  }
 </script>
 <section class="mapping" aria-label="Button mapping preview">
   <h2>Button mapping preview</h2>
@@ -132,6 +157,23 @@
       <button class="focusable" on:click={() => save()}>Save button mapping</button>
       <button class="focusable" on:click={() => save(true)}>Remove saved button mapping</button>
       <button class="focusable" on:click={exportProfile}>Export native button profile</button>
+      <button class="focusable" aria-expanded={showImport} on:click={()=>{showImport=!showImport;pendingImport=undefined;}}>Import native profile</button>
+      {#if showImport}
+        <section aria-label="Native profile import">
+          <p>Paste a profile for this exact controller. Import replaces only the unsaved preview. Player reservations are not changed.</p>
+          <textarea class="focusable" aria-label="Profile text to import" maxlength="1024" rows="8" bind:value={importText}
+            on:input={()=>{pendingImport=undefined;importError="";importMessage="";}}/>
+          <button class="focusable" on:click={validateImport}>Validate profile</button>
+          {#if pendingImport}
+            <p>{pendingImport.buttons.length} button assignments, {pendingImport.axes===undefined?"existing axes retained":pendingImport.axes.length+" axis assignments"}.</p>
+            {#if pendingImport.player!==undefined}<p>Suggested player: {pendingImport.player||"unassigned"} (not applied).</p>{/if}
+            <button class="focusable" on:click={applyImport}>Replace unsaved preview</button>
+            <button class="focusable" on:click={()=>pendingImport=undefined}>Cancel import</button>
+          {/if}
+          {#if importMessage}<p>{importMessage}</p>{/if}
+          {#if importError}<p role="alert">{importError}</p>{/if}
+        </section>
+      {/if}
       <button class="focusable" aria-expanded={showAxes} on:click={() => showAxes = !showAxes}>Configure native axis profile</button>
       {#if showAxes}
         <section aria-label="Native axis assignments">

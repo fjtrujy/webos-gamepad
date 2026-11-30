@@ -76,6 +76,45 @@ test("remote arrows, modal focus confinement and opener restoration", async ({pa
   await expect(next).toBeFocused();
 });
 
+test("native profile import validates identity and only replaces an explicit preview",async({page})=>{
+  await page.goto("/?scenario=four");
+  const card=page.getByRole("group",{name:"DualShock 3 02:00:00:00:00:01"});
+  const tester=page.getByRole("region",{name:"Controller input tester"});
+  const mapping=tester.getByRole("region",{name:"Button mapping preview"});
+  async function open(){
+    await expect(card).toContainText("Native input present");
+    await card.click();
+    await card.getByRole("button",{name:"Test input"}).click();
+    await tester.getByRole("button",{name:"Map buttons"}).click();
+  }
+  await open();
+  await mapping.getByRole("button",{name:"Map button 304"}).click();
+  await mapping.getByRole("button",{name:"Save button mapping"}).click();
+  await mapping.getByRole("button",{name:"Export native button profile"}).click();
+  const original=await mapping.getByRole("textbox",{name:"Native button profile"}).inputValue();
+  const key=original.split("\n")[1];
+  const text="WGP-PAD-1\n"+key+"\nP 3\nB 1 305\nA 0 0 0 255 128 5 1\nEND\n";
+  await mapping.getByRole("button",{name:"Import native profile"}).click();
+  const importer=mapping.getByRole("region",{name:"Native profile import"});
+  const field=importer.getByRole("textbox");
+  await field.fill(text.replace("02:00:00:00:00:01","02:00:00:00:00:02"));
+  await importer.getByRole("button",{name:"Validate profile"}).click();
+  await expect(importer.getByRole("alert")).toContainText("does not match");
+  await field.fill(text);
+  await field.press("ArrowLeft");
+  await expect(field).toBeFocused();
+  await importer.getByRole("button",{name:"Validate profile"}).click();
+  await expect(importer).toContainText("Suggested player: 3 (not applied)");
+  await expect(mapping.getByRole("button",{name:"South · 304"})).toBeVisible();
+  await importer.getByRole("button",{name:"Replace unsaved preview"}).click();
+  await expect(mapping.getByRole("button",{name:"East · 305"})).toBeVisible();
+  await expect(mapping.getByRole("button",{name:"South",exact:true})).toBeVisible();
+  await page.reload();
+  await open();
+  await expect(mapping.getByRole("button",{name:"South · 304"})).toBeVisible();
+  await expect(mapping.getByRole("button",{name:"East",exact:true})).toBeVisible();
+});
+
 test("native inventory identifies a USB controller and a Bluetooth cache miss", async ({ page }) => {
   await page.goto("/?scenario=usb");
   await expect(page.getByRole("group", { name: "Native USB DualShock 3" })).toBeVisible();

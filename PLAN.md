@@ -657,4 +657,15 @@ validation remain pending; do not install without explicit approval.
   multiplayer checks passed. Actual remote key delivery and Chromium
   53 layout behavior still require target validation.
 
+### Offline native profile import
+
+- Strict bounded ASCII/LF parser for WGP-BUTTONS-1 and WGP-PAD-1
+  validates identity, button signature, bound axis ranges, numeric
+  limits and duplicate records against the selected current snapshot.
+  Shared C fixture round-trips through TypeScript.
+- Explicit validate/replace-preview steps, revalidation before apply,
+  no automatic persistence or player reservation changes. Button-only
+  imports preserve existing axes. User can save each mapping separately.
+- 62 contract tests and focused browser import regression passed.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

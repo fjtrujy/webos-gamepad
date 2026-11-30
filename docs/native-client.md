@@ -112,6 +112,13 @@ capability signature. Export remains explicit. The C functions `gp_controller_pr
 bound axis ranges. The consumer must explicitly resolve player conflicts
 and apply the mapping; no profile automatically assigns a player.
 
+The manager also supports importing either format into the selected
+controller's mapping preview. Paste the original LF text, validate,
+then explicitly replace the unsaved preview. Identity and ranges must
+match; stored mappings remain unchanged until explicitly saved. The
+player reservation is informational and a button-only import retains
+existing axis choices.
+
 ### Limitations
 
 The reader validates fresh procfs and sysfs identity, FD metadata,
