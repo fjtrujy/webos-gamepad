@@ -284,12 +284,17 @@ test("controller button mappings preview, reject conflicts and persist independe
   await expect(mapping.getByText("Saved button mapping loaded")).toBeVisible();
   await expect(mapping.getByRole("button", { name: "South · 304" })).toBeVisible();
   await expect(mapping.getByRole("button", { name: "East · 305" })).toBeVisible();
+  await expect(mapping.getByRole("img",{name:"Logical controller preview"})).toBeVisible();
+  await expect(mapping.getByTestId("logical-button-South")).toHaveAttribute("data-state",/pressed|released/);
+  await expect(mapping.getByTestId("logical-button-North")).toHaveAttribute("data-state","unmapped");
   await mapping.getByRole("button", { name: "Export native button profile" }).click();
   await expect(mapping.getByRole("textbox", { name: "Native button profile" })).toHaveValue(/^WGP-BUTTONS-1\n02:00:00:00:00:01\/5\/1356\/616\/\d+\/304,305\n0 304\n1 305\nEND\n$/);
   await mapping.getByRole("button",{name:"Configure native axis profile"}).click();
   await mapping.getByRole("button",{name:"Assign axis X",exact:true}).click();
   await mapping.getByRole("button",{name:"Left trigger",exact:true}).click();
   await mapping.getByRole("button",{name:"Assign axis RX",exact:true}).click();
+  await expect(mapping.getByTestId("logical-left-analog-trigger")).toHaveAttribute("data-state","mapped");
+  await expect(mapping.getByTestId("logical-right-analog-trigger")).toHaveAttribute("data-state","unmapped");
   await mapping.getByRole("button",{name:"Export complete native profile"}).click();
   await expect(mapping.getByRole("textbox",{name:"Complete native profile"})).toHaveValue(/^WGP-PAD-1\n02:00:00:00:00:01\/5\/1356\/616\/\d+\/304,305\nP 0\nB 0 304\nB 1 305\nA 0 0 0 255 128 0 0\nA 4 3 0 255 0 0 0\nEND\n$/);
   await mapping.getByRole("button", { name: "Remove saved button mapping" }).click();

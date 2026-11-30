@@ -285,3 +285,7 @@ driver operations and real TV browser/service execution remain pending.
   player reservation and invalid/truncated/duplicate records.
 - 14 native macOS tests, 50 contracts, 19 browser tests and ARM
   IPK/SDK checks pass. No physical target access.
+
+- Graphical logical preview tests distinguish missing controls from
+  mapped neutral input and verify calibrated axis normalization.
+  Latest totals: 51 contract and 19 browser tests, ARM IPK verified.

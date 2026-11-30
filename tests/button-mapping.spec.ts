@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons, MAPPING_KEY, exportButtonProfile } from "../app/src/lib/button-mapping";
 import { readFileSync } from "node:fs";
-import { assignNativeAxis, exportControllerProfile } from "../app/src/lib/controller-profile";
+import { assignNativeAxis, exportControllerProfile, logicalAxisValue } from "../app/src/lib/controller-profile";
 import type { NativeInput } from "../app/src/lib/management";
 import type { InputSnapshot } from "../app/src/lib/input-state";
 
@@ -69,4 +69,18 @@ test("complete native profile shares exact calibrated axis and player fixture wi
   expect(exportControllerProfile(key,buttons,axes,2,state)).toBe(readFileSync("native/tests/fixtures/controller-profile.txt","utf8"));
   expect(() => exportControllerProfile(key,buttons,axes,5,state)).toThrow();
   expect(() => exportControllerProfile(key,buttons,axes,2,{...state,axes:[{...state.axes[0],maximum:10},state.axes[1]]})).toThrow();
+});
+
+test("logical preview distinguishes missing axes from neutral and respects calibration", () => {
+  const state = {...snapshot, axes:[
+    {code:0,value:-100,minimum:-100,maximum:100,flat:0},
+    {code:2,value:128,minimum:0,maximum:255,flat:0}
+  ]};
+  let axes = assignNativeAxis([],0,state.axes[0],{minimum:-100,maximum:100,center:0,deadzone:5,inverted:true});
+  axes = assignNativeAxis(axes,4,state.axes[1]);
+  expect(logicalAxisValue(state,axes,0)).toBe(1);
+  expect(logicalAxisValue(state,axes,4)).toBeCloseTo(128/255);
+  expect(logicalAxisValue(state,axes,1)).toBeUndefined();
+  expect(logicalAxisValue({...state,axes:[{...state.axes[0],value:0},state.axes[1]]},axes,0)).toBe(0);
+  expect(logicalAxisValue({...state,axes:[{...state.axes[0],maximum:101},state.axes[1]]},axes,0)).toBeUndefined();
 });

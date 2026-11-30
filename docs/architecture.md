@@ -90,6 +90,9 @@ stable reported address, transport, model/version and button-set
 signature. The tester maps physical button codes to one-to-one logical
 actions and previews sampled state. Duplicate assignments and changed
 capabilities are rejected; ambiguous interfaces remain session-only.
+The mapping editor includes a scalable logical controller diagram
+with mapped/pressed/unmapped buttons and calibrated stick/trigger
+values. It does not infer a physical layout from the reported family.
 
 ## Native service and package
 

@@ -121,6 +121,9 @@ Complete WGP-PAD-1 manual export/parser includes explicit stick/trigger
 axis roles, compatible calibration and suggested player reservation.
 Old WGP-BUTTONS-1 supported. 14 native, 50 contract, 19 browser tests
 and ARM IPK/SDK passed. Axis roles session-only until export.
+Graphical logical controller preview now uses explicit button/axis
+mappings, calibration, availability and normalized values. 51 contract
+and 19 browser tests passed, ARM IPK verified.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

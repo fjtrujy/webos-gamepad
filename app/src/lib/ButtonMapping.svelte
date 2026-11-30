@@ -5,6 +5,7 @@
   import { axisRoles, assignNativeAxis, exportControllerProfile, type AxisBinding } from "./controller-profile";
   import { calibrationKey, loadCalibrations } from "./calibration";
   import { loadProfiles } from "./profiles";
+  import ControllerPreview from "./ControllerPreview.svelte";
   import { actions, assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons, exportButtonProfile,
     type Action, type Binding } from "./button-mapping";
   export let input: NativeInput;
@@ -85,6 +86,7 @@
   <button class="focusable" on:click={close}>Close mapping</button>
   {#if !compatible}<p role="alert">Button capabilities changed. Reopen mapping before editing.</p>
   {:else}
+    <ControllerPreview {state} {bindings} axes={axisBindings} />
     <div class="buttons">
       {#each actions as action}
         <button class="focusable" aria-pressed={selected === action} on:click={() => selected = action}>

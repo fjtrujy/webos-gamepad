@@ -587,4 +587,16 @@ validation remain pending; do not install without explicit approval.
 - Shared C/TS fixture, 14 native, 50 contract and 19 browser tests,
   zero type errors/warnings and ARM IPK/SDK checks passed.
 
+### Offline graphical logical controller preview
+
+- Responsive SVG visualization of explicitly mapped logical controls,
+  showing pressed/released/unmapped buttons, normalized stick positions
+  and analog trigger levels. No inferred family-specific layouts.
+- Uses selected axis calibration, range validation and unavailable
+  states rather than silently presenting missing axes as measured
+  neutral values. Existing raw tester remains available.
+- 51 contract and 19 browser tests, zero type errors/warnings and ARM
+  IPK/SDK verification passed. Physical television layout and
+  controller behavior remain unverified.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

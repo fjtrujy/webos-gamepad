@@ -1,5 +1,5 @@
 import { exportButtonProfile, type Binding } from "./button-mapping";
-import { compatibleCalibration, defaultCalibration, type AxisCalibration } from "./calibration";
+import { calibratedValue, compatibleCalibration, defaultCalibration, type AxisCalibration } from "./calibration";
 import { validSnapshot, type InputAxis, type InputSnapshot } from "./input-state";
 
 export const axisRoles = ["Left stick X", "Left stick Y", "Right stick X", "Right stick Y", "Left trigger", "Right trigger"] as const;
@@ -11,6 +11,24 @@ export interface AxisBinding {
   center: number;
   deadzone: number;
   inverted: boolean;
+}
+
+// Logical preview uses explicit roles only. Undefined is unavailable,
+// never a neutral value for an unmapped or changed control.
+export function logicalAxisValue(snapshot: InputSnapshot, bindings: AxisBinding[], role: number): number | undefined {
+  const matches = bindings.filter(b => b.role === role);
+  if (matches.length !== 1 || role < 0 || role >= axisRoles.length) return undefined;
+  const binding = matches[0], axis = snapshot.axes.find(a => a.code === binding.code);
+  if (!axis || bindings.filter(b => b.code === axis.code).length !== 1 ||
+      !validSnapshot({ buttons: [], axes: [axis] }) ||
+      binding.minimum !== axis.minimum || binding.maximum !== axis.maximum ||
+      !Number.isInteger(binding.deadzone) || binding.deadzone < 0 || binding.deadzone > 50 ||
+      typeof binding.inverted !== "boolean") return undefined;
+  if (role < 4) return compatibleCalibration(axis, binding) ? calibratedValue(axis, binding) : undefined;
+  if (binding.center !== 0) return undefined;
+  const raw = Math.max(0, Math.min(1, (axis.value - axis.minimum) / (axis.maximum - axis.minimum)));
+  const deadzone = binding.deadzone / 100;
+  return Math.max(0, ((binding.inverted ? 1 - raw : raw) - deadzone) / (1 - deadzone));
 }
 
 export function assignNativeAxis(bindings: AxisBinding[], role: number, axis: InputAxis, saved?: AxisCalibration): AxisBinding[] {
