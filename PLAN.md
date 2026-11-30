@@ -802,4 +802,17 @@ validation remain pending; do not install without explicit approval.
 - 270,000 total mixed operations plus 40,000 per-player steady pumps.
   macOS and Linux ASan/UBSan fixture pass; synthetic only.
 
+### Offline localization phase 2
+
+- Extended English/Spanish display catalog to native input, calibration,
+  mapping editor, graphical and multiplayer testers, controller-family
+  guidance, DS3 inspection, capabilities, configuration backup and
+  diagnostics. Stable action/axis identifiers and native interchange
+  formats remain unchanged. Raw technical errors and mock labs may
+  still use English.
+- Spanish browser regression verifies native profile export and
+  read-only capability guidance, plus configuration export. Full local
+  validation: 15 native, 75 contract and 31 browser tests, zero type
+  errors/warnings, ARM SDK and production IPK verification.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

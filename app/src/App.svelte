@@ -165,7 +165,7 @@
 <main bind:this={dashboard} class:focusableArea={!isModalShowing} aria-hidden={isModalShowing ? "true" : undefined}>
   <div class="top">
     <h1>{$t("Gamepad Manager")}</h1>
-    {#if $language==="es"}<p>Traducción parcial: algunas pantallas avanzadas y mensajes del sistema siguen en inglés.</p>{/if}
+    {#if $language==="es"}<p>Algunos mensajes técnicos y de simulación siguen en inglés.</p>{/if}
     {#if isMock}<p>Simulation mode: {scenario} (no TV connection)</p>{/if}
     {#if error}
       <p role="alert">{error}</p>

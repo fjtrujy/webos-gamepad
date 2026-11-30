@@ -177,6 +177,10 @@ profiles, normalized movement, sampled action edges and loss reset.
 Multiplayer endurance adds independent reference model with 250,000
 mixed operations (270,000 total plus 40,000 steady player pumps).
 macOS and Linux sanitizer fixture pass.
+Spanish localization phase 2 covers advanced production screens and
+family guidance; protocol formats remain language-neutral. Technical
+errors and simulation labs may remain English. Full 15 native,
+75 contract, 31 browser tests and ARM IPK/SDK pass.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

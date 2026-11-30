@@ -611,6 +611,33 @@ test("Spanish dashboard, pairing and player reservations persist across reload",
   await expect(page.locator("html")).toHaveAttribute("lang","en");
 });
 
+test("Spanish advanced screens preserve native export format and read-only capability guidance",async({page})=>{
+  await page.goto("/?scenario=mixed");
+  await page.getByRole("button",{name:"Español",exact:true}).click();
+  const card=page.getByRole("group",{name:"Native Fixture DS4"});
+  await card.getByRole("button",{name:"Probar controles"}).click();
+  const tester=page.getByRole("region",{name:"Prueba de controles del mando"});
+  await expect(tester.getByText(/Familia DualShock 4/)).toBeVisible();
+  await tester.getByRole("button",{name:"Asignar botones"}).click();
+  const mapping=tester.getByRole("region",{name:"Vista previa de asignación de botones"});
+  await mapping.getByRole("button",{name:"Previsualizar distribución sugerida"}).click();
+  await mapping.getByRole("button",{name:"Aplicar vista previa sugerida"}).click();
+  await expect(mapping.getByRole("button",{name:"Sur · 304"})).toBeVisible();
+  await mapping.getByRole("button",{name:"Exportar perfil nativo de botones"}).click();
+  await expect(mapping.getByRole("textbox",{name:"Perfil nativo de botones"})).toHaveValue(/^WGP-BUTTONS-1\n/);
+  await tester.getByRole("button",{name:"Volver a los dispositivos"}).click();
+  await card.getByRole("button",{name:"Capacidades"}).click();
+  const caps=page.getByRole("region",{name:"Capacidades del mando"});
+  await expect(caps.getByText("La interfaz seleccionada declara vibración")).toBeVisible();
+  await caps.getByRole("button",{name:"Volver a los dispositivos"}).click();
+  await page.getByRole("button",{name:"Copia de configuración"}).click();
+  const backup=page.getByRole("region",{name:"Copia de configuración"});
+  await backup.getByRole("button",{name:"Exportar configuración"}).click();
+  const exported=JSON.parse(await backup.getByRole("textbox",{name:"Configuración exportada"}).inputValue());
+  expect(exported.format).toBe("webos-gamepad-settings");
+  expect(exported.version).toBe(1);
+});
+
 test("focus observer ignores visual-only changes and recovers when a focused control disappears",async({page})=>{
   await page.goto("/?scenario=four");
   await expect(page.getByRole("group",{name:"DualShock 3 02:00:00:00:00:01"})).toContainText("Native input present");

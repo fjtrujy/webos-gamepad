@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {t,localMessage} from "./localization";
   import { onMount, onDestroy } from "svelte";
   import { closeModal } from "svelte-modals";
   import { manager, isMock, scenario, simulateDs3Reconnect } from "./backend";
@@ -108,48 +109,48 @@
     if (event.key === "Escape" || event.keyCode === 461) { event.preventDefault(); closeModal(); }
   }
 </script>
-<section class="inspection focusableArea" aria-label="USB DualShock 3 inspection">
-  <h1>USB DualShock 3 inspection</h1>
+<section class="inspection focusableArea" aria-label={$t("USB DualShock 3 inspection")}>
+  <h1>{$t("USB DualShock 3 inspection")}</h1>
   {#if isMock}<p>Simulated feature reports (no hardware)</p>{/if}
-  <p>Read the selected controller's reported Bluetooth identity and stored host. This does not pair, activate, authenticate or modify the controller.</p>
-  <button class="focusable" on:click={() => closeModal()}>Back to devices</button>
-  <button class="focusable" aria-disabled={busy || observing} on:click={inspect}>{busy ? "Reading" : "Read again"}</button>
+  <p>{$t("Read the selected controller's reported Bluetooth identity and stored host. This does not pair, activate, authenticate or modify the controller.")}</p>
+  <button class="focusable" on:click={() => closeModal()}>{$t("Back to devices")}</button>
+  <button class="focusable" aria-disabled={busy || observing} on:click={inspect}>{$t(busy ? "Reading" : "Read again")}</button>
   {#if error}
     <p role="alert">{error}</p>
-    <p>Check that the controller is connected with a USB data cable. An unsupported clone, driver, missing hidraw device or permission failure can prevent inspection.</p>
+    <p>{$t("Check that the controller is connected with a USB data cable. An unsupported clone, driver, missing hidraw device or permission failure can prevent inspection.")}</p>
   {:else if info}
-    <dl><dt>Controller address (reported)</dt><dd>{info.controllerAddress}</dd>
-    <dt>Stored Bluetooth host</dt><dd>{info.previousHost}</dd></dl>
+    <dl><dt>{$t("Controller address (reported)")}</dt><dd>{info.controllerAddress}</dd>
+    <dt>{$t("Stored Bluetooth host")}</dt><dd>{info.previousHost}</dd></dl>
     {#if busy}
-      <p>Checking the TV's Bluetooth adapter…</p>
+      <p>{$t("Checking the TV's Bluetooth adapter…")}</p>
     {:else if hostComparison === "matches"}
-      <p>The stored host matches the reported powered TV adapter: {adapters[0].address}.</p>
+      <p>{$t("The stored host matches the reported powered TV adapter:")} {adapters[0].address}.</p>
     {:else if hostComparison === "different"}
-      <p>The stored host differs from the reported TV adapter: {adapters[0].address}. USB pairing is required before this guided reconnection.</p>
+      <p>{$t("The stored host differs from the reported TV adapter:")} {adapters[0].address}. {$t("USB pairing is required before this guided reconnection.")}</p>
     {:else if hostComparison === "ambiguous"}
-      <p>Multiple Bluetooth adapters reported. The manager cannot select a host safely.</p>
+      <p>{$t("Multiple Bluetooth adapters reported. The manager cannot select a host safely.")}</p>
     {:else}
-      <p>TV Bluetooth adapter unavailable or not verified. {adapterError}</p>
+      <p>{$t("TV Bluetooth adapter unavailable or not verified.")} {adapterError}</p>
     {/if}
-    <p role="status">Read complete. Host-address writes are disabled in this development build.</p>
-    <p>USB host assignment and the TV's Bluetooth bond are separate. Forgetting the Bluetooth bond does not erase the controller's stored host.</p>
-    <h2>Observe an existing Bluetooth connection</h2>
-    <p>If this controller already stores the TV as its host, disconnect its USB cable and press PS. Observation does not start discovery or modify the Bluetooth bond.</p>
+    <p role="status">{$t("Read complete. Host-address writes are disabled in this development build.")}</p>
+    <p>{$t("USB host assignment and the TV's Bluetooth bond are separate. Forgetting the Bluetooth bond does not erase the controller's stored host.")}</p>
+    <h2>{$t("Observe an existing Bluetooth connection")}</h2>
+    <p>{$t("If this controller already stores the TV as its host, disconnect its USB cable and press PS. Observation does not start discovery or modify the Bluetooth bond.")}</p>
     {#if observing}
-      <button class="focusable" on:click={stopObservation}>Cancel observation</button>
+      <button class="focusable" on:click={stopObservation}>{$t("Cancel observation")}</button>
       {#if isMock && scenario === "ds3-reconnect"}<button class="focusable" on:click={simulateDs3Reconnect}>Simulate unplug and PS</button>{/if}
-      <p>{observation?.state === "usb-present" ? "Selected USB controller is still present." : "Looking for the reported Bluetooth identity…"}</p>
+      <p>{$t(observation?.state === "usb-present" ? "Selected USB controller is still present." : "Looking for the reported Bluetooth identity…")}</p>
     {:else}
-      <button class="focusable" aria-disabled={busy || hostComparison !== "matches"} on:click={startObservation}>Observe Bluetooth connection</button>
+      <button class="focusable" aria-disabled={busy || hostComparison !== "matches"} on:click={startObservation}>{$t("Observe Bluetooth connection")}</button>
     {/if}
-    {#if observationError}<p role="alert">{observationError}</p>{/if}
+    {#if observationError}<p role="alert">{$localMessage(observationError)}</p>{/if}
     {#if observation?.state === "present"}
-      <p role="status">Matching Bluetooth input candidate observed. Return to the dashboard and test its controls. Pairing and input activation have not been verified.</p>
+      <p role="status">{$t("Matching Bluetooth input candidate observed. Return to the dashboard and test its controls. Pairing and input activation have not been verified.")}</p>
     {:else if observation?.state === "conflict"}
-      <p role="alert">Conflicting controller identity; no connection inferred.</p>
+      <p role="alert">{$t("Conflicting controller identity; no connection inferred.")}</p>
     {/if}
   {:else}
-    <p>Reading USB feature reports…</p>
+    <p>{$t("Reading USB feature reports…")}</p>
   {/if}
 </section>
 <svelte:window on:keydown={back} />

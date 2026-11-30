@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {t,localMessage} from "./localization";
   import { mappedButtons, type Action, type Binding } from "./button-mapping";
   import { logicalAxisValue, type AxisBinding } from "./controller-profile";
   import type { InputSnapshot } from "./input-state";
@@ -36,12 +37,12 @@
     {x:444,value:values[5],label:"Right analog trigger"}];
 </script>
 <figure class="logical">
-  <figcaption>Logical controller preview — explicit mappings only</figcaption>
-  <svg viewBox="0 0 640 340" role="img" aria-label="Logical controller preview">
+  <figcaption>{$t("Logical controller preview — explicit mappings only")}</figcaption>
+  <svg viewBox="0 0 640 340" role="img" aria-label={$t("Logical controller preview")}>
     <path d="M142 84 Q89 84 78 145 L45 268 Q31 321 75 325 Q102 325 124 297 L182 238 Q198 251 220 257 L420 257 Q442 251 458 238 L516 297 Q538 325 565 325 Q609 321 595 268 L562 145 Q551 84 498 84 Z" fill="#263238" stroke="#90a4ae" stroke-width="2"/>
     {#each visualButtons as button}
       <g data-testid={"logical-button-" + button.action} data-state={button.status}>
-        <title>{button.action}: {button.status}</title>
+        <title>{$t(button.action)}: {$localMessage(button.status)}</title>
         <rect x={button.x} y={button.y} width={button.width} height={button.height} rx="8"
           class:pressed={button.status === "pressed"} class:unmapped={button.status === "unmapped"} class="control"/>
         <text x={button.x + button.width/2} y={button.y + button.height/2 + 5} class:muted={button.status === "unmapped"}>{button.label}</text>
@@ -49,7 +50,7 @@
     {/each}
     {#each sticks as stick}
       <g data-testid={"logical-" + stick.label.replace(" ","-").toLowerCase()} data-state={stick.a === undefined || stick.b === undefined ? "partial" : "mapped"}>
-        <title>{stick.label}: X {stick.a === undefined ? "unmapped" : stick.a.toFixed(2)}, Y {stick.b === undefined ? "unmapped" : stick.b.toFixed(2)}</title>
+        <title>{$localMessage(stick.label)}: X {stick.a === undefined ? $t("unmapped") : stick.a.toFixed(2)}, Y {stick.b === undefined ? $t("unmapped") : stick.b.toFixed(2)}</title>
         <circle cx={stick.x} cy={stick.y} r="42" fill="#1e282d" stroke="#90a4ae" stroke-width="2"/>
         <path d={"M"+(stick.x-35)+" "+stick.y+"h70 M"+stick.x+" "+(stick.y-35)+"v70"} stroke="#546e7a" fill="none"/>
         {#if stick.a !== undefined || stick.b !== undefined}
@@ -61,14 +62,14 @@
     {/each}
     {#each triggers as trigger}
       <g data-testid={"logical-" + trigger.label.replace(/ /g,"-").toLowerCase()} data-state={trigger.value === undefined ? "unmapped" : "mapped"}>
-        <title>{trigger.label}: {trigger.value === undefined ? "unmapped" : Math.round(trigger.value*100) + "%"}</title>
+        <title>{$localMessage(trigger.label)}: {trigger.value === undefined ? $t("unmapped") : Math.round(trigger.value*100) + "%"}</title>
         <rect x={trigger.x} y="4" width="104" height="6" rx="3" fill="#546e7a"/>
         {#if trigger.value !== undefined}<rect x={trigger.x} y="4" width={104*trigger.value} height="6" rx="3" fill="#77c8ff"/>{/if}
       </g>
     {/each}
   </svg>
-  <p>Green: pressed · solid: mapped · dashed: unmapped. Stick markers show configured axes; missing axes are not measured.</p>
-  <p>{logicalButtons.length} of 16 buttons mapped. {values.filter(value => value !== undefined).length} of 6 axes mapped.</p>
+  <p>{$t("Green: pressed · solid: mapped · dashed: unmapped. Stick markers show configured axes; missing axes are not measured.")}</p>
+  <p>{logicalButtons.length} {$t("of 16 buttons mapped.")} {values.filter(value => value !== undefined).length} {$t("of 6 axes mapped.")}</p>
 </figure>
 <style>
   .logical { margin: 12px 0; padding: 12px; background: #1e282d; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {t,localMessage} from "./localization";
   import { onMount, onDestroy } from "svelte";
   import { closeModal } from "svelte-modals";
   import { manager } from "./backend";
@@ -86,39 +87,39 @@
   onDestroy(()=>{alive=false; generation++; clearTimeout(timer); document.removeEventListener("visibilitychange",visibility);});
   function back(e:KeyboardEvent){if(e.key==="Escape"||e.keyCode===461){e.preventDefault();closeModal();}}
 </script>
-<section class="multi focusableArea" aria-label="Four-player input tester">
-  <h1>Four-player input tester</h1>
-  <p>Independent temporary test positions. Saved reservations are loaded when available; explicit changes here do not modify them. Samples are sequential, not simultaneous event capture.</p>
-  <button class="focusable" on:click={()=>closeModal()}>Back to devices</button>
+<section class="multi focusableArea" aria-label={$t("Four-player input tester")}>
+  <h1>{$t("Four-player input tester")}</h1>
+  <p>{$t("Independent temporary test positions. Saved reservations are loaded when available; explicit changes here do not modify them. Samples are sequential, not simultaneous event capture.")}</p>
+  <button class="focusable" on:click={()=>closeModal()}>{$t("Back to devices")}</button>
   {#if error}<p role="alert">{error}</p>{/if}
   <div class="slots">
     {#each positions as position (position.slot)}
       {@const reading=readings.find(r=>r.slot===position.slot)}
-      <section class="slot" aria-label={"Test player "+position.slot}>
-        <button class="focusable" aria-pressed={selected===position.slot} on:click={()=>selected=position.slot}>Select test player {position.slot}</button>
-        <h2>{position.name||"Unassigned"}</h2>
+      <section class="slot" aria-label={$t("Test player")+" "+position.slot}>
+        <button class="focusable" aria-pressed={selected===position.slot} on:click={()=>selected=position.slot}>{$t("Select test player")} {position.slot}</button>
+        <h2>{position.name||$t("Unassigned")}</h2>
         {#if reading?.state}
           {@const mapped=bindings(position,reading)}
-          <p>Input readable</p>
+          <p>{$t("Input readable")}</p>
           <ControllerPreview state={reading.state} bindings={mapped.buttons} axes={mapped.axes}/>
           <div class="raw">
             {#each reading.state.buttons as button}
-              <span class:pressed={button.pressed}>Button {button.code}: {button.pressed?"ON":"off"}</span>
+              <span class:pressed={button.pressed}>{$t("Button")} {button.code}: {button.pressed?"ON":"off"}</span>
             {/each}
             {#each reading.state.axes as axis}
               <span>{axisName(axis.code)}: {axisPercent(axis)}%</span>
             {/each}
           </div>
-        {:else if reading?.error}<p>{reading.error}</p>
-        {:else if position.input}<p>Awaiting fresh input</p>
-        {:else}<p>No controller assigned</p>{/if}
+        {:else if reading?.error}<p>{$localMessage(reading.error)}</p>
+        {:else if position.input}<p>{$t("Awaiting fresh input")}</p>
+        {:else}<p>{$t("No controller assigned")}</p>{/if}
       </section>
     {/each}
   </div>
-  <h2>Assign test player {selected}</h2>
-  <button class="focusable" on:click={()=>choose()}>Release test position</button>
+  <h2>{$t("Assign test player")} {selected}</h2>
+  <button class="focusable" on:click={()=>choose()}>{$t("Release test position")}</button>
   {#each available as controller (controller.id)}
-    <button class="focusable" on:click={()=>choose(controller.native[0])}>Use {controller.name} · {controller.native[0].event}</button>
+    <button class="focusable" on:click={()=>choose(controller.native[0])}>{$t("Use")} {controller.name} · {controller.native[0].event}</button>
   {/each}
 </section>
 <svelte:window on:keydown={back}/>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {t} from "./localization";
+  import {t,localMessage} from "./localization";
   import { onMount, onDestroy } from "svelte";
   import { closeModal } from "svelte-modals";
   import { manager } from "./backend";
@@ -53,8 +53,8 @@
         <li>
           <strong>{device.name || $t("Unnamed controller")}</strong>
           <span>{device.bus === 3 ? "USB" : "Bluetooth"} | {hex(device.vendor)}:{hex(device.product)}</span>
-          <span>{ $t("Reported family") }: {controllerFamily(device).label}</span>
-          <span>{controllerFamily(device).guidance}</span>
+          <span>{ $t("Reported family") }: {$localMessage(controllerFamily(device).label)}</span>
+          <span>{$localMessage(controllerFamily(device).guidance)}</span>
           <span>{device.event}{device.joystick ? " / " + device.joystick : ""}</span>
         </li>
       {/each}

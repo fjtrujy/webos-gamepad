@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {t,localMessage} from "./localization";
   import type { NativeInput } from "./management";
   import { errorMessage } from "./management";
   import { axisName, type InputSnapshot, type InputAxis } from "./input-state";
@@ -142,100 +143,100 @@
     }catch(failure){pendingImport=undefined;importError=errorMessage(failure);}
   }
 </script>
-<section class="mapping" aria-label="Button mapping preview">
-  <h2>Button mapping preview</h2>
-  <p>Choose a logical action, then a physical Linux button. This preview does not remap native games or the operating system.</p>
-  <button class="focusable" on:click={close}>Close mapping</button>
-  {#if !compatible}<p role="alert">Button capabilities changed. Reopen mapping before editing.</p>
+<section class="mapping" aria-label={$t("Button mapping preview")}>
+  <h2>{$t("Button mapping preview")}</h2>
+  <p>{$t("Choose a logical action, then a physical Linux button. This preview does not remap native games or the operating system.")}</p>
+  <button class="focusable" on:click={close}>{$t("Close mapping")}</button>
+  {#if !compatible}<p role="alert">{$t("Button capabilities changed. Reopen mapping before editing.")}</p>
   {:else}
     <ControllerPreview {state} {bindings} axes={axisBindings} />
     {#if template}
-      <p>Suggested layout: {template.label}. Verify physical controls before saving.</p>
+      <p>{$t("Suggested layout")}: {template.label}. {$t("Verify physical controls before saving.")}</p>
       {#if templateConfirmed}
-        <p>Replace the current button preview with {template.buttons.length} suggested assignments? Existing axis assignments are retained.</p>
-        <button class="focusable" on:click={applyTemplate}>Apply suggested preview</button>
-        <button class="focusable" on:click={()=>templateConfirmed=false}>Cancel suggested preview</button>
+        <p>{$t("Replace the current button preview with {0} suggested assignments? Existing axis assignments are retained.").replace("{0}",String(template.buttons.length))}</p>
+        <button class="focusable" on:click={applyTemplate}>{$t("Apply suggested preview")}</button>
+        <button class="focusable" on:click={()=>templateConfirmed=false}>{$t("Cancel suggested preview")}</button>
       {:else}
-        <button class="focusable" on:click={()=>templateConfirmed=true}>Preview suggested layout</button>
+        <button class="focusable" on:click={()=>templateConfirmed=true}>{$t("Preview suggested layout")}</button>
       {/if}
     {/if}
     <div class="buttons">
       {#each actions as action}
         <button class="focusable" aria-pressed={selected === action} on:click={() => selected = action}>
-          {action}{bindings.find(binding => binding.action === action) ? " · " + bindings.find(binding => binding.action === action).code : ""}
+          {$t(action)}{bindings.find(binding => binding.action === action) ? " · " + bindings.find(binding => binding.action === action).code : ""}
         </button>
       {/each}
     </div>
-    <p>Assign {selected}:</p>
+    <p>{$t("Assign")} {$t(selected)}:</p>
     <div class="buttons">
       {#each state.buttons as button}
-        <button class="focusable" class:pressed={button.pressed} on:click={() => assign(button.code)}>Map button {button.code}</button>
+        <button class="focusable" class:pressed={button.pressed} on:click={() => assign(button.code)}>{$t("Map button")} {button.code}</button>
       {/each}
-      <button class="focusable" on:click={capture}>Capture held button</button>
-      <button class="focusable" on:click={() => assign()}>Release selected action</button>
+      <button class="focusable" on:click={capture}>{$t("Capture held button")}</button>
+      <button class="focusable" on:click={() => assign()}>{$t("Release selected action")}</button>
     </div>
-    <div class="buttons" aria-label="Mapped actions">
+    <div class="buttons" aria-label={$t("Mapped actions")}>
       {#each mapped as item}
-        <span class:pressed={item.pressed}>{item.action}: {item.pressed ? "ON" : "off"}</span>
+        <span class:pressed={item.pressed}>{$t(item.action)}: {item.pressed ? "ON" : "off"}</span>
       {/each}
     </div>
     {#if key}
-      <button class="focusable" on:click={() => save()}>Save button mapping</button>
-      <button class="focusable" on:click={() => save(true)}>Remove saved button mapping</button>
-      <button class="focusable" on:click={exportProfile}>Export native button profile</button>
-      <button class="focusable" aria-expanded={showImport} on:click={()=>{showImport=!showImport;pendingImport=undefined;}}>Import native profile</button>
+      <button class="focusable" on:click={() => save()}>{$t("Save button mapping")}</button>
+      <button class="focusable" on:click={() => save(true)}>{$t("Remove saved button mapping")}</button>
+      <button class="focusable" on:click={exportProfile}>{$t("Export native button profile")}</button>
+      <button class="focusable" aria-expanded={showImport} on:click={()=>{showImport=!showImport;pendingImport=undefined;}}>{$t("Import native profile")}</button>
       {#if showImport}
-        <section aria-label="Native profile import">
-          <p>Paste a profile for this exact controller. Import replaces only the unsaved preview. Player reservations are not changed.</p>
-          <textarea class="focusable" aria-label="Profile text to import" maxlength="1024" rows="8" bind:value={importText}
+        <section aria-label={$t("Native profile import")}>
+          <p>{$t("Paste a profile for this exact controller. Import replaces only the unsaved preview. Player reservations are not changed.")}</p>
+          <textarea class="focusable" aria-label={$t("Profile text to import")} maxlength="1024" rows="8" bind:value={importText}
             on:input={()=>{pendingImport=undefined;importError="";importMessage="";}}/>
-          <button class="focusable" on:click={validateImport}>Validate profile</button>
+          <button class="focusable" on:click={validateImport}>{$t("Validate profile")}</button>
           {#if pendingImport}
-            <p>{pendingImport.buttons.length} button assignments, {pendingImport.axes===undefined?"existing axes retained":pendingImport.axes.length+" axis assignments"}.</p>
-            {#if pendingImport.player!==undefined}<p>Suggested player: {pendingImport.player||"unassigned"} (not applied).</p>{/if}
-            <button class="focusable" on:click={applyImport}>Replace unsaved preview</button>
-            <button class="focusable" on:click={()=>pendingImport=undefined}>Cancel import</button>
+            <p>{pendingImport.buttons.length} {$t("button assignments")}, {pendingImport.axes===undefined?$t("existing axes retained"):pendingImport.axes.length+" "+$t("axis assignments")}.</p>
+            {#if pendingImport.player!==undefined}<p>{$t("Suggested player")}: {pendingImport.player||$t("unassigned")} ({$t("not applied")}).</p>{/if}
+            <button class="focusable" on:click={applyImport}>{$t("Replace unsaved preview")}</button>
+            <button class="focusable" on:click={()=>pendingImport=undefined}>{$t("Cancel import")}</button>
           {/if}
-          {#if importMessage}<p>{importMessage}</p>{/if}
-          {#if importError}<p role="alert">{importError}</p>{/if}
+          {#if importMessage}<p>{$localMessage(importMessage)}</p>{/if}
+          {#if importError}<p role="alert">{$localMessage(importError)}</p>{/if}
         </section>
       {/if}
-      <button class="focusable" aria-expanded={showAxes} on:click={() => showAxes = !showAxes}>Configure native axis profile</button>
+      <button class="focusable" aria-expanded={showAxes} on:click={() => showAxes = !showAxes}>{$t("Configure native axis profile")}</button>
       {#if showAxes}
-        <section aria-label="Native axis assignments">
-          <p>Choose explicit axis roles. Stick assignments use saved compatible calibration or default center; triggers use their full range. Save explicitly to retain assignments.</p>
+        <section aria-label={$t("Native axis assignments")}>
+          <p>{$t("Choose explicit axis roles. Stick assignments use saved compatible calibration or default center; triggers use their full range. Save explicitly to retain assignments.")}</p>
           <div class="buttons">
             {#each axisRoles as role, index}
               <button class="focusable" aria-pressed={axisRole === index} on:click={() => axisRole = index}>
-                {role}{axisBindings.find(b => b.role === index) ? " · " + axisName(axisBindings.find(b => b.role === index).code) : ""}
+                {$t(role)}{axisBindings.find(b => b.role === index) ? " · " + axisName(axisBindings.find(b => b.role === index).code) : ""}
               </button>
             {/each}
           </div>
           <div class="buttons">
             {#each state.axes as axis}
-              <button class="focusable" on:click={() => assignAxis(axis)}>Assign axis {axisName(axis.code)}</button>
+              <button class="focusable" on:click={() => assignAxis(axis)}>{$t("Assign axis")} {axisName(axis.code)}</button>
             {/each}
-            <button class="focusable" on:click={() => { axisBindings = axisBindings.filter(b => b.role !== axisRole); completeExport = ""; axisMessage = "Unsaved axis assignments"; }}>Release selected axis</button>
+            <button class="focusable" on:click={() => { axisBindings = axisBindings.filter(b => b.role !== axisRole); completeExport = ""; axisMessage = "Unsaved axis assignments"; }}>{$t("Release selected axis")}</button>
           </div>
-          <button class="focusable" on:click={exportComplete}>Export complete native profile</button>
+          <button class="focusable" on:click={exportComplete}>{$t("Export complete native profile")}</button>
           {#if axisCompatible}
-            <button class="focusable" on:click={() => persistAxes()}>Save axis assignments</button>
-            <button class="focusable" on:click={() => persistAxes(true)}>Remove saved axis assignments</button>
-          {:else}<p>Axis capabilities changed; reopen before saving.</p>{/if}
-          {#if axisMessage}<p>{axisMessage}</p>{/if}
+            <button class="focusable" on:click={() => persistAxes()}>{$t("Save axis assignments")}</button>
+            <button class="focusable" on:click={() => persistAxes(true)}>{$t("Remove saved axis assignments")}</button>
+          {:else}<p>{$t("Axis capabilities changed; reopen before saving.")}</p>{/if}
+          {#if axisMessage}<p>{$localMessage(axisMessage)}</p>{/if}
           {#if completeExport}
-            <p>Contains the selected controller identity, current mappings, axis calibration and saved logical player reservation. Native games must explicitly apply it.</p>
-            <textarea class="focusable" aria-label="Complete native profile" readonly rows="10" value={completeExport} />
+            <p>{$t("Contains the selected controller identity, current mappings, axis calibration and saved logical player reservation. Native games must explicitly apply it.")}</p>
+            <textarea class="focusable" aria-label={$t("Complete native profile")} readonly rows="10" value={completeExport} />
           {/if}
         </section>
       {/if}
       {#if exported}
-        <p>Copy this profile to a file for a compatible native client. It contains the reported controller address; share only with intended recipients. This does not install a mapping.</p>
-        <textarea class="focusable" aria-label="Native button profile" readonly rows="6" value={exported} />
+        <p>{$t("Copy this profile to a file for a compatible native client. It contains the reported controller address; share only with intended recipients. This does not install a mapping.")}</p>
+        <textarea class="focusable" aria-label={$t("Native button profile")} readonly rows="6" value={exported} />
       {/if}
-    {:else}<p>Session preview only: no reliable persistent interface identity.</p>{/if}
-    {#if message}<p>{message}</p>{/if}
-    {#if error}<p role="alert">{error}</p>{/if}
+    {:else}<p>{$t("Session preview only: no reliable persistent interface identity.")}</p>{/if}
+    {#if message}<p>{$localMessage(message)}</p>{/if}
+    {#if error}<p role="alert">{$localMessage(error)}</p>{/if}
   {/if}
 </section>
 <style>

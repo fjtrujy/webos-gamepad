@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {t,localMessage} from "./localization";
   import {onMount,onDestroy} from "svelte";
   import {closeModal} from "svelte-modals";
   import {manager,isMock} from "./backend";
@@ -21,17 +22,17 @@
   onDestroy(()=>{alive=false;generation++;document.removeEventListener("visibilitychange",visibility);});
   function back(e:KeyboardEvent){if(e.key==="Escape"||e.keyCode===461){e.preventDefault();closeModal();}}
 </script>
-<section class="diagnostic focusableArea" aria-label="Diagnostic report">
-  <h1>Diagnostic report</h1>
-  <p>Collects read-only adapter counts, native controller model IDs and capabilities for up to four input interfaces, and saved settings counts. No names, addresses, paths, raw input values or pairing secrets are included. Review the report before sharing.</p>
-  <button class="focusable" on:click={()=>closeModal()}>Back to devices</button>
-  <button class="focusable" on:click={collect} disabled={running}>Generate diagnostic report</button>
+<section class="diagnostic focusableArea" aria-label={$t("Diagnostic report")}>
+  <h1>{$t("Diagnostic report")}</h1>
+  <p>{$t("Collects read-only adapter counts, native controller model IDs and capabilities for up to four input interfaces, and saved settings counts. No names, addresses, paths, raw input values or pairing secrets are included. Review the report before sharing.")}</p>
+  <button class="focusable" on:click={()=>closeModal()}>{$t("Back to devices")}</button>
+  <button class="focusable" on:click={collect} disabled={running}>{$t("Generate diagnostic report")}</button>
   {#if running}
-    <p>Collecting read-only information…</p>
-    <button class="focusable" on:click={cancel}>Cancel report</button>
+    <p>{$t("Collecting read-only information…")}</p>
+    <button class="focusable" on:click={cancel}>{$t("Cancel report")}</button>
   {/if}
-  {#if report}<textarea class="focusable" readonly aria-label="Diagnostic report text" rows="18" value={report}/>{/if}
-  {#if message}<p role="status">{message}</p>{/if}
+  {#if report}<textarea class="focusable" readonly aria-label={$t("Diagnostic report text")} rows="18" value={report}/>{/if}
+  {#if message}<p role="status">{$localMessage(message)}</p>{/if}
 </section>
 <svelte:window on:keydown={back}/>
 <style>

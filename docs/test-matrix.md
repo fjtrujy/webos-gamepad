@@ -317,3 +317,8 @@ driver operations and real TV browser/service execution remain pending.
   exact polling equality and focus mutation filtering validated.
   14 native, 75 contract, 30 browser tests, zero type errors/warnings
   and ARM IPK/SDK checks pass. No physical performance measurements.
+
+- Native four-player game example, reference-model endurance and
+  advanced Spanish localization: 15 native tests, 75 contracts,
+  31 browser tests, Linux sanitizer fixture and ARM SDK/IPK verification.
+  No physical game execution or Bluetooth endurance validation.

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {t,localMessage} from "./localization";
   import { onMount, onDestroy } from "svelte";
   import { closeModal } from "svelte-modals";
   import { manager, isMock } from "./backend";
@@ -128,20 +129,20 @@
   }
 </script>
 
-<section class="tester focusableArea" aria-label="Controller input tester">
-  <h1>Test {input.name || "controller"}</h1>
-  <p>Reported family: {controllerFamily(input).label}. {controllerFamily(input).guidance}</p>
+<section class="tester focusableArea" aria-label={$t("Controller input tester")}>
+  <h1>{$t("Test")} {input.name || $t("controller")}</h1>
+  <p>{$t("Reported family")}: {$localMessage(controllerFamily(input).label)}. {$localMessage(controllerFamily(input).guidance)}</p>
   {#if isMock}<p>Simulated input sequence (no physical controller)</p>{/if}
-  <p>Move a stick or hold a button. Sampled Linux control state; brief presses may be missed. No input grabbing or injection.</p>
-  <button class="focusable" on:click={exit}>Back to devices</button>
-  <button class="focusable" aria-pressed={eventMode} on:click={toggleEvents}>{eventMode ? "Use snapshots" : "Observe event windows"}</button>
+  <p>{$t("Move a stick or hold a button. Sampled Linux control state; brief presses may be missed. No input grabbing or injection.")}</p>
+  <button class="focusable" on:click={exit}>{$t("Back to devices")}</button>
+  <button class="focusable" aria-pressed={eventMode} on:click={toggleEvents}>{$t(eventMode ? "Use snapshots" : "Observe event windows")}</button>
   {#if eventMode}
-    <p>Bounded event windows detect short presses within each window. Gaps between windows are not monitored.</p>
-    <p aria-label="Event window counters">Frames: {frames} · Button transitions: {transitions} · Dropped markers: {losses}</p>
-    {#if losses}<p>Event loss detected; transition counts may be incomplete.</p>{/if}
+    <p>{$t("Bounded event windows detect short presses within each window. Gaps between windows are not monitored.")}</p>
+    <p aria-label={$t("Event window counters")}>{$t("Frames")}: {frames} · {$t("Button transitions")}: {transitions} · {$t("Dropped markers")}: {losses}</p>
+    {#if losses}<p>{$t("Event loss detected; transition counts may be incomplete.")}</p>{/if}
   {/if}
   {#if alternatives.length > 1}
-    <div class="buttons" aria-label="Select native interface">
+    <div class="buttons" aria-label={$t("Select native interface")}>
       {#each alternatives as candidate (candidate.sysfs + candidate.event)}
         <button class="focusable" aria-pressed={candidate.event === input.event && candidate.sysfs === input.sysfs}
           on:click={() => selectInput(candidate)}>{candidate.bus === 3 ? "USB" : "Bluetooth"} · {candidate.event}</button>
@@ -150,23 +151,23 @@
   {/if}
   {#if error}
     <p role="alert">{error}</p>
-    <button class="focusable" on:click={sample}>Retry test</button>
+    <button class="focusable" on:click={sample}>{$t("Retry test")}</button>
   {:else if state}
-    <p role="status">{changed ? "Control changes observed" : "State readable; no changes observed yet"} · Samples: {samples}</p>
-    <h2>Buttons</h2>
+    <p role="status">{$t(changed ? "Control changes observed" : "State readable; no changes observed yet")} · {$t("Samples")}: {samples}</p>
+    <h2>{$t("Buttons")}</h2>
     <div class="buttons">
       {#each state.buttons as button (button.code)}
-        <span class:pressed={button.pressed} aria-label={"Button " + button.code + (button.pressed ? " pressed" : " released")}>
+        <span class:pressed={button.pressed} aria-label={$t("Button") + " " + button.code + " " + $t(button.pressed ? "pressed" : "released")}>
           {button.code} {button.pressed ? "ON" : "off"}
         </span>
       {/each}
     </div>
     {#if state.buttons.length && !showMapping}
-      <button class="focusable" on:click={() => showMapping = true}>Map buttons</button>
+      <button class="focusable" on:click={() => showMapping = true}>{$t("Map buttons")}</button>
     {:else if showMapping}
       <ButtonMapping {input} {state} {alternatives} address={calibrationAddress} close={() => showMapping = false} />
     {/if}
-    <h2>Axes</h2>
+    <h2>{$t("Axes")}</h2>
     <div class="axes">
       {#each state.axes as axis (axis.code)}
         <div class="axis">
@@ -176,38 +177,38 @@
           </div>
           <span>{axis.value} / [{axis.minimum}, {axis.maximum}]</span>
           {#if defaultCalibration(axis)}
-            <button class="focusable" on:click={() => chooseAxis(axis)}>Calibrate {axisName(axis.code)}</button>
+            <button class="focusable" on:click={() => chooseAxis(axis)}>{$t("Calibrate")} {axisName(axis.code)}</button>
           {/if}
         </div>
       {/each}
     </div>
     {#if selectedAxis && calibration}
-      <section class="calibration" aria-label="Axis calibration preview">
-        <h2>Calibration preview · {axisName(selectedAxis.code)}</h2>
-        <p>For centered axes only. These settings affect this tester preview, not native games or the operating system.</p>
+      <section class="calibration" aria-label={$t("Axis calibration preview")}>
+        <h2>{$t("Calibration preview")} · {axisName(selectedAxis.code)}</h2>
+        <p>{$t("For centered axes only. These settings affect this tester preview, not native games or the operating system.")}</p>
         {#if preview !== undefined}
-          <p>Normalized value: {preview.toFixed(3)} · Center: {calibration.center} · Deadzone: {calibration.deadzone}%</p>
+          <p>{$t("Normalized value")}: {preview.toFixed(3)} · {$t("Center")}: {calibration.center} · {$t("Deadzone")}: {calibration.deadzone}%</p>
           <div class="buttons">
-            <button class="focusable" on:click={() => changeCalibration({ center: selectedAxis.value })}>Capture center</button>
-            <button class="focusable" on:click={() => changeCalibration({ deadzone: Math.max(0, calibration.deadzone - 5) })}>Decrease deadzone</button>
-            <button class="focusable" on:click={() => changeCalibration({ deadzone: Math.min(50, calibration.deadzone + 5) })}>Increase deadzone</button>
-            <button class="focusable" aria-pressed={calibration.inverted} on:click={() => changeCalibration({ inverted: !calibration.inverted })}>Invert axis</button>
-            <button class="focusable" on:click={() => { calibration = defaultCalibration(selectedAxis); calibrationMessage = "Unsaved preview"; calibrationError = ""; }}>Reset preview</button>
+            <button class="focusable" on:click={() => changeCalibration({ center: selectedAxis.value })}>{$t("Capture center")}</button>
+            <button class="focusable" on:click={() => changeCalibration({ deadzone: Math.max(0, calibration.deadzone - 5) })}>{$t("Decrease deadzone")}</button>
+            <button class="focusable" on:click={() => changeCalibration({ deadzone: Math.min(50, calibration.deadzone + 5) })}>{$t("Increase deadzone")}</button>
+            <button class="focusable" aria-pressed={calibration.inverted} on:click={() => changeCalibration({ inverted: !calibration.inverted })}>{$t("Invert axis")}</button>
+            <button class="focusable" on:click={() => { calibration = defaultCalibration(selectedAxis); calibrationMessage = "Unsaved preview"; calibrationError = ""; }}>{$t("Reset preview")}</button>
             {#if key}
-              <button class="focusable" on:click={() => persistCalibration()}>Save calibration</button>
-              <button class="focusable" on:click={() => persistCalibration(true)}>Remove saved calibration</button>
+              <button class="focusable" on:click={() => persistCalibration()}>{$t("Save calibration")}</button>
+              <button class="focusable" on:click={() => persistCalibration(true)}>{$t("Remove saved calibration")}</button>
             {/if}
           </div>
-          {#if !key}<p>Session preview only: no reliable persistent identity for this interface.</p>{/if}
+          {#if !key}<p>{$t("Session preview only: no reliable persistent identity for this interface.")}</p>{/if}
         {:else}
-          <p role="alert">Axis range changed. Select the axis again before calibrating.</p>
+          <p role="alert">{$t("Axis range changed. Select the axis again before calibrating.")}</p>
         {/if}
-        {#if calibrationMessage}<p>{calibrationMessage}</p>{/if}
-        {#if calibrationError}<p role="alert">{calibrationError}</p>{/if}
+        {#if calibrationMessage}<p>{$localMessage(calibrationMessage)}</p>{/if}
+        {#if calibrationError}<p role="alert">{$localMessage(calibrationError)}</p>{/if}
       </section>
     {/if}
   {:else}
-    <p>Reading selected controller…</p>
+    <p>{$t("Reading selected controller…")}</p>
   {/if}
 </section>
 <svelte:window on:keydown={back} />

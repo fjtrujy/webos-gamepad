@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {t,localMessage} from "./localization";
   import { onMount, onDestroy } from "svelte";
   import { closeModal } from "svelte-modals";
   import { manager, isMock } from "./backend";
@@ -22,24 +23,24 @@
     if (event.key === "Escape" || event.keyCode === 461) { event.preventDefault(); closeModal(); }
   }
 </script>
-<section class="capabilities focusableArea" aria-label="Controller capabilities">
-  <h1>{input.name} capabilities</h1>
+<section class="capabilities focusableArea" aria-label={$t("Controller capabilities")}>
+  <h1>{input.name} {$t("capabilities")}</h1>
   {#if isMock}<p>Simulated battery and LED metadata</p>{/if}
-  <p>Read-only metadata from the selected native device. Missing entries do not prove that the hardware lacks a feature.</p>
-  <button class="focusable" on:click={() => closeModal()}>Back to devices</button>
-  <button class="focusable" aria-disabled={busy} on:click={refresh}>{busy ? "Reading" : "Refresh"}</button>
+  <p>{$t("Read-only metadata from the selected native device. Missing entries do not prove that the hardware lacks a feature.")}</p>
+  <button class="focusable" on:click={() => closeModal()}>{$t("Back to devices")}</button>
+  <button class="focusable" aria-disabled={busy} on:click={refresh}>{$t(busy ? "Reading" : "Refresh")}</button>
   {#if error}<p role="alert">{error}</p>
   {:else if caps}
-    <h2>Battery</h2>
-    <p>{caps.batteryPresent ? (caps.capacity === null ? "Capacity unavailable" : caps.capacity + "%") : "No owned battery metadata found"}</p>
-    {#if caps.batteryPresent}<p>Charge status: {caps.charge}</p>{/if}
-    <h2>LEDs</h2>
-    <p>{caps.ledCount} readable LED entries detected. Player assignment and LED writes are not enabled.</p>
-    <h2>Force feedback</h2>
-    <p>{caps.rumble === "advertised" ? "Rumble advertised by selected input interface" : caps.rumble === "not-reported" ? "Rumble not reported by selected input interface" : "Rumble capability unavailable"}</p>
-    <p>Effect slots: {caps.effectSlots === null ? "unknown" : caps.effectSlots}</p>
-    <p>Read-only capability detection; physical vibration and write permission are not verified.</p>
-  {:else}<p>Reading selected controller capabilities…</p>{/if}
+    <h2>{$t("Battery")}</h2>
+    <p>{caps.batteryPresent ? (caps.capacity === null ? $t("Capacity unavailable") : caps.capacity + "%") : $t("No owned battery metadata found")}</p>
+    {#if caps.batteryPresent}<p>{$t("Charge status")}: {$localMessage(caps.charge)}</p>{/if}
+    <h2>{$t("LEDs")}</h2>
+    <p>{caps.ledCount} {$t("readable LED entries detected. Player assignment and LED writes are not enabled.")}</p>
+    <h2>{$t("Force feedback")}</h2>
+    <p>{$t(caps.rumble === "advertised" ? "Rumble advertised by selected input interface" : caps.rumble === "not-reported" ? "Rumble not reported by selected input interface" : "Rumble capability unavailable")}</p>
+    <p>{$t("Effect slots")}: {caps.effectSlots === null ? $t("unknown") : caps.effectSlots}</p>
+    <p>{$t("Read-only capability detection; physical vibration and write permission are not verified.")}</p>
+  {:else}<p>{$t("Reading selected controller capabilities…")}</p>{/if}
 </section>
 <svelte:window on:keydown={back} />
 <style>
