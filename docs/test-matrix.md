@@ -364,3 +364,7 @@ driver operations and real TV browser/service execution remain pending.
   enumerated 19 buttons/four axes, no removal or errors. Neutral only;
   SDL physical input is still unverified. Opaque HID conversion guard
   compiled and ran; no oversized values occurred in the idle retest.
+
+- User-identified original Sony DS3: 90.007 s passive IOKit/SDL capture,
+  zero HID reports, no disconnection, SDL 7190 unchanged samples per
+  control. Added opt-in USB F2-only activation query, hardware test pending.

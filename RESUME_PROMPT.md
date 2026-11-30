@@ -212,6 +212,10 @@ passed 90s IOKit physical capture: 14954 reports, 17 button usages
 changed, four axes 1..255, 12 pressure-associated bytes changed.
 Separate 45s SDL comparison stable but neutral (7481 HID reports).
 Opaque HID values wider than CFIndex no longer converted to integers.
-Next compare original DS3 and test this stable clone on webOS.
+Original DS3 on Mac (Sony / PLAYSTATION(R)3 Controller) enumerates
+stably but delivered zero reports in 90s passive IOKit/SDL capture.
+Explicit USB F2-only activation diagnostic added; live execution
+awaits authorization. No host/feedback writes. Next test activation,
+compare pressure/motion and test stable clone on webOS.
 Actually run builds and tests, report exact results and limitations, and ask
 for physical interaction only when specific hardware validation requires it.

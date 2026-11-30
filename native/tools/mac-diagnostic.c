@@ -162,17 +162,19 @@ int main(int argc, char **argv)
     capture c = {0};
     stats buttons[MAX_CONTROLS] = {{0}}, axes[MAX_CONTROLS] = {{0}}, hats[MAX_CONTROLS] = {{0}};
     SDL_Joystick *joy = NULL;
-    bool opened = false, sdl = false, scheduled = false, use_sdl = false;
+    bool opened = false, sdl = false, scheduled = false, use_sdl = false, activate_f2 = false;
     int status = 1, nb = 0, na = 0, nh = 0, i, index = -1, matches = 0;
     uint64_t start, now, deadline, next;
     if (argc == 2 && !strcmp(argv[1], "--help")) {
-        puts("Usage: gamepad-mac-diagnostic VID PID [seconds:1..120] [--sdl]\nHex IDs, exactly one USB joystick/gamepad; IOKit only by default. Optional SDL comparison uses library-managed input initialization.");
+        puts("Usage: gamepad-mac-diagnostic VID PID [seconds:1..120] [--sdl | --ds3-usb-f2]\nHex IDs, exactly one USB joystick/gamepad; IOKit only by default. Optional SDL comparison uses library-managed input initialization. The DS3-only F2 feature read may activate USB input; it never sets a feature report or pairing host.");
         return 0;
     }
     if (argc == 5 && !strcmp(argv[4], "--sdl")) use_sdl = true;
-    if (argc < 3 || argc > 5 || (argc == 5 && !use_sdl) || !number(argv[1], 16, 65535, &vid) || !vid ||
+    if (argc == 5 && !strcmp(argv[4], "--ds3-usb-f2")) activate_f2 = true;
+    if (argc < 3 || argc > 5 || (argc == 5 && !use_sdl && !activate_f2) || !number(argv[1], 16, 65535, &vid) || !vid ||
         !number(argv[2], 16, 65535, &pid) || !pid ||
         (argc >= 4 && (!number(argv[3], 10, 120, &seconds) || !seconds))) return 2;
+    if (activate_f2 && (vid != 0x054c || pid != 0x0268)) return 2;
     setvbuf(stdout, NULL, _IOLBF, 0);
     manager = IOHIDManagerCreate(kCFAllocatorDefault, kIOHIDOptionsTypeNone);
     if (!manager) goto done;
@@ -212,6 +214,20 @@ int main(int argc, char **argv)
     IOHIDDeviceScheduleWithRunLoop(device, CFRunLoopGetCurrent(), kCFRunLoopDefaultMode);
     scheduled = true;
     printf("IOKit input elements=%zu max_report=%ld\n", c.count, report_size);
+    if (activate_f2) {
+        /* GET_REPORT F2 can move a DS3 into USB operational mode.
+         * Never issue SET_REPORT, print the identity bytes, or auto-retry.
+         * A successful query does not prove that input will follow. */
+        uint8_t feature[18] = {0};
+        CFIndex length = sizeof(feature);
+        if (report_size != 49) {
+            fputs("Unexpected DS3 input report size; refusing F2 query\n", stderr);
+            goto done;
+        }
+        ret = IOHIDDeviceGetReport(device, kIOHIDReportTypeFeature, 0xf2, feature, &length);
+        printf("DS3 USB F2 GET_REPORT result=0x%08x length=%ld\n", (unsigned)ret, (long)length);
+        if (ret != kIOReturnSuccess || length <= 0 || (size_t)length > sizeof(feature)) goto done;
+    }
     if (use_sdl) {
         SDL_SetMainReady();
         SDL_SetHintWithPriority(SDL_HINT_JOYSTICK_HIDAPI, "0", SDL_HINT_OVERRIDE);

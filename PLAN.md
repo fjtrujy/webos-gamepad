@@ -888,4 +888,13 @@ validation remain pending; do not install without explicit approval.
   build explicit mapping evidence and replay fixtures rather than
   assuming identical VID/PID means identical controller behavior.
 
+### Original DS3 on macOS
+
+- Passive IOKit/SDL capture completed 90 seconds with no HID input
+  reports or SDL changes, despite stable enumeration and mapping.
+- Linux's Sony driver documents a feature F2 GET_REPORT to activate
+  USB input. Added explicit DS3-only F2 probe (no F5 or SET_REPORT,
+  no identity bytes printed, no retries). Await authorization for
+  the live operating-mode change; physical motion/pressure tests pending.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

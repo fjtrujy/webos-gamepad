@@ -44,6 +44,23 @@ for isolating connection instability. A nonzero exit indicates invalid
 arguments, missing/ambiguous device, removal, no reports or capture error.
 Even a zero exit does not prove physical control coverage.
 
+For a DS3 that enumerates but supplies no input, the explicitly selected
+`--ds3-usb-f2` mode is an experimental, one-shot USB activation probe:
+
+```sh
+build/mac-diagnostic/gamepad-mac-diagnostic 054c 0268 90 --ds3-usb-f2
+```
+
+Linux's [Sony HID driver](https://kernel.googlesource.com/pub/scm/linux/kernel/git/iommu/linux/+/refs/heads/master/drivers/hid/hid-sony.c)
+documents a feature GET_REPORT F2 as part of entering operational mode.
+The probe requires the USB VID/PID and 49-byte input-report size, sends
+only a single GET_REPORT, and prints its status and response length, not
+the controller identity. It does not send F5, SET_REPORT, feedback or
+host assignment. This is intentionally separate from default passive
+monitoring because the query can change the controller's live operating
+mode. Do not retry automatically. It is not a full clone activation
+sequence and has not yet been executed on physical hardware.
+
 For the first tested clone, repeated USB enumeration was also visible
 without the probe. Try a known data cable/port and verify stable enumeration
 before attempting mapping or report replay. A second clone with identical

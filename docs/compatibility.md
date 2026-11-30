@@ -217,3 +217,18 @@ No package installed, no changes to TV settings, files or drivers.
 - These results demonstrate stable USB input on macOS for this clone,
   unlike the preceding SHENGHIC device; do not infer webOS compatibility
   or general clone support from identical reported IDs.
+
+### User-identified original DS3 on macOS — 2026-11-30
+
+- USB descriptor Sony / `PLAYSTATION(R)3 Controller`, 054c:0268,
+  USB revision 0100, 24 HID input elements and advertised 49-byte
+  report size. SDL recognized a mapping, 19 buttons, four axes, no hats.
+- The 90.007-second passive concurrent capture received zero HID reports
+  despite stable enumeration (no removal or callback errors). SDL took
+  7190 samples per control, all buttons released, axes fixed at -32768.
+  No usable physical input, pressure or motion evidence on macOS yet.
+- The Linux Sony driver describes a USB GET_REPORT F2 initialization
+  step, followed by additional steps for compatibility. The original
+  may require initialization that the stable clone does not. Added a
+  separate opt-in F2-only diagnostic, not yet exercised; no feature
+  queries, pairing writes, feedback or driver changes in this capture.
