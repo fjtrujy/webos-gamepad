@@ -177,3 +177,17 @@ counters, saturating instead of wrapping. End closes readers and clears state.
 The caller must not otherwise mutate the manager while capture borrows it.
 `gp_linux_capture_window` is a Linux-only 500 ms shared polling window; the
 app's broker uses it for `input/capture`. No persistence between IPC requests.
+
+### Experimental feedback safety session
+
+`gamepad/feedback_session.h` provides a portable, injected-adapter policy
+for bounded motor pulses (100–2000 ms) and four verified player LEDs.
+It requires explicit confirmation, independently advertised rumble slots
+and a verified LED mapping, not just a controller model or LED count.
+It preserves the initial LED mask and restores it only if the owned handle
+is still valid and the readback has not been changed by another owner.
+Identity failure is latched. An uncertain operation blocks further commands;
+cleanup consumes the session without retrying an uncertain stop. The future
+adapter must enforce duration in the kernel/hardware and own its effect ID.
+There is no physical write adapter or LS2 feedback endpoint yet. All positive
+feedback tests use injected fixtures; hardware support is not established.

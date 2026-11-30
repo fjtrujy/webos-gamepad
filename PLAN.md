@@ -1053,3 +1053,11 @@ Record progress here after each milestone, including failures and their causes, 
   ASan/UBSan, 93 contracts, 36 browser tests and eight ARM checks passed.
   Still no physical input verification or uninterrupted capture across IPC
   windows; persistent reader scheduling remains an offline priority.
+
+- [x] Offline native feedback safety foundation: independently gated rumble
+  and four verified player LEDs, explicit consent, bounded two-motor pulse,
+  deadline and one-shot cleanup, conditional original LED restoration and
+  latched identity loss. Tested with four independent injected adapters.
+  No physical feedback adapter or write IPC exposed. Next implement scoped
+  kernel effect/LED ownership adapter in an offline fixture lab; physical
+  validation and production enablement remain deferred.

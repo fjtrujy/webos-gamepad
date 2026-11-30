@@ -350,3 +350,10 @@ simultaneous window via broker --capture-window and LS2 API v9 input/capture
 Gaps between windows are not monitored. Next: persistent session scheduling
 and native bounded feedback safety policy with injected I/O; no real writes
 or persistent root startup before authorized physical validation.
+
+Native feedback safety foundation: gamepad/feedback_session.h and injected
+adapter implementation. Explicit confirmation, 100–2000 ms two-motor
+pulses, independent rumble capability and verified LED mask, original LED
+readback/conditional restore, latched identity failure and uncertain stop
+consumption. No real adapter or LS2 feedback writes. Continue offline with
+persistent capture session design and owned kernel feedback adapter fixtures.
