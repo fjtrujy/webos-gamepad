@@ -549,3 +549,19 @@ test("configuration backup validates and restores only after explicit replacemen
   await screen.getByRole("button",{name:"Back to devices"}).click();
   await expect(page.getByRole("group",{name:"DualShock 3 02:00:00:00:00:01"})).toContainText("Logical player 2");
 });
+
+test("diagnostic export includes compatibility metadata without controller identities or input state",async({page})=>{
+  await page.goto("/?scenario=four");
+  await page.getByRole("button",{name:"Diagnostic report",exact:true}).click();
+  const screen=page.getByRole("region",{name:"Diagnostic report"});
+  await screen.getByRole("button",{name:"Generate diagnostic report"}).click();
+  const field=screen.getByRole("textbox",{name:"Diagnostic report text"});
+  await expect(field).toBeVisible();
+  const text=await field.inputValue();
+  const report=JSON.parse(text);
+  expect(report.source).toBe("simulation");
+  expect(report.inventory).toMatchObject({status:"ok",count:4,sampled:4});
+  expect(text).not.toMatch(/02:00:00|\/devices\/|"pressed"|"value"|"name"|"unique"|"event"/);
+  await page.evaluate(()=>{Object.defineProperty(document,"hidden",{configurable:true,get:()=>true});document.dispatchEvent(new Event("visibilitychange"));});
+  await expect(field).toHaveCount(0);
+});

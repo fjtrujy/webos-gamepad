@@ -1,0 +1,41 @@
+<script lang="ts">
+  import {onMount,onDestroy} from "svelte";
+  import {closeModal} from "svelte-modals";
+  import {manager,isMock} from "./backend";
+  import {collectDiagnostics} from "./diagnostic-report";
+  let alive=false,running=false,report="",message="",generation=0;
+  async function collect(){
+    if(!alive||running||document.hidden)return;
+    running=true;report="";message="";
+    const token=++generation;
+    try{
+      const result=await collectDiagnostics(manager,window.localStorage,
+        ()=>alive&&token===generation&&!document.hidden,isMock);
+      if(result&&alive&&token===generation)report=JSON.stringify(result,null,2);
+    }catch(_){if(alive&&token===generation)message="Report unavailable.";}
+    finally{if(alive)running=false;}
+  }
+  function cancel(){generation++;report="";message="Report cancelled.";}
+  function visibility(){if(document.hidden)cancel();}
+  onMount(()=>{alive=true;document.addEventListener("visibilitychange",visibility);});
+  onDestroy(()=>{alive=false;generation++;document.removeEventListener("visibilitychange",visibility);});
+  function back(e:KeyboardEvent){if(e.key==="Escape"||e.keyCode===461){e.preventDefault();closeModal();}}
+</script>
+<section class="diagnostic focusableArea" aria-label="Diagnostic report">
+  <h1>Diagnostic report</h1>
+  <p>Collects read-only adapter counts, native controller model IDs and capabilities for up to four input interfaces, and saved settings counts. No names, addresses, paths, raw input values or pairing secrets are included. Review the report before sharing.</p>
+  <button class="focusable" on:click={()=>closeModal()}>Back to devices</button>
+  <button class="focusable" on:click={collect} disabled={running}>Generate diagnostic report</button>
+  {#if running}
+    <p>Collecting read-only information…</p>
+    <button class="focusable" on:click={cancel}>Cancel report</button>
+  {/if}
+  {#if report}<textarea class="focusable" readonly aria-label="Diagnostic report text" rows="18" value={report}/>{/if}
+  {#if message}<p role="status">{message}</p>{/if}
+</section>
+<svelte:window on:keydown={back}/>
+<style>
+  .diagnostic{position:absolute;z-index:99999;top:0;left:0;right:0;bottom:0;padding:4vh 5vw;overflow:auto;background:#263238;color:#eee;text-align:left;}
+  button{background:#37474f;color:#eee;margin:4px;}
+  textarea{display:block;width:90%;font-family:monospace;}
+</style>

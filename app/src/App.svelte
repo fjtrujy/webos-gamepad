@@ -12,6 +12,7 @@
   import PlayerProfiles from "./lib/PlayerProfiles.svelte";
   import MultiplayerTester from "./lib/MultiplayerTester.svelte";
   import ConfigurationBackup from "./lib/ConfigurationBackup.svelte";
+  import DiagnosticReport from "./lib/DiagnosticReport.svelte";
   import { emptyProfiles, loadProfiles, storeProfiles, playerSlot, profileAddress, type Profiles } from "./lib/profiles";
   import { onMount, tick } from "svelte";
   import type { Subscription } from "rxjs";
@@ -176,6 +177,7 @@
     <button class="focusable" on:click={() => openModal(NativeInventory)}>Native input inventory</button>
     <button class="focusable" on:click={() => openModal(MultiplayerTester,{profiles})}>Four-player tester</button>
     <button class="focusable" on:click={() => openModal(ConfigurationBackup,{restored:reloadProfiles})}>Configuration backup</button>
+    <button class="focusable" on:click={() => openModal(DiagnosticReport)}>Diagnostic report</button>
     {#if isMock}<button class="focusable" on:click={reconnectDemo}>Simulate reconnect policy</button>{/if}
     {#if isMock}<button class="focusable" on:click={feedbackDemo}>Simulate controller feedback</button>{/if}
     {#if isMock}<button class="focusable" on:click={ds3PairingDemo}>Simulate DS3 host transaction</button>{/if}

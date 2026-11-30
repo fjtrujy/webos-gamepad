@@ -718,4 +718,16 @@ validation remain pending; do not install without explicit approval.
   configuration blocks replacement rather than silently destroying it.
 - 70 contracts and focused browser restore regression passed.
 
+### Offline privacy-scoped diagnostic report
+
+- Explicit read-only export with adapter counts, reported controller
+  model IDs, button codes, axis ranges and capability metadata for at
+  most four interfaces. Saved settings counts only. No raw device
+  names, addresses, paths, input values, pairing secrets or error text.
+- Independent unavailable states, serialized requests, cancellation
+  and visibility invalidation. Report stays in the app for review;
+  no automatic upload. Model IDs still convey device information.
+- Full local suite: 14 native macOS, 72 contract, 27 browser tests,
+  clean typecheck, ARM IPK/SDK verification and mock exclusion passed.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

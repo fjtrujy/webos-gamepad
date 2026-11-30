@@ -306,3 +306,9 @@ driver operations and real TV browser/service execution remain pending.
   62 contracts, 24 browser tests, Linux injected ioctl sanitizer and
   ARM IPK/SDK checks pass. Actual remote and feedback hardware remain
   unverified. A busy-menu focus regression was fixed and retested.
+
+- DS3 mock host recovery, four-category configuration backup/restore
+  and privacy-scoped diagnostic export validated. 14 native macOS,
+  72 contracts and 27 browser tests, clean typecheck and ARM IPK/SDK
+  checks pass. Browser storage restore is not crash-atomic; no physical
+  DS3 write or TV access.
