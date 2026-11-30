@@ -167,3 +167,13 @@ input across overflow, startup or suspend. Physical driver behavior
 and on-TV performance are untested. The LS2 manager offers snapshots
 and optional bounded event windows; no persistent continuous IPC
 endpoint is enabled.
+
+### Multi-controller capture accumulator
+
+`gamepad/capture.h` provides a caller-owned zero-initialized capture over an
+empty dedicated `gp_multiplayer` manager. Begin opens all selected readers
+transactionally; pump accumulates per-slot frame, change, transition and loss
+counters, saturating instead of wrapping. End closes readers and clears state.
+The caller must not otherwise mutate the manager while capture borrows it.
+`gp_linux_capture_window` is a Linux-only 500 ms shared polling window; the
+app's broker uses it for `input/capture`. No persistence between IPC requests.

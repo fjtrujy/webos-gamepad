@@ -121,3 +121,26 @@ inside an isolated Ubuntu container, with a read-only source mount.
 The server remains single-request-at-a-time, with bounded lifetime;
 continuous multi-controller event delivery and persistent privileged
 startup are not implemented by these checks.
+
+## Simultaneous capture windows (API v9)
+
+The app's four-player tester can explicitly switch from sequential snapshots
+ to simultaneous native 500 ms capture windows. `input/capture` accepts one
+ to four unique numbered selections; the broker reselects every full identity,
+ opens all readers transactionally and polls them together. Rotating bounded
+ pumps preserve independent player state and count committed frames and button
+ transitions, including a press and release between UI samples. Loss is counted
+ and a resynchronization establishes a fresh baseline without inventing
+ transitions. Disconnected/lost slots never return stale snapshots. Final
+ inventory reconciliation rejects replacement or ambiguous instances. The
+ request bound is now 4096 bytes / 42 argv entries, with the same framed
+ protocol v2 and additive capture operation. Capture never falls back to
+ sequential reads, and clears pending recovery consent. Use matched IPK and
+ broker builds. Each capture has its own readers; gaps between windows are
+ unmonitored, and opening/draining initial readers is not atomic across pads.
+
+The positive event path is tested with injected readers, including 1.8 million
+ synthetic frames across 2/3/4 players, short presses, loss/resync, disconnect,
+ counter saturation and transactional cleanup. Linux socket tests verify
+ rejection of stale identities and duplicate slots. No real multi-controller
+ capture or persistent stream has been executed on the TV.

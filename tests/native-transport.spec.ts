@@ -71,3 +71,12 @@ test("status distinguishes absent listener from other errors without fallback",a
     expect(f.calls).toHaveLength(1);expect(f.result.error).toMatchObject({code});
   }
 });
+
+test("simultaneous capture never falls back to sequential snapshots",async()=>{
+  const request=["--capture-window","1",...args.slice(1)];
+  for(const error of [null,failed(3),failed(1)]){
+    const f=await fixture(request,error);
+    expect(f.calls).toEqual([{name:"gamepad-broker-client",args:request}]);
+  }
+  expect((await fixture(["--capture-window"],null)).calls).toEqual([]);
+});

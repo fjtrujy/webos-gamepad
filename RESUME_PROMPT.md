@@ -339,3 +339,14 @@ wire/lifecycle gate. Mac CPU benchmark now accepts 2/3/4, medians 3.16–3.18M
 frames/s; synthetic only. Actual simultaneous input delivery, persistent
 privileged lifecycle and physical TV tests are still pending. User wants
 continued autonomous offline work; do not connect to TV.
+
+Offline capture milestone: native gamepad/capture.h borrows a dedicated
+multiplayer manager, transactional open, rotating pumps, independent
+saturating counters, loss/resync and disconnect invalidation. Linux 500 ms
+simultaneous window via broker --capture-window and LS2 API v9 input/capture
+(1–4 exact numbered identities); UI opt-in and no silent sequential fallback.
+1.8M simulated frames, 21 Mac/26 Linux native tests, 93 contracts, 36 browser,
+8 ARM checks and extracted IPK verified. No physical capture or TV access.
+Gaps between windows are not monitored. Next: persistent session scheduling
+and native bounded feedback safety policy with injected I/O; no real writes
+or persistent root startup before authorized physical validation.

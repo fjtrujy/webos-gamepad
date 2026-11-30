@@ -126,6 +126,12 @@ export class MockLuna implements LunaTransport {
   }
 
   async request<T>(method: string, parameters: Record<string, unknown> = {}): Promise<T> {
+    if(method==="input/capture"){
+      if(!Array.isArray(parameters.players)||parameters.players.length<1||parameters.players.length>4)return this.fail("Invalid capture selection");
+      const players=await Promise.all(parameters.players.map(async(p)=>({slot:p.slot,status:"ready",frames:4,changedFrames:2,buttonTransitions:2,lost:0,saturated:false,
+        state:await this.request("input/snapshot",p.input)})));
+      return {returnValue:true,players} as unknown as T;
+    }
     if(method==="broker/status"){
       if(this.scenario==="native-error")return this.fail("Native inventory unavailable",3);
       if(this.scenario==="empty")return {returnValue:true,mode:"absent"} as unknown as T;

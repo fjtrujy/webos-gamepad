@@ -23,6 +23,30 @@ const isInstance = (value: unknown): value is string => typeof value === "string
 const isXInput = (args: string[]) => args[2] === "3" && args[3] === "1118" && args[4] === "654" && args[5] === "272";
 const consentLifetime = 60000;
 const baselineLifetime = 5000;
+const u32=(n:unknown):n is number=>typeof n==="number"&&isFinite(n)&&Math.floor(n)===n&&n>=0&&n<=4294967295;
+
+function capturePlayers(value:unknown,slots:number[]):Record<string,unknown>[]|undefined{
+  if(!Array.isArray(value)||value.length!==slots.length)return;
+  const seen:number[]=[];
+  const clean:Record<string,unknown>[]=[];
+  for(const p of value){
+    if(!p||typeof p!=="object"||slots.indexOf(p.slot)<0||seen.indexOf(p.slot)>=0||
+      ["ready","lost","disconnected"].indexOf(p.status)<0||!u32(p.frames)||!u32(p.changedFrames)||
+      !u32(p.buttonTransitions)||!u32(p.lost)||p.changedFrames>p.frames||p.buttonTransitions>p.changedFrames*36||typeof p.saturated!=="boolean")return;
+    let state:Record<string,unknown>|null=null;
+    if(p.status==="ready"){
+      if(!p.state||p.state.returnValue!==true||!Array.isArray(p.state.buttons)||p.state.buttons.length>36||!Array.isArray(p.state.axes)||p.state.axes.length>64)return;
+      const buttons=[],axes=[];let last=-1;
+      for(const b of p.state.buttons){if(!b||!isU16(b.code)||!((b.code>=0x120&&b.code<=0x13f)||(b.code>=0x220&&b.code<=0x223))||b.code<=last||typeof b.pressed!=="boolean")return;last=b.code;buttons.push({code:b.code,pressed:b.pressed});}
+      last=-1;
+      const i32=(n:unknown):n is number=>typeof n==="number"&&isFinite(n)&&Math.floor(n)===n&&n>=-2147483648&&n<=2147483647;
+      for(const a of p.state.axes){if(!a||!isU16(a.code)||a.code>63||a.code<=last||!i32(a.minimum)||!i32(a.maximum)||!i32(a.value)||!i32(a.flat)||a.minimum>=a.maximum||a.flat<0)return;last=a.code;axes.push({code:a.code,value:a.value,minimum:a.minimum,maximum:a.maximum,flat:a.flat});}
+      state={returnValue:true,buttons,axes};
+    }else if(p.state!==null)return;
+    seen.push(p.slot);clean.push({slot:p.slot,status:p.status,frames:p.frames,changedFrames:p.changedFrames,buttonTransitions:p.buttonTransitions,lost:p.lost,saturated:p.saturated,state});
+  }
+  return clean;
+}
 
 function snapshotArgs(payload: Record<string, unknown> | undefined): string[] | undefined {
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
@@ -42,7 +66,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
   // the native tmpfs ledger independently prevents duplicate transfers.
   let pending: { selection:string; instance:string; issued:number; baselineAt:number|undefined } | undefined;
   service.register("health", message => {
-    message.respond({ returnValue: true, apiVersion: 8, readOnly: false, xinputInitialization: true });
+    message.respond({ returnValue: true, apiVersion: 9, readOnly: false, xinputInitialization: true });
   });
 
   service.register("broker/status", message=>{
@@ -54,7 +78,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
     invoke(message,done=>sample(["--status"],done),"broker-status");
   });
 
-  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe" | "xinput-inspect" | "xinput-activate" | "broker-status", accepted?: (result: Record<string,unknown>)=>void): void {
+  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe" | "xinput-inspect" | "xinput-activate" | "broker-status" | "capture", accepted?: (result: Record<string,unknown>)=>void, slots:number[]=[]): void {
     if (busy) {
       message.respond({ returnValue: false, errorCode: 2, errorText: "Inventory already running" });
       return;
@@ -79,6 +103,11 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
           return;
         }
         if (!result || result.returnValue !== true) throw new Error("Invalid native result");
+        if(mode==="capture"){
+          const players=capturePlayers(result.players,slots);
+          if(!players)throw new Error("Invalid capture result");
+          message.respond({returnValue:true,players});return;
+        }
         const address = (value: unknown) => typeof value === "string" && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(value);
         const state = result.state as Record<string, unknown> | undefined;
         if (mode === "broker-status" ? (result.mode!=="absent" && ((result.mode!=="passive"&&result.mode!=="recovery")||result.protocolVersion!==2||typeof result.remainingMs!=="number"||!isFinite(result.remainingMs)||Math.floor(result.remainingMs)!==result.remainingMs||result.remainingMs<1||result.remainingMs>180000)) :
@@ -135,6 +164,22 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       return;
     }
     invoke(message, run, "inventory");
+  });
+
+  service.register("input/capture",message=>{
+    if(message.sender!==APP_ID){message.respond({returnValue:false,errorCode:6,errorText:"Controller capture caller not authorized"});return;}
+    const p=message.payload;
+    const invalid=()=>message.respond({returnValue:false,errorCode:1,errorText:"Invalid capture selection"});
+    if(message.isSubscription||!p||typeof p!=="object"||Array.isArray(p)||Object.keys(p).some(k=>k!=="players"&&!(k==="subscribe"&&p[k]===false))||!Array.isArray(p.players)||p.players.length<1||p.players.length>4){invalid();return;}
+    const args=["--capture-window"],slots:number[]=[],events:string[]=[],paths:string[]=[];
+    for(const entry of p.players){
+      if(!entry||typeof entry!=="object"||Array.isArray(entry)||Object.keys(entry).some(k=>k!=="slot"&&k!=="input")||!isU16(entry.slot)||entry.slot<1||entry.slot>4||slots.indexOf(entry.slot)>=0){invalid();return;}
+      const selection=snapshotArgs(entry.input);
+      if(!selection||events.indexOf(selection[1])>=0||paths.indexOf(selection[9])>=0){invalid();return;}
+      slots.push(entry.slot);events.push(selection[1]);paths.push(selection[9]);args.push(String(entry.slot),...selection.slice(1));
+    }
+    pending=undefined;
+    invoke(message,done=>sample(args,done),"capture",undefined,slots);
   });
 
   service.register("input/snapshot", message => {

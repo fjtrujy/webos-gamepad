@@ -15,8 +15,8 @@ function setup(run: Parameters<typeof registerInventoryService>[1],
 
 test("service exposes only inventory and explicitly gated XInput recovery", async () => {
   const { handlers, request } = setup(done => done(null, '{"returnValue":true,"devices":[]}'));
-  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "ds3/inspect", "health", "input/capabilities", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"]);
-  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 8, readOnly: false, xinputInitialization: true });
+  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "ds3/inspect", "health", "input/capabilities", "input/capture", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"]);
+  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 9, readOnly: false, xinputInitialization: true });
   expect(await request("input/list", { subscribe: false })).toEqual({ returnValue: true, devices: [] });
 });
 
@@ -252,5 +252,26 @@ test("broker status is caller-gated, bounded and redacts unexpected fields",asyn
   for(const fields of [{mode:"unknown"},{protocolVersion:1},{remainingMs:0},{remainingMs:180001},{remainingMs:1.5}]){
     output={returnValue:true,mode:"recovery",protocolVersion:2,remainingMs:1000,...fields};
     expect(await request("broker/status")).toMatchObject({errorCode:4});
+  }
+});
+
+test("simultaneous capture validates exact unique slots and returns no stale state",async()=>{
+  const input={event:"event6",bus:3,vendor:1118,product:654,version:272,name:"Controller",unique:"",physical:"usb",sysfs:"/devices/test/input/input6"};
+  const other={...input,event:"event7",sysfs:"/devices/other/input/input7"};
+  const players=[{slot:1,input},{slot:4,input:other}];
+  const ready={slot:1,status:"ready",frames:4,changedFrames:2,buttonTransitions:2,lost:0,saturated:false,state:{returnValue:true,buttons:[{code:304,pressed:false}],axes:[]}};
+  const lost={...ready,slot:4,status:"lost",lost:1,state:null};
+  let response:unknown={returnValue:true,players:[ready,lost]};
+  const calls:string[][]=[];
+  const {request}=setup(()=>{},(args,done)=>{calls.push(args);done(null,JSON.stringify(response));});
+  for(const payload of [{players:[]},{players:[players[0],players[0]]},{players:[players[0],{slot:2,input}]},{players:[{slot:5,input}]},{players:[{slot:1,input:{...input,event:"../event0"}}]},{players,duration:10000}])
+    expect(await request("input/capture",payload)).toMatchObject({errorCode:1});
+  expect(await request("input/capture",{players},false,"other.app")).toMatchObject({errorCode:6});
+  expect(await request("input/capture",{players},true)).toMatchObject({errorCode:1});
+  expect(calls).toHaveLength(0);
+  expect(await request("input/capture",{players})).toEqual(response);
+  expect(calls[0]).toEqual(["--capture-window","1","event6","3","1118","654","272","Controller","","usb",input.sysfs,"4","event7","3","1118","654","272","Controller","","usb",other.sysfs]);
+  for(const rows of [[ready],[ready,ready],[ready,{...lost,state:ready.state}],[ready,{...lost,slot:2}],[{...ready,changedFrames:5},lost],[{...ready,state:{...ready.state,buttons:[{code:1,pressed:true}]}},lost]]){
+    response={returnValue:true,players:rows};expect(await request("input/capture",{players})).toMatchObject({errorCode:4});
   }
 });

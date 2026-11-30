@@ -1,0 +1,68 @@
+#include "gamepad/capture.h"
+#include "multiplayer_internal.h"
+#include <stdlib.h>
+#include <string.h>
+#define CHECK(x) do { if(!(x)){fprintf(stderr,"%d: %s\n",__LINE__,#x);exit(1);} }while(0)
+typedef struct {gp_snapshot state;unsigned index;bool lost;} reader;
+typedef struct {unsigned opens,closes,live;unsigned fail,loss,disconnect;} fixture;
+static gp_snapshot_result open_reader(void *context,const gp_device *d,void **out)
+{
+    fixture *f=context;reader *r;
+    unsigned index=(unsigned)atoi(d->event+5);
+    if(index==f->fail)return GP_SNAPSHOT_PERMISSION;
+    r=calloc(1,sizeof *r);CHECK(r);r->index=index;
+    CHECK(gp_snapshot_add_button(&r->state,304,false));CHECK(gp_snapshot_add_axis(&r->state,0,0,-32768,32767,0));
+    ++f->opens;++f->live;*out=r;return GP_SNAPSHOT_OK;
+}
+static void close_reader(void *context,void *ptr){fixture *f=context;++f->closes;--f->live;free(ptr);}
+static int fd(void *ctx,void *ptr){(void)ctx;return (int)((reader *)ptr)->index;}
+static bool snapshot(void *ctx,void *ptr,gp_snapshot *s){reader *r=ptr;(void)ctx;if(r->lost)return false;*s=r->state;return true;}
+static gp_snapshot_result pump(void *ctx,void *ptr,gp_frame_fn cb,void *user)
+{
+    fixture *f=ctx;reader *r=ptr;
+    if(f->disconnect==r->index)return GP_SNAPSHOT_GONE;
+    if(f->loss==r->index){r->lost=true;cb(user,GP_EVENT_LOST,NULL);return GP_SNAPSHOT_OK;}
+    if(r->lost){r->lost=false;cb(user,GP_EVENT_RESYNC_REQUIRED,&r->state);}
+    r->state.buttons[0].pressed=true;cb(user,GP_EVENT_FRAME,&r->state);
+    r->state.buttons[0].pressed=false;cb(user,GP_EVENT_FRAME,&r->state);
+    return GP_SNAPSHOT_OK;
+}
+static gp_device device(unsigned index)
+{
+    gp_device d={.bus=3,.vendor=1118,.product=654,.version=272,.name="Controller"};
+    snprintf(d.event,sizeof d.event,"event%u",index);
+    snprintf(d.sysfs,sizeof d.sysfs,"/devices/pad%u/input/input%u",index,index);
+    return d;
+}
+int main(void)
+{
+    fixture f={0};gp_multiplayer_io io={&f,open_reader,close_reader,fd,snapshot,pump};
+    gp_multiplayer *m=gp_multiplayer_create_with_io(&io);
+    gp_device devices[4];const gp_device *selected[4];
+    gp_capture c={0};unsigned i,n,players;
+    CHECK(m);
+    for(i=0;i<4;i++){devices[i]=device(i+1);selected[i]=&devices[i];}
+    f.fail=3;CHECK(gp_capture_begin(&c,m,selected)==GP_SNAPSHOT_PERMISSION);CHECK(!c.manager&&!f.live);
+    f.fail=0;selected[3]=selected[0];CHECK(gp_capture_begin(&c,m,selected)==GP_SNAPSHOT_INVALID);CHECK(!c.manager&&!f.live);
+    for(players=2;players<=4;players++){
+        for(i=0;i<4;i++)selected[i]=i<players?&devices[i]:NULL;
+        CHECK(gp_capture_begin(&c,m,selected)==GP_SNAPSHOT_OK&&f.live==players);
+        for(n=0;n<100000;n++)gp_capture_pump(&c);
+        for(i=0;i<players;i++){
+            CHECK(c.players[i].frames==200000&&c.players[i].changed_frames==200000);
+            CHECK(c.players[i].button_transitions==200000&&!c.players[i].state.buttons[0].pressed);
+        }
+        f.loss=1;gp_capture_pump(&c);
+        CHECK(c.players[0].status==GP_PLAYER_INPUT_LOST&&c.players[0].lost==1&&!c.players[0].state.button_count);
+        f.loss=0;gp_capture_pump(&c);
+        CHECK(c.players[0].status==GP_PLAYER_READY&&c.players[0].button_transitions==200002);
+        f.disconnect=2;gp_capture_pump(&c);
+        CHECK(c.players[1].status==GP_PLAYER_DISCONNECTED&&!c.players[1].state.button_count);
+        f.disconnect=0;gp_capture_pump(&c);CHECK(c.players[1].status==GP_PLAYER_DISCONNECTED);
+        c.players[0].frames=UINT32_MAX;gp_capture_pump(&c);CHECK(c.players[0].frames==UINT32_MAX&&c.players[0].saturated);
+        {FILE *out=tmpfile();CHECK(out&&gp_capture_json(out,&c));fclose(out);}
+        gp_capture_suspend(&c);CHECK(!f.live);gp_capture_end(&c);CHECK(!c.manager);
+    }
+    CHECK(f.opens==f.closes);gp_multiplayer_destroy(m);
+    puts("Capture: 1.8 million independent frames, short presses, loss/resync, disconnect, saturation and cleanup passed");return 0;
+}

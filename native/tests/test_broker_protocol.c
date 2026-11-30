@@ -26,6 +26,13 @@ int main(void)
      recovery[13]="false";CHECK(!gp_broker_encode(14,recovery,buffer,&size));}
     args[1]="--snapshot";CHECK(gp_broker_encode(11,args,buffer,&size));
     args[1]="--capabilities";CHECK(gp_broker_encode(11,args,buffer,&size));
+    {char *capture[42]={"broker","--capture-window"};
+     char *slots[]={"1","2","3","4"};
+     for(i=0;i<4;i++){capture[2+i*10]=slots[i];for(int j=0;j<9;j++)capture[3+i*10+j]=args[2+j];}
+     for(i=1;i<=4;i++){CHECK(gp_broker_encode(2+i*10,capture,buffer,&size));CHECK(gp_broker_parse(buffer,size,decoded,&count)&&count==2+i*10);}
+     capture[12]="1";CHECK(!gp_broker_encode(22,capture,buffer,&size));
+     capture[12]="5";CHECK(!gp_broker_encode(22,capture,buffer,&size));
+     CHECK(!gp_broker_encode(13,capture,buffer,&size));}
     memset(buffer,0,sizeof buffer);CHECK(!gp_broker_parse(buffer,sizeof buffer,decoded,&count));
     puts("Broker protocol: fixed passive allowlist and bounded frames passed");
     return 0;

@@ -47,6 +47,21 @@ export interface Ds3Inspection {
 }
 
 export interface XInputInspection { instance:string; attempted:boolean; }
+export interface CaptureSelection {slot:number;input:NativeInput;}
+export interface CaptureReading {slot:number;status:"ready"|"lost"|"disconnected";frames:number;changedFrames:number;buttonTransitions:number;lost:number;saturated:boolean;state:InputSnapshot|null;}
+const counter=(n:unknown):n is number=>typeof n==="number"&&Number.isInteger(n)&&n>=0&&n<=0xffffffff;
+export function parseCapture(value:unknown,slots:number[]):CaptureReading[]{
+  if(!Array.isArray(value)||value.length!==slots.length)throw Error("Invalid capture response");
+  const seen=new Set<number>();
+  return value.map(p=>{
+    if(!p||slots.indexOf(p.slot)<0||seen.has(p.slot)||!["ready","lost","disconnected"].includes(p.status)||
+      !counter(p.frames)||!counter(p.changedFrames)||p.changedFrames>p.frames||!counter(p.buttonTransitions)||p.buttonTransitions>p.changedFrames*36||
+      !counter(p.lost)||typeof p.saturated!=="boolean"||(p.status==="ready"?!validSnapshot(p.state):p.state!==null))throw Error("Invalid capture response");
+    seen.add(p.slot);
+    return {slot:p.slot,status:p.status,frames:p.frames,changedFrames:p.changedFrames,buttonTransitions:p.buttonTransitions,lost:p.lost,saturated:p.saturated,
+      state:p.state?{buttons:p.state.buttons,axes:p.state.axes}:null};
+  });
+}
 export type BrokerStatus={mode:"absent"}|{mode:"passive"|"recovery";protocolVersion:2;remainingMs:number};
 export function parseBrokerStatus(value:unknown):BrokerStatus{
   if(!value||typeof value!=="object")throw new Error("Invalid broker status response");
@@ -77,6 +92,7 @@ function selection(input: NativeInput) {
 }
 
 export interface GamepadManager {
+  captureInputs(players:CaptureSelection[]):Promise<CaptureReading[]>;
   brokerStatus():Promise<BrokerStatus>;
   listAdapters(): Promise<AdapterStatus[]>;
   watchDevices(): Observable<Device[]>;
@@ -151,6 +167,13 @@ export class BluetoothGamepadManager implements GamepadManager {
     const result=checked(await this.nativeLuna.request<LunaResult&BrokerStatus>("broker/status"));
     if(result.returnValue!==true)throw new Error("Invalid broker status response");
     return parseBrokerStatus(result);
+  }
+  async captureInputs(players:CaptureSelection[]):Promise<CaptureReading[]>{
+    if(!players.length||players.length>4||players.some(p=>!Number.isInteger(p.slot)||p.slot<1||p.slot>4)||new Set(players.map(p=>p.slot)).size!==players.length)
+      throw Error("Invalid capture selection");
+    const result=checked(await this.nativeLuna.request<LunaResult&{players:unknown}>("input/capture",{players:players.map(p=>({slot:p.slot,input:selection(p.input)}))}));
+    if(result.returnValue!==true)throw Error("Invalid capture response");
+    return parseCapture(result.players,players.map(p=>p.slot));
   }
 
   async listAdapters(): Promise<AdapterStatus[]> {

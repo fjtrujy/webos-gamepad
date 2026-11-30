@@ -3,6 +3,7 @@
 #ifndef GP_BROKER_CLIENT_ONLY
 #include "inventory_dispatch.h"
 #include "broker_recovery.h"
+#include "gamepad/capture.h"
 #endif
 #include <errno.h>
 #include <fcntl.h>
@@ -132,6 +133,26 @@ static int dispatch(FILE *out,int argc,char **args,gp_broker_consent *consent,bo
     bool observe=argc>1&&!strcmp(args[1],"--observe");
     gp_device d;gp_snapshot_result rc;
     gp_broker_recovery_io io={&lifetime,recovery_inspect,recovery_observe,recovery_activate,recovery_clock};
+    if(argc>=12&&!strcmp(args[1],"--capture-window")){
+        gp_device devices[GP_PLAYER_COUNT];
+        const gp_device *selected[GP_PLAYER_COUNT]={0};
+        int i,j;
+        /* Multi-controller observation must not qualify as a USB recovery baseline. */
+        gp_broker_consent_clear(consent);
+        for(i=2;i<argc;i+=10){
+            unsigned slot=(unsigned)(args[i][0]-'1');
+            char *identity[11]={args[0],args[1]};
+            for(j=0;j<9;j++)identity[j+2]=args[i+j+1];
+            rc=gp_inventory_select(11,identity,&devices[slot]);
+            if(rc!=GP_SNAPSHOT_OK)goto error;
+            selected[slot]=&devices[slot];
+        }
+        /* Leave time for the fixed 500ms capture and its response. */
+        if(stopped||now_ms()<0||lifetime-now_ms()<1000){rc=GP_SNAPSHOT_IO;goto error;}
+        rc=gp_linux_capture_window(selected,out);
+        if(rc!=GP_SNAPSHOT_OK)return 1; /* no partial JSON response */
+        return ferror(out)?1:0;
+    }
     /* Never pass a privileged recovery command to the old raw dispatcher. */
     if(!inspect&&!activate&&(!recovery||!observe))return gp_inventory_dispatch(out,argc,args);
     if(!recovery){gp_broker_consent_clear(consent);rc=GP_SNAPSHOT_UNSUPPORTED;goto error;}

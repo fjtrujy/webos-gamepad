@@ -3,7 +3,7 @@
   import { onMount, onDestroy } from "svelte";
   import { closeModal } from "svelte-modals";
   import { manager } from "./backend";
-  import { candidates, initialPositions, assignPosition, readPositions, sameInput, type TestPosition, type TestReading } from "./multiplayer-test";
+  import { candidates, initialPositions, assignPosition, readPositions, capturePositions, sameInput, type TestPosition, type TestReading } from "./multiplayer-test";
   import { mappingKey, loadMappings } from "./button-mapping";
   import { axisProfileKey, loadAxisProfiles } from "./axis-profiles";
   import { profileAddress, type Profiles } from "./profiles";
@@ -20,6 +20,7 @@
   let error = "";
   let alive = false, running = false, initialized = false;
   let generation = 0, first = 0;
+  let simultaneous=false;
   let timer: ReturnType<typeof setTimeout>;
   let mappings: ReturnType<typeof loadMappings> = [];
   let axisMappings: ReturnType<typeof loadAxisProfiles> = [];
@@ -32,6 +33,9 @@
       generation++; error = ""; clearTimeout(timer);
       void sweep();
     } catch (failure) { error = errorMessage(failure); }
+  }
+  function changeMode(){
+    simultaneous=!simultaneous;generation++;readings=[];error="";clearTimeout(timer);void sweep();
   }
   async function sweep() {
     if (!alive || running || document.hidden) return;
@@ -51,19 +55,20 @@
       if(retained.length!==readings.length)readings=retained;
       // Reuse the current inventory for this sweep; each native sample
       // independently verifies the exact live kernel selection.
-      await readPositions(positions,first,{listNativeInputs:async()=>inputs,sampleInput:i=>manager.sampleInput(i)},
-        active,r=>{
+      const publish=(r:TestReading)=>{
           const old=readings.find(item=>item.slot===r.slot);
-          if(old && old.error===r.error &&
+          if(!simultaneous && old && old.error===r.error &&
             (old.state&&r.state?!stateChanged(old.state,r.state):!old.state&&!r.state))return;
           readings=[...readings.filter(item=>item.slot!==r.slot),r];
-        });
+      };
+      if(simultaneous)await capturePositions(positions,inputs,p=>manager.captureInputs(p),active,publish);
+      else await readPositions(positions,first,{listNativeInputs:async()=>inputs,sampleInput:i=>manager.sampleInput(i)},active,publish);
       if (active()) first = (first+1)%4;
     } catch (failure) {
       if (active()) { readings=[]; available=[]; inventory=[]; error=errorMessage(failure); }
     } finally {
       running=false;
-      if (alive && !document.hidden) timer=setTimeout(sweep,token===generation?350:0);
+      if (alive && !document.hidden) timer=setTimeout(sweep,token===generation?(simultaneous?100:350):0);
     }
   }
   function bindings(position: TestPosition, reading: TestReading) {
@@ -89,8 +94,11 @@
 </script>
 <section class="multi focusableArea" aria-label={$t("Four-player input tester")}>
   <h1>{$t("Four-player input tester")}</h1>
-  <p>{$t("Independent temporary test positions. Saved reservations are loaded when available; explicit changes here do not modify them. Samples are sequential, not simultaneous event capture.")}</p>
+  <p>{$t("Independent temporary test positions. Saved reservations are loaded when available; explicit changes here do not modify them.")}</p>
   <button class="focusable" on:click={()=>closeModal()}>{$t("Back to devices")}</button>
+  <button class="focusable" aria-pressed={simultaneous} on:click={changeMode}>{$t(simultaneous?"Use sequential snapshots":"Use simultaneous event windows")}</button>
+  {#if simultaneous}<p>{$t("All assigned readers stay open for each 500 ms capture. Gaps between windows are not monitored; loss may make counts incomplete.")}</p>
+  {:else}<p>{$t("Samples are sequential, not simultaneous event capture.")}</p>{/if}
   {#if error}<p role="alert">{error}</p>{/if}
   <div class="slots">
     {#each positions as position (position.slot)}
@@ -113,6 +121,10 @@
         {:else if reading?.error}<p>{$localMessage(reading.error)}</p>
         {:else if position.input}<p>{$t("Awaiting fresh input")}</p>
         {:else}<p>{$t("No controller assigned")}</p>{/if}
+        {#if reading?.capture}
+          <p>{$t("Frames")}: {reading.capture.frames} · {$t("Button transitions")}: {reading.capture.buttonTransitions} · {$t("Dropped markers")}: {reading.capture.lost}</p>
+          {#if reading.capture.lost||reading.capture.saturated}<p>{$t("Event loss detected; transition counts may be incomplete.")}</p>{/if}
+        {/if}
       </section>
     {/each}
   </div>

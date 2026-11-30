@@ -5,6 +5,18 @@ static bool allowed(int argc,char **argv)
 {
     if(argc==1)return true;
     if(argc==2)return !strcmp(argv[1],"--status");
+    if(argc>=12&&argc<=42&&(argc-2)%10==0&&!strcmp(argv[1],"--capture-window")){
+        unsigned seen=0;
+        int i;
+        for(i=2;i<argc;i+=10){
+            unsigned slot;
+            if(strlen(argv[i])!=1||argv[i][0]<'1'||argv[i][0]>'4')return false;
+            slot=1u<<(unsigned)(argv[i][0]-'1');
+            if(seen&slot)return false;
+            seen|=slot;
+        }
+        return true;
+    }
     if(argc==14)return !strcmp(argv[1],"--xinput-activate")&&
         !strcmp(argv[12],"confirmed")&&!strcmp(argv[13],"actuated");
     if(argc!=11)return false;

@@ -2,9 +2,9 @@
 #define GP_BROKER_PROTOCOL_H
 #include <stdbool.h>
 #include <stddef.h>
-#define GP_BROKER_MAX_REQUEST 2048
+#define GP_BROKER_MAX_REQUEST 4096
 #define GP_BROKER_MAX_RESPONSE (256*1024)
-#define GP_BROKER_MAX_ARGS 14
+#define GP_BROKER_MAX_ARGS 42
 #define GP_BROKER_PROTOCOL_VERSION 2
 /* Fixed versioned endpoint for the packaged unprivileged client. */
 #define GP_BROKER_PILOT_NAME "wgp-pilot-7767700000000001"

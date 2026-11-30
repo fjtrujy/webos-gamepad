@@ -35,6 +35,10 @@
           "description": "Observe a bounded window of selected controller events; no writes"
         },
         {
+          "name": "input/capture",
+          "description": "Capture a simultaneous bounded window of up to four selected gamepads; no writes"
+        },
+        {
           "name": "xinput/inspect",
           "description": "Check exact USB fingerprint and initialization eligibility without a vendor request"
         },

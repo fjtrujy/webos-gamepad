@@ -1044,3 +1044,12 @@ Record progress here after each milestone, including failures and their causes, 
 - [ ] Continue offline actual multi-controller event-window design,
   bounded scheduling and DualShock capability/feedback integration;
   defer TV execution and persistent privileged lifecycle until approved.
+
+- [x] Offline simultaneous 500 ms capture windows: portable native capture
+  accumulator, shared polling for up to four selected gamepads, independent
+  counters and loss/disconnect handling. Broker/LS2 API v9 and optional
+  four-player UI mode. No fallback to sequential snapshots in capture mode.
+  1.8 million synthetic frames in 2/3/4-player tests; 21 macOS, 26 Linux
+  ASan/UBSan, 93 contracts, 36 browser tests and eight ARM checks passed.
+  Still no physical input verification or uninterrupted capture across IPC
+  windows; persistent reader scheduling remains an offline priority.

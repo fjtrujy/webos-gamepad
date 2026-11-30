@@ -1,10 +1,10 @@
 import { canonicalAddress, reconcileControllers, sameInput, type Controller } from "./controller-identity";
 import { profileAddress, type Profiles } from "./profiles";
-import type { NativeInput } from "./management";
+import type { NativeInput,CaptureReading,CaptureSelection } from "./management";
 import type { InputSnapshot } from "./input-state";
 
 export interface TestPosition { slot: number; input?: NativeInput; name?: string; }
-export interface TestReading { slot: number; state?: InputSnapshot; error?: string; }
+export interface TestReading { slot: number; state?: InputSnapshot; error?: string; capture?:CaptureReading; }
 
 export {sameInput};
 
@@ -58,4 +58,20 @@ export async function readPositions(positions: TestPosition[], first: number,
       if (active()) publish({slot:position.slot,error:"Input unavailable"});
     }
   }
+}
+
+export async function capturePositions(positions:TestPosition[],inputs:NativeInput[],
+  capture:(players:CaptureSelection[])=>Promise<CaptureReading[]>,active:()=>boolean,publish:(reading:TestReading)=>void):Promise<void>{
+  const current=candidates(inputs),selected:CaptureSelection[]=[];
+  for(const p of positions){
+    if(!active())return;
+    if(!p.input)continue;
+    if(current.some(c=>sameInput(c.native[0],p.input)))selected.push({slot:p.slot,input:p.input});
+    else publish({slot:p.slot,error:"Controller changed, disconnected or ambiguous"});
+  }
+  if(!selected.length)return;
+  try{
+    const readings=await capture(selected);
+    if(active())for(const r of readings)publish({slot:r.slot,state:r.state||undefined,capture:r,error:r.status==="ready"?undefined:r.status==="lost"?"Event loss detected; transition counts may be incomplete.":"Controller changed, disconnected or ambiguous"});
+  }catch(_){if(active())for(const p of selected)publish({slot:p.slot,error:"Simultaneous capture unavailable"});}
 }

@@ -744,3 +744,19 @@ test("diagnostics distinguishes absent broker from service failure and passive m
     await expect(screen.getByRole(role)).toContainText(message);
   }
 });
+
+test("simultaneous tester reports independent event counters and can return to snapshots",async({page})=>{
+  await page.goto("/?scenario=four");
+  await page.getByRole("button",{name:"Four-player tester"}).click();
+  const modal=page.getByRole("region",{name:"Four-player input tester"});
+  for(let i=1;i<=4;i++){
+    await modal.getByRole("button",{name:"Select test player "+i}).click();
+    await modal.getByRole("button",{name:new RegExp("Use .* · event"+(8+i)+"$")}).click();
+  }
+  await modal.getByRole("button",{name:"Use simultaneous event windows"}).click();
+  for(let i=1;i<=4;i++)await expect(modal.getByRole("region",{name:"Test player "+i})).toContainText("Button transitions: 2");
+  await expect(modal).toContainText("Gaps between windows are not monitored");
+  await modal.getByRole("button",{name:"Use sequential snapshots"}).click();
+  await expect(modal.getByRole("region",{name:"Test player 1"})).toContainText("Input readable");
+  await expect(modal.getByText("Button transitions: 2",{exact:false})).toHaveCount(0);
+});

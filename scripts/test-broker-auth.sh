@@ -88,3 +88,8 @@ for clients in 2 3 4; do
     jailed_client --status | grep -q '"mode":"passive"'
     echo "Concurrent clients=$clients requests=$((clients*25)) all passed"
 done
+jailed_client --capture-window 1 event999 3 1118 654 272 Controller '' usb /devices/nonexistent | grep -q '"errorCode":12'
+rc=0
+jailed_client --capture-window 1 event999 3 1118 654 272 Controller '' usb /devices/nonexistent 1 event998 3 1118 654 272 Controller '' usb /devices/other || rc=$?
+[ "$rc" = 2 ]
+echo 'Capture rejects stale identities and duplicate slots'

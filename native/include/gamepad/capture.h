@@ -1,0 +1,30 @@
+#ifndef GAMEPAD_CAPTURE_H
+#define GAMEPAD_CAPTURE_H
+#include "gamepad/multiplayer.h"
+
+/* A dedicated multiplayer manager is owned by the caller. Capture borrows
+ * it exclusively from begin to end. Counters accumulate across pumps;
+ * invalid/disconnected players never expose a stale snapshot. */
+typedef struct {
+    gp_player_status status;
+    gp_snapshot state;
+    uint32_t frames, changed_frames, button_transitions, lost;
+    bool saturated;
+} gp_capture_player;
+typedef struct {
+    gp_multiplayer *manager;
+    gp_capture_player players[GP_PLAYER_COUNT];
+} gp_capture;
+
+gp_snapshot_result gp_capture_begin(gp_capture *capture,gp_multiplayer *manager,
+    const gp_device *const selected[GP_PLAYER_COUNT]);
+void gp_capture_pump(gp_capture *capture);
+void gp_capture_suspend(gp_capture *capture);
+void gp_capture_end(gp_capture *capture);
+bool gp_capture_json(FILE *out,const gp_capture *capture);
+
+/* Single simultaneous 500ms window, with all selected readers open.
+ * Independent windows do not monitor gaps between calls. */
+gp_snapshot_result gp_linux_capture_window(
+    const gp_device *const selected[GP_PLAYER_COUNT],FILE *out);
+#endif
