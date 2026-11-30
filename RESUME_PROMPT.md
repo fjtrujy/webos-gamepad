@@ -110,6 +110,9 @@ Portable button profile export now connects manager mappings to the
 C SDK via WGP-BUTTONS-1 text and a shared fixture. CTest 11/11,
 48 contract/18 browser tests and ARM IPK/SDK checks pass. No
 automatic filesystem sharing or axis/player-slot export yet.
+Native four-player SDK owner now handles independent reader lifetimes,
+rotating pumps, explicit assignment, loss/removal and inventory
+reconciliation; no auto-reopen. Injected hotplug/lifetime tests.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

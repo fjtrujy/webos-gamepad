@@ -1,5 +1,6 @@
 #include "gamepad/mapping.h"
 #include "gamepad/event_reader.h"
+#include "gamepad/multiplayer.h"
 
 /* External SDK consumer smoke test; requires no input devices. */
 int main(void)
@@ -9,6 +10,7 @@ int main(void)
     gp_mapping map = {0};
     gp_mapped_state result;
     gp_linux_event_reader *reader = NULL;
+    gp_multiplayer *players;
     if (!gp_snapshot_add_button(&initial, 304, false) ||
         !gp_event_stream_init(&stream, &initial)) return 1;
     map.button_count = 1;
@@ -21,5 +23,10 @@ int main(void)
     /* Link the platform adapter without opening an actual device. */
     if (gp_linux_event_fd(reader) != -1) return 3;
     gp_linux_event_close(reader);
+    players = gp_multiplayer_create();
+    if (!players) return 4;
+    if (gp_multiplayer_status(players, 0) != GP_PLAYER_EMPTY ||
+        gp_multiplayer_fd(players, 0) != -1) return 5;
+    gp_multiplayer_destroy(players);
     return 0;
 }

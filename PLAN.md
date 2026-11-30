@@ -546,4 +546,17 @@ validation remain pending; do not install without explicit approval.
   Axis and player-slot export, automatic profile sharing and native
   game integration remain pending. No TV access.
 
+### Offline native multiplayer ownership
+
+- Four-player C SDK manager owns independent reader lifetimes, rotates
+  bounded pumps, rejects duplicate devices/interfaces/addresses, keeps
+  existing assignment on failed replacement, and invalidates on event
+  loss, removal, ambiguous inventory or suspend. Disconnected slots
+  require explicit reassignment; no automatic reopen.
+- Injected transport tests 40,000 per-player pumps, event reuse,
+  failed open, resync, 20,000 deterministic hotplug operations and
+  balanced reader opens/closes. External SDK smoke links manager.
+- Previous restoration-only CI had a cancelled macOS job, not a
+  reported test failure; subsequent profile CI passed all jobs.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

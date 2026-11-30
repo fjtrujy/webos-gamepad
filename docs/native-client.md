@@ -43,6 +43,18 @@ binary remain libc-only.
 
 ### Mapping
 
+The optional four-player owner `gp_multiplayer_create` provides explicit
+assignment, rotating bounded pumps, per-slot status and snapshots, and
+inventory reconciliation. Pass only a complete successful inventory;
+on failure or suspend call `gp_multiplayer_suspend`. Duplicate event
+nodes, HID parents or reported addresses cannot occupy different slots.
+Reconciliation conservatively invalidates an ambiguous selected interface
+(including multiple candidates with one reported address); it never
+automatically selects an alternate or a newly plugged-in controller.
+Disconnected reservations are held until explicitly released or assigned.
+Use zero-based indices 0..3, clear gameplay state on loss/disconnect,
+and call `gp_multiplayer_destroy` to close all readers.
+
 Sixteen logical buttons match the manager editor's action order.
 Four centered axes normalize to -32767..32767, two trigger axes to
 0..32767; explicit ranges, center, inversion and rescaled deadzone
