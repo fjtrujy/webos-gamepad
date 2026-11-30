@@ -13,12 +13,12 @@ The privileged `gamepad-broker` binary is deliberately excluded from the
 application IPK and SDK install. The separate `gamepad-broker-client` binary
 contains only the unprivileged client, with no server, chroot, credential
 changing or native dispatcher code. It is included in the application IPK.
-It shares the existing native inventory dispatcher; it does not spawn shell
+The server shares the existing native inventory dispatcher; it does not spawn shell
 commands or subprocesses to handle requests. The protocol is a four-byte
 big-endian length and NUL-delimited fixed operation arguments; the response
-is length-prefixed JSON. The broker accepts only inventory, snapshot,
-observation and capabilities. Even the existing DS3 inspection and XInput
-inspection/activation commands are rejected in this first phase. The dispatcher
+is length-prefixed JSON. Default `--serve` accepts only inventory, snapshot,
+observation and capabilities. Recovery requests are explicitly rejected in
+this mode. DS3 inspection remains local in both modes. The dispatcher
 still verifies a fresh inventory-classified controller and its actual event FD.
 
 The root server uses a temporary Linux abstract Unix socket, a bounded
@@ -47,7 +47,7 @@ forbidden operations and non-root listener impersonation. The broker is a
 development pilot, not a fully
 hardened or automatically started privileged service. Before persistent use,
 review process identity lifetime, resource bounds, startup, service lifecycle,
-rate limiting and broker-side consent; keep all arbitrary USB and shell
+rate limiting and production lifecycle; keep all arbitrary USB and shell
 operations out. Current host/jail /dev/shm is nonsticky, so activation ledger
 storage must be revalidated rather than weakening checks.
 
@@ -59,11 +59,44 @@ pilot. The LS2 transport is integrated in the development IPK: snapshots,
 observations and capabilities try the broker first. Only the explicit
 no-listener exit status 3 falls back to the existing unprivileged helper;
 authentication, protocol and timeout errors do not fall back. Inventory
-and the existing USB inspection/activation endpoints stay on the local
-helper, with no privileged USB forwarding. The extracted-IPK smoke test
+and DS3 inspection stay on the local helper. XInput recovery uses only the
+broker, with no local fallback. The extracted-IPK smoke test
 checks successful broker routing, missing-listener fallback, fail-closed
 errors and absence of the privileged server from the IPK. CI packages the
 broker separately with a SHA-256 entry. Local regression: 23/23 Linux
 ASan/UBSan, 87/87 contracts, 33/33 browser tests, zero Svelte errors/warnings,
 eight ARM ABI checks and package verification passed. Actual on-TV LS2
-connectivity, physical events and broker-side USB activation remain pending.
+connectivity and physical events remain pending.
+
+## Explicit recovery mode (offline implementation)
+
+The operator must separately choose `--serve-recovery`; default `--serve`
+remains passive. No startup or deployment automation is introduced. The
+recovery protocol permits only exact XInput inspection and activation
+arguments with explicit confirmation and actuation flags. No caller-supplied
+observations, arbitrary requests, or shell commands are accepted.
+
+The broker independently owns one pending selection. It inspects the full
+native fingerprint, compares the kernel instance before and after each
+native observation, uses monotonic inspection/quiet-window expiration
+(60 s / 5 s), rejects activity, held buttons, loss, changed capabilities or
+identity, and consumes consent before any transfer. It independently takes
+one more observation immediately before activation. A failed or ambiguous
+request cannot automatically replay the consumed attempt. The native adapter
+still checks the actual device and reserves an attempt before the fixed IN
+query. The client cannot prove physical actuation; the two flags remain
+explicit user confirmations enforced by LS2 and required by the broker.
+
+Root now uses a canonical private attempt ledger under `/tmp`, only if the
+parent is root-owned sticky tmpfs. Non-root legacy diagnostics retain the
+strict `/dev/shm` path. A legacy root ledger is a migration blocker rather
+than an opportunity to repeat an attempt. No insecure parent fallback,
+permission change, or persistent storage is allowed. The latest TV boot
+showed sticky `/tmp`, but the runtime check remains mandatory.
+
+Typed recovery fixtures exercise success, ambiguous result, replay, loss,
+late activity, identity change, missing consent and expiry. Disposable
+chroot tests confirm that passive mode rejects even well-formed recovery
+requests and recovery mode rejects a missing selection. The positive USB
+transfer is simulated only; real broker USB and LS2 access are unverified.
+The latest UI, broker and ledger have not been deployed to the TV.

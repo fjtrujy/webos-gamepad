@@ -2,6 +2,7 @@
 #include "broker_protocol.h"
 #ifndef GP_BROKER_CLIENT_ONLY
 #include "inventory_dispatch.h"
+#include "broker_recovery.h"
 #endif
 #include <errno.h>
 #include <fcntl.h>
@@ -97,41 +98,97 @@ static void length_encode(unsigned char b[4],size_t n)
     b[0]=(unsigned char)(n>>24);b[1]=(unsigned char)(n>>16);b[2]=(unsigned char)(n>>8);b[3]=(unsigned char)n;
 }
 #ifndef GP_BROKER_CLIENT_ONLY
-static void request(int fd,uid_t uid,gid_t gid,const struct stat *jail,int64_t lifetime)
+static int64_t recovery_clock(void *context)
+{
+    int64_t now=now_ms();
+    return !stopped&&now<*(int64_t *)context?now:-1;
+}
+static gp_snapshot_result recovery_inspect(void *context,const gp_device *d,gp_xinput_session_info *info)
+{
+    if(recovery_clock(context)<0)return GP_SNAPSHOT_IO;
+    return gp_linux_xinput_inspect(d,info);
+}
+static gp_snapshot_result recovery_observe(void *context,const gp_device *d,gp_observation *o)
+{
+    if(recovery_clock(context)<0)return GP_SNAPSHOT_IO;
+    return gp_linux_observe(d,o);
+}
+static gp_snapshot_result recovery_activate(void *context,const gp_device *d,const char *instance,gp_xinput_init_result *result)
+{
+    if(recovery_clock(context)<0)return GP_SNAPSHOT_IO;
+    return gp_linux_xinput_activate(d,instance,result);
+}
+static int dispatch(FILE *out,int argc,char **args,gp_broker_consent *consent,bool recovery,int64_t lifetime)
+{
+    bool inspect=argc>1&&!strcmp(args[1],"--xinput-inspect");
+    bool activate=argc>1&&!strcmp(args[1],"--xinput-activate");
+    bool observe=argc>1&&!strcmp(args[1],"--observe");
+    gp_device d;gp_snapshot_result rc;
+    gp_broker_recovery_io io={&lifetime,recovery_inspect,recovery_observe,recovery_activate,recovery_clock};
+    /* Never pass a privileged recovery command to the old raw dispatcher. */
+    if(!inspect&&!activate&&(!recovery||!observe))return gp_inventory_dispatch(out,argc,args);
+    if(!recovery){gp_broker_consent_clear(consent);rc=GP_SNAPSHOT_UNSUPPORTED;goto error;}
+    rc=gp_inventory_select(argc,args,&d);
+    if(rc!=GP_SNAPSHOT_OK)goto error;
+    if(inspect){
+        gp_xinput_session_info info;
+        rc=gp_broker_recovery_inspect(consent,&io,&d,&info);
+        if(rc!=GP_SNAPSHOT_OK)goto error;
+        fprintf(out,"{\"returnValue\":true,\"instance\":\"%s\",\"attempted\":%s}\n",info.instance,info.attempted?"true":"false");
+    }else if(activate){
+        gp_xinput_init_result result;
+        rc=gp_broker_recovery_activate(consent,&io,&d,args[11],!strcmp(args[12],"confirmed"),!strcmp(args[13],"actuated"),&result);
+        if(rc!=GP_SNAPSHOT_OK)goto error;
+        fprintf(out,"{\"returnValue\":true,\"status\":\"%s\"}\n",result==GP_XINPUT_INIT_OK?"transferred":result==GP_XINPUT_INIT_ALREADY_ATTEMPTED?"already-attempted":"uncertain");
+    }else{
+        gp_observation o;gp_device fresh;
+        rc=gp_broker_recovery_observe(consent,&io,&d,&o);
+        if(rc!=GP_SNAPSHOT_OK)goto error;
+        if(gp_inventory_select(argc,args,&fresh)!=GP_SNAPSHOT_OK||!gp_device_matches(&fresh,&d)){rc=GP_SNAPSHOT_GONE;goto error;}
+        if(!gp_observation_json(out,&o)){gp_broker_consent_clear(consent);return 1;}
+    }
+    return ferror(out)?1:0;
+error:
+    gp_broker_consent_clear(consent);
+    fprintf(out,"{\"returnValue\":false,\"errorCode\":%u,\"errorText\":\"%s\"}\n",(unsigned)rc+10u,
+        rc==GP_SNAPSHOT_UNSUPPORTED?"Unsupported controller capabilities":rc==GP_SNAPSHOT_GONE?"Controller changed or disconnected":rc==GP_SNAPSHOT_PERMISSION?"Input device permission denied":rc==GP_SNAPSHOT_INVALID?"Fresh XInput inspection and quiet observation required":"Could not read controller state");
+    return ferror(out)?1:0;
+}
+static void request(int fd,uid_t uid,gid_t gid,const struct stat *jail,int64_t lifetime,gp_broker_consent *consent,bool recovery)
 {
     char data[GP_BROKER_MAX_REQUEST],*args[GP_BROKER_MAX_ARGS],*response=NULL;
     unsigned char header[4];uint32_t size;int argc,rc;
     size_t count=0;FILE *out;int64_t deadline=now_ms()+IO_MS;
     if(deadline>lifetime)deadline=lifetime;
-    if(!transfer(fd,header,4,false,deadline))return;
+    if(!transfer(fd,header,4,false,deadline)){gp_broker_consent_clear(consent);return;}
     size=length_decode(header);
-    if(size>sizeof data||!transfer(fd,data,size,false,deadline)||!gp_broker_parse(data,size,args,&argc))return;
-    if(stopped||now_ms()>=lifetime||!peer(fd,uid,gid,jail))return;
+    if(size>sizeof data||!transfer(fd,data,size,false,deadline)||!gp_broker_parse(data,size,args,&argc)){gp_broker_consent_clear(consent);return;}
+    if(stopped||now_ms()>=lifetime||!peer(fd,uid,gid,jail)){gp_broker_consent_clear(consent);return;}
     out=open_memstream(&response,&count);
-    if(!out)return;
-    rc=gp_inventory_dispatch(out,argc,args);
-    if(fclose(out)||rc||!count||count>GP_BROKER_MAX_RESPONSE){free(response);return;}
+    if(!out){gp_broker_consent_clear(consent);return;}
+    rc=dispatch(out,argc,args,consent,recovery,lifetime);
+    if(fclose(out)||rc||!count||count>GP_BROKER_MAX_RESPONSE){free(response);gp_broker_consent_clear(consent);return;}
     length_encode(header,count);
     deadline=now_ms()+IO_MS;
     if(deadline>lifetime)deadline=lifetime;
-    if(transfer(fd,header,4,true,deadline))(void)transfer(fd,response,count,true,deadline);
+    if(!transfer(fd,header,4,true,deadline)||!transfer(fd,response,count,true,deadline))gp_broker_consent_clear(consent);
     free(response);
 }
-static int serve(const char *name,uid_t uid,gid_t gid,unsigned seconds)
+static int serve(const char *name,uid_t uid,gid_t gid,unsigned seconds,bool recovery)
 {
     struct sockaddr_un a;socklen_t len;struct stat jail,current;
-    int fd,client;int64_t deadline;
+    int fd,client;int64_t deadline;gp_broker_consent consent={0};
     if(geteuid()!=0||uid==0||!seconds||seconds>180||!address(name,&a,&len)||stat(JAIL,&jail)||!S_ISDIR(jail.st_mode)||jail.st_uid!=0)return 1;
     fd=socket(AF_UNIX,SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK,0);
     if(fd<0)return 1;
     if(bind(fd,(struct sockaddr *)&a,len)||listen(fd,4)){close(fd);return 1;}
     deadline=now_ms()+(int64_t)seconds*1000;
-    puts("BROKER READY (passive only)");fflush(stdout);
+    puts(recovery?"BROKER READY (explicit recovery enabled)":"BROKER READY (passive only)");fflush(stdout);
     while(ready(fd,POLLIN,deadline)){
         if(stat(JAIL,&current)||current.st_dev!=jail.st_dev||current.st_ino!=jail.st_ino)break;
         client=accept4(fd,NULL,NULL,SOCK_CLOEXEC|SOCK_NONBLOCK);
         if(client<0)continue;
-        if(peer(client,uid,gid,&jail))request(client,uid,gid,&jail,deadline);
+        if(peer(client,uid,gid,&jail))request(client,uid,gid,&jail,deadline,&consent,recovery);
         close(client);
     }
     close(fd);puts("BROKER STOPPED");return 0;
@@ -174,8 +231,8 @@ int main(int argc,char **argv)
 #else
     unsigned uid,gid,seconds;
     signal(SIGTERM,stop);signal(SIGINT,stop);signal(SIGPIPE,SIG_IGN);
-    if(argc==6&&!strcmp(argv[1],"--serve")&&number(argv[3],INT_MAX,&uid)&&number(argv[4],INT_MAX,&gid)&&number(argv[5],180,&seconds))
-        return serve(argv[2],(uid_t)uid,(gid_t)gid,seconds);
+    if(argc==6&&(!strcmp(argv[1],"--serve")||!strcmp(argv[1],"--serve-recovery"))&&number(argv[3],INT_MAX,&uid)&&number(argv[4],INT_MAX,&gid)&&number(argv[5],180,&seconds))
+        return serve(argv[2],(uid_t)uid,(gid_t)gid,seconds,!strcmp(argv[1],"--serve-recovery"));
     if(argc>=3&&!strcmp(argv[1],"--client"))return client(argv[2],argc-2,argv+2);
     /* Pilot only: enter the exact service jail and irrevocably drop root,
      * then exercise the same client in-process. No command execution. */
@@ -183,7 +240,7 @@ int main(int argc,char **argv)
         if(chroot(JAIL)||chdir("/")||setgroups(0,NULL)||setgid((gid_t)gid)||setuid((uid_t)uid)||geteuid()!=uid)return 1;
         return client(argv[2],argc-4,argv+4);
     }
-    fputs("Usage: --serve NAME UID GID SECONDS | --client NAME [operation identity] | --probe-jail NAME UID GID [operation identity]\n",stderr);
+    fputs("Usage: --serve or --serve-recovery NAME UID GID SECONDS | --client NAME [operation identity] | --probe-jail NAME UID GID [operation identity]\n",stderr);
     return 2;
 #endif
 }

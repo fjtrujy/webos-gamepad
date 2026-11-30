@@ -4,9 +4,11 @@
 static bool allowed(int argc,char **argv)
 {
     if(argc==1)return true;
+    if(argc==14)return !strcmp(argv[1],"--xinput-activate")&&
+        !strcmp(argv[12],"confirmed")&&!strcmp(argv[13],"actuated");
     if(argc!=11)return false;
     return !strcmp(argv[1],"--snapshot")||!strcmp(argv[1],"--observe")||
-        !strcmp(argv[1],"--capabilities");
+        !strcmp(argv[1],"--capabilities")||!strcmp(argv[1],"--xinput-inspect");
 }
 bool gp_broker_parse(char *data,size_t size,char **argv,int *argc)
 {

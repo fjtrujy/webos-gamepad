@@ -14,6 +14,8 @@ int main(void)
     int fd,other; unsigned i;
     assert(mkdtemp(path));
     fd=open(path,O_RDONLY|O_DIRECTORY);assert(fd>=0);
+    assert(!gp_xinput_ledger_parent_safe(-1));
+    assert(!gp_xinput_ledger_parent_safe(fd));
     assert(gp_xinput_ledger(fd,"a:1:2",false)==GP_LEDGER_CLEAR);
     assert(gp_xinput_ledger(fd,"../bad",true)==GP_LEDGER_ERROR);
     assert(gp_xinput_ledger(fd,"a:1:2",true)==GP_LEDGER_RESERVED);
@@ -42,6 +44,19 @@ int main(void)
     }
     assert(unlinkat(fd,"a:1:2",0)==0);
     close(fd);assert(rmdir(path)==0);
+    /* Exercise the real tmpfs predicate in a private disposable directory.
+     * Do not change permissions of /dev/shm or /tmp themselves. */
+    if(geteuid()==0&&access("/.dockerenv",F_OK)==0){
+        char ram[]="/dev/shm/wgp-parent-XXXXXX";
+        assert(mkdtemp(ram));
+        fd=open(ram,O_RDONLY|O_DIRECTORY);assert(fd>=0);
+        assert(!gp_xinput_ledger_parent_safe(fd));
+        assert(fchmod(fd,01777)==0);
+        assert(gp_xinput_ledger_parent_safe(fd));
+        assert(fchmod(fd,0777)==0);
+        assert(!gp_xinput_ledger_parent_safe(fd));
+        close(fd);assert(rmdir(ram)==0);
+    }
     puts("XInput attempt ledger: reservation, process reopen, lock, symlink, bound and permissions verified");
     return 0;
 }

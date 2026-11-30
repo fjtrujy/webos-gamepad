@@ -146,19 +146,20 @@ static bool select_device(selection *s,const gp_device *wanted)
     return length>0&&(size_t)length<sizeof s->instance&&fingerprint(s);
 }
 
-/* /dev/shm on the target is sticky root-owned tmpfs. Refuse insecure
- * parents or persistent mounts; no fallback to /tmp (not sticky there).
- * A private, UID-specific directory preserves consumed attempts across
- * short-lived helper and LS2 service processes, never across reboot. */
+/* Root recovery uses a single canonical ledger in /tmp, observed sticky
+ * on the latest TV boot. Unprivileged legacy callers keep /dev/shm.
+ * Both must be checked at runtime, never fall back to another parent.
+ * A legacy root ledger is a migration blocker rather than a second
+ * opportunity to transfer on the same connection. */
 static gp_ledger_result ledger(selection *s,bool reserve)
 {
     int parent=-1,dir=-1;
-    struct stat st; struct statfs fs;
+    struct stat st;
     char name[96];
     gp_ledger_result result=GP_LEDGER_ERROR;
-    parent=open("/dev/shm",O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
-    if(parent<0||fstat(parent,&st)||fstatfs(parent,&fs)||st.st_uid!=0||
-       !(st.st_mode&S_ISVTX)||(unsigned long)fs.f_type!=0x01021994UL)goto done;
+    if(geteuid()==0&&(lstat("/dev/shm/com.fjtrujy.webosgamepad-xinput-0",&st)==0||errno!=ENOENT))goto done;
+    parent=open(geteuid()==0?"/tmp":"/dev/shm",O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
+    if(!gp_xinput_ledger_parent_safe(parent))goto done;
     if(snprintf(name,sizeof name,"com.fjtrujy.webosgamepad-xinput-%" PRIuMAX,(uintmax_t)geteuid())>=(int)sizeof name)goto done;
     dir=openat(parent,name,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
     if(dir<0&&errno==ENOENT){

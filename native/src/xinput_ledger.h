@@ -8,4 +8,6 @@ typedef enum {
 /* Operate on a private owned directory FD. Reserve atomically; never
  * remove entries or reuse a consumed attempt during this boot. */
 gp_ledger_result gp_xinput_ledger(int directory, const char *instance, bool reserve);
+/* A boot-volatile parent must be root-owned sticky tmpfs. */
+bool gp_xinput_ledger_parent_safe(int directory);
 #endif

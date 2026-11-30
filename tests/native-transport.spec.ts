@@ -13,16 +13,30 @@ async function fixture(request:string[],brokerError:Error|null,localError:Error|
   const result=await new Promise<{error:Error|null,output:string}>(resolve=>runNative(execute,request,(error,output)=>resolve({error,output})));
   return {calls,result};
 }
-test("passive native operations use broker, but inventory and USB operations remain local",async()=>{
+test("passive native operations use broker, but inventory and DS3 inspection remain local",async()=>{
   for(const op of ["--snapshot","--observe","--capabilities"]){
     const req=[op,...args.slice(1)];
     const f=await fixture(req,null);
     expect(f.calls).toEqual([{name:"gamepad-broker-client",args:req}]);
     expect(f.result).toEqual({error:null,output:"broker"});
   }
-  for(const req of [[],["--ds3-inspect",...args.slice(1)],["--xinput-inspect",...args.slice(1)],["--xinput-activate",...args.slice(1),"token"]]){
+  for(const req of [[],["--ds3-inspect",...args.slice(1)]]){
     const f=await fixture(req,null);
     expect(f.calls).toEqual([{name:"gamepad-inventory",args:req}]);
+  }
+});
+test("XInput recovery uses only the broker and never falls back",async()=>{
+  for(const req of [["--xinput-inspect",...args.slice(1)],["--xinput-activate",...args.slice(1),"token"]]){
+    const expected=req[0]==="--xinput-activate"?[...req,"confirmed","actuated"]:req;
+    for(const error of [null,failed(3),failed(1)]){
+      const f=await fixture(req,error);
+      expect(f.calls).toEqual([{name:"gamepad-broker-client",args:expected}]);
+    }
+  }
+  for(const req of [["--xinput-inspect"],["--xinput-activate",...args.slice(1)]]){
+    const f=await fixture(req,null);
+    expect(f.calls).toEqual([]);
+    expect(f.result.error?.message).toBe("Invalid XInput request");
   }
 });
 test("only explicit missing-listener status falls back to local",async()=>{

@@ -5,9 +5,18 @@ export type NativeExec = (name:string, args:string[], done:NativeDone) => void;
 const passive = ["--snapshot","--observe","--capabilities"];
 
 export function runNative(exec:NativeExec,args:string[],done:NativeDone):void {
-  // Inventory is visible inside the service jail. USB commands retain
-  // their existing explicitly guarded local-only behavior; the pilot
-  // cannot forward them to root.
+  // The registrar independently validates the two confirmation flags
+  // before requesting activation. The broker owns its own native consent
+  // and observation history, and must be explicitly recovery-enabled.
+  if(args[0]==="--xinput-inspect"||args[0]==="--xinput-activate"){
+    if(args.length!==(args[0]==="--xinput-inspect"?10:11)){
+      done(new Error("Invalid XInput request"),"");return;
+    }
+    const request=args[0]==="--xinput-activate"?args.concat(["confirmed","actuated"]):args;
+    exec("gamepad-broker-client",request,done);
+    return; // Never fall back for USB recovery, even when no listener exists.
+  }
+  // Inventory and DS3 inspection retain the unprivileged local path.
   if(args.length!==10 || passive.indexOf(args[0])<0){
     exec("gamepad-inventory",args,done);
     return;

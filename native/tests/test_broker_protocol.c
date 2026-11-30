@@ -18,7 +18,10 @@ int main(void)
     CHECK(!gp_broker_encode(10,args,buffer,&size));
     args[1]="--xinput-activate";CHECK(!gp_broker_encode(11,args,buffer,&size));
     args[1]="--ds3-inspect";CHECK(!gp_broker_encode(11,args,buffer,&size));
-    args[1]="--xinput-inspect";CHECK(!gp_broker_encode(11,args,buffer,&size));
+    args[1]="--xinput-inspect";CHECK(gp_broker_encode(11,args,buffer,&size));
+    {char *recovery[]={"broker","--xinput-activate","event6","3","1118","654","272","Controller","","usb","/devices/test","token","confirmed","actuated"};
+     CHECK(gp_broker_encode(14,recovery,buffer,&size));CHECK(gp_broker_parse(buffer,size,decoded,&count)&&count==14);
+     recovery[13]="false";CHECK(!gp_broker_encode(14,recovery,buffer,&size));}
     args[1]="--snapshot";CHECK(gp_broker_encode(11,args,buffer,&size));
     args[1]="--capabilities";CHECK(gp_broker_encode(11,args,buffer,&size));
     memset(buffer,0,sizeof buffer);CHECK(!gp_broker_parse(buffer,sizeof buffer,decoded,&count));

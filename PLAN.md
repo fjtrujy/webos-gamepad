@@ -995,11 +995,12 @@ Record progress here after each milestone, including failures and their causes, 
 
 ### Privileged native input broker (approved)
 
-- [ ] Extract the native inventory/selected-operation dispatcher into reusable C code.
-- [ ] Build an opt-in Linux Unix-domain broker/client with bounded framing, exact peer credentials, jail identity checks, timeouts and strict operation allowlist. Initial pilot is read-only (inventory, snapshots, observation and capabilities); no USB activation until broker-side consent and attempt ownership are verified.
-- [ ] Exercise malformed frames, unauthorized peers, disconnects, timeouts and input selection with local tests and ARM cross-builds.
+- [x] Extract the native inventory/selected-operation dispatcher into reusable C code.
+- [x] Build an opt-in Linux Unix-domain broker/client with bounded framing, exact peer credentials, jail identity checks, timeouts and strict operation allowlist. Default pilot is read-only.
+- [x] Exercise malformed frames, unauthorized peers, disconnects, timeouts and input selection with local tests and ARM cross-builds.
 - [ ] Run a temporary, time-limited root broker on the primary TV and verify connectivity from the service jail without changing permissions or mounting device nodes. Clean up after the pilot.
-- [ ] Integrate the validated client into LS2, then add explicit XInput recovery with broker-owned consent and volatile attempt ledger. Verify actual Magic Remote behavior and controller input.
+- [x] Integrate the client into LS2 and implement explicit XInput recovery with broker-owned consent and volatile attempt ledger; local tests only.
+- [ ] Verify actual Magic Remote behavior and controller input (deferred).
 - [ ] Review installation lifecycle and narrowly scoped startup separately; no persistent root startup, broad mounts, chmod, arbitrary privileged shell/USB operations or driver modifications as part of the pilot.
 
 - Broker pilot implementation: shared inventory dispatcher, bounded framed
@@ -1022,3 +1023,13 @@ Record progress here after each milestone, including failures and their causes, 
   no automatic installation/startup. TV remains unavailable by user report.
   Next: temporary passive pilot and actual LS2 calls, then broker-owned
   XInput consent/ledger and separately authorized privileged lifecycle.
+
+- Offline recovery integration: explicit `--serve-recovery` mode only,
+  typed native inspection/observation before activation, monotonic 60s/5s
+  consent ages, unchanged capability/value check, reject loss and held
+  controls, consume consent before I/O, independently reserve native
+  attempt. LS2 never falls back for XInput. Root ledger canonical `/tmp`
+  only if root-owned sticky tmpfs; legacy root ledger blocks migration.
+  Tests use injected USB adapter, not physical hardware. Keep TV off per
+  user request; next offline priorities are broker readiness/status,
+  lifecycle/recovery design, multi-controller workloads and performance.

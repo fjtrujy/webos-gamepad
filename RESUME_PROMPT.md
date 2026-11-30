@@ -319,3 +319,13 @@ Actual client in disposable Linux chroot and wire/authentication tests pass;
 extracted IPK smoke passed. User cannot access TV for hours; no SSH or
 deployment attempted. Next temporary TV passive pilot and verify LS2
 connectivity, then broker-owned XInput consent and volatile ledger.
+
+Latest offline milestone: broker now supports opt-in --serve-recovery,
+default --serve remains passive. XInput operations exclusively through
+broker; C owns native inspection, monotonic consent, same-instance quiet
+windows and one extra observation before transfer. Root ledger /tmp must
+be root-owned sticky tmpfs; legacy root /dev/shm ledger blocks migration.
+Typed injected recovery tests and chroot negative tests, no physical USB
+through broker. User explicitly wants to postpone TV execution as far as
+possible. Continue offline readiness/status, lifecycle design and
+multiplayer/performance tests. No TV access or persistent startup changes.

@@ -58,14 +58,16 @@ selection. Inspection opens the USB FD read/write to check permissions,
 but sends no vendor request and creates no attempt marker.
 
 A confirmed activation reserves an empty marker before the transfer, in
-a private mode-0700 UID-specific directory under root-owned sticky tmpfs
-`/dev/shm`. The key includes boot ID, bus/device and sysfs device/inode.
+a private mode-0700 UID-specific directory under root-owned sticky tmpfs.
+Root uses `/tmp` with strict runtime validation; legacy unprivileged callers
+use `/dev/shm`. A legacy root ledger blocks activation rather than allowing
+a duplicate attempt after migration. The key includes boot ID, bus/device and sysfs device/inode.
 Atomic exclusive creation and a bounded directory lock prevent duplicate
 transfers across subprocess or service restarts. At most 128 markers are
 allowed; errors fail closed. No attempt markers are written to persistent
 storage or removed automatically while the TV is running. The markers
-are volatile and disappear on reboot. Never use an insecure `/tmp`
-fallback. Do not copy a diagnostic to a TV without authorization; remove
+are volatile and disappear on reboot. Never use an insecure parent or
+fallback to another directory. Do not copy a diagnostic to a TV without authorization; remove
 the temporary executable after use.
 
 ## UI workflow and production boundary
@@ -91,14 +93,19 @@ payload requires the instance token and two explicit confirmation flags.
 Consent is consumed before spawning the helper, independently of the
 native volatile attempt marker. A successful response means a transfer,
 not proven input. The UI verifies observed changes on the same instance.
+The development transport now routes XInput exclusively to the explicitly
+recovery-enabled native broker, which owns independent monotonic consent,
+verifies native observations and rechecks quiet input before transfer.
+See [input broker](input-broker.md). Default passive mode rejects recovery.
 
 The root-level physical experiment succeeded with the earlier standalone
 diagnostic. The refactored adapter, service and production UI have passed
-local tests and package verification, but have not been deployed to the
-TV. The primary TV has root-owned mode-0600 USB nodes and sticky tmpfs
-`/dev/shm`; actual LS2 UID/access remains unverified. If insufficient,
-report the permission error, without chmod, privilege escalation or
-automatic fallback. Physical deployment requires explicit approval.
+local tests and package verification. The earlier API v7 was installed on
+the TV: actual LS2 UID and jail block device access. The latest broker/client
+candidate has not been installed. The primary TV has root-owned mode-0600
+USB nodes; `/dev/shm` was nonsticky and `/tmp` sticky on the latest observed
+boot. Revalidate at runtime. No chmod, global permission changes or automatic
+privileged fallback. Physical deployment requires explicit approval.
 Never select the quirk by VID/PID alone or force a PS3 driver onto XInput.
 
 ## Local verification

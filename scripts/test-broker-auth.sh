@@ -36,6 +36,8 @@ jailed_client --snapshot event999 3 1118 654 272 Controller '' usb /devices/none
 rc=0
 jailed_client --xinput-activate event999 3 1118 654 272 Controller '' usb /devices/nonexistent token || rc=$?
 [ "$rc" = 2 ]
+jailed_client --xinput-inspect event999 3 1118 654 272 Controller '' usb /devices/nonexistent | grep -q '"errorCode":14'
+jailed_client --xinput-activate event999 3 1118 654 272 Controller '' usb /devices/nonexistent token confirmed actuated | grep -q '"errorCode":14'
 if "$broker" --client "$name"; then exit 1; fi
 if "$broker" --probe-jail "$name" 5905 5000; then exit 1; fi
 if "$broker" --probe-jail "$name" 5904 5001; then exit 1; fi
@@ -45,3 +47,10 @@ setpriv --reuid=5904 --regid=5000 --clear-groups "$client" || rc=$?
 [ "$rc" = 1 ]
 "$broker" --probe-jail "$name" 5904 5000 | grep -q '"returnValue":true'
 echo 'Broker peer credentials and jail identity verified'
+kill "$pid"; wait "$pid"; pid=
+"$broker" --serve-recovery "$name" 5904 5000 30 >>"$log" 2>&1 & pid=$!
+for n in 1 2 3 4 5; do grep -q 'BROKER READY (explicit recovery enabled)' "$log" && break; sleep 1; done
+grep -q 'BROKER READY (explicit recovery enabled)' "$log"
+jailed_client --xinput-inspect event999 3 1118 654 272 Controller '' usb /devices/nonexistent | grep -q '"errorCode":12'
+jailed_client --xinput-activate event999 3 1118 654 272 Controller '' usb /devices/nonexistent token confirmed actuated | grep -q '"errorCode":12'
+echo 'Explicit recovery mode rejects missing devices; passive mode rejects all recovery requests'

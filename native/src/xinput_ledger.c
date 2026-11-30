@@ -8,6 +8,7 @@
 #include <string.h>
 #include <sys/file.h>
 #include <sys/stat.h>
+#include <sys/vfs.h>
 #include <unistd.h>
 
 static bool valid_key(const char *key)
@@ -20,6 +21,13 @@ static bool valid_key(const char *key)
         if(!((c>='0'&&c<='9')||(c>='a'&&c<='f')||c=='-'||c==':'))return false;
     }
     return false;
+}
+
+bool gp_xinput_ledger_parent_safe(int directory)
+{
+    struct stat st;struct statfs fs;
+    return directory>=0&&!fstat(directory,&st)&&S_ISDIR(st.st_mode)&&st.st_uid==0&&
+        (st.st_mode&S_ISVTX)&&!fstatfs(directory,&fs)&&(unsigned long)fs.f_type==0x01021994UL;
 }
 
 gp_ledger_result gp_xinput_ledger(int directory,const char *instance,bool reserve)
@@ -61,6 +69,7 @@ done:
     return result;
 }
 #else
+bool gp_xinput_ledger_parent_safe(int directory){(void)directory;return false;}
 gp_ledger_result gp_xinput_ledger(int directory,const char *instance,bool reserve)
 {
     (void)directory;(void)instance;(void)reserve;return GP_LEDGER_ERROR;

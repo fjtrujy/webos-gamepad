@@ -88,12 +88,10 @@ case "$1" in
   --ds3-inspect)
     [ "$#" = 10 ] && [ "$2" = event7 ] && [ "$3" = 3 ] && [ "$4" = 1356 ] && [ "$5" = 616 ] || exit 1
     echo '{"returnValue":true,"controllerAddress":"02:00:00:00:00:07","previousHost":"00:00:00:00:00:00","writeEnabled":false}' ;;
-  --xinput-inspect|--observe|--xinput-activate)
+  --observe)
     [ "$2" = event6 ] && [ "$3" = 3 ] && [ "$4" = 1118 ] && [ "$5" = 654 ] && [ "$6" = 272 ] || exit 1
     case "$1" in
-      --xinput-inspect) [ "$#" = 10 ] || exit 1; echo '{"returnValue":true,"instance":"00000000-0000-0000-0000-000000000001:3:7:1:99","attempted":false}' ;;
       --observe) [ "$#" = 10 ] || exit 1; echo '{"returnValue":true,"frames":0,"changedFrames":0,"buttonTransitions":0,"lost":0,"state":{"returnValue":true,"buttons":[{"code":304,"pressed":false}],"axes":[]}}' ;;
-      --xinput-activate) [ "$#" = 11 ] && [ "\u0024{11}" = '00000000-0000-0000-0000-000000000001:3:7:1:99' ] || exit 1; echo '{"returnValue":true,"status":"transferred"}' ;;
     esac ;;
   '') echo '{"returnValue":true,"devices":[{"name":"Fixture gamepad"}]}' ;;
   *) exit 1 ;;
@@ -110,6 +108,12 @@ case "$1" in
     echo '{"returnValue":true,"buttons":[{"code":304,"pressed":true}],"axes":[]}' ;;
   --capabilities) exit 1 ;;
   --observe) exit 3 ;;
+  --xinput-inspect)
+    [ "$#" = 10 ] && [ "$2" = event6 ] && [ "$3" = 3 ] && [ "$4" = 1118 ] && [ "$5" = 654 ] && [ "$6" = 272 ] || exit 1
+    echo '{"returnValue":true,"instance":"00000000-0000-0000-0000-000000000001:3:7:1:99","attempted":false}' ;;
+  --xinput-activate)
+    [ "$#" = 13 ] && [ "$2" = event6 ] && [ "$3" = 3 ] && [ "$4" = 1118 ] && [ "$5" = 654 ] && [ "$6" = 272 ] && [ "\u0024{11}" = '00000000-0000-0000-0000-000000000001:3:7:1:99' ] && [ "\u0024{12}" = confirmed ] && [ "\u0024{13}" = actuated ] || exit 1
+    echo '{"returnValue":true,"status":"transferred"}' ;;
   *) exit 2 ;;
 esac
 `);
