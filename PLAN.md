@@ -985,3 +985,10 @@ Record progress here after each milestone, including failures and their causes, 
   not permit input or USB access. UI/app-sender verification pending.
   Design narrow permission solution; no chmod, root service, privileged
   helper or persistent policy changes without separate approval.
+
+- Installed UI inventory works by user report; controls do not. Service
+  jail exposes procfs but not event/usbfs nodes or required sysfs; its
+  /dev/shm is nonsticky and separate. Outside-jail credential-drop
+  test confirms EACCES on both device nodes. Need restricted privileged
+  access architecture, not blanket chmod or broad jail exposure. No
+  hardware or permission mutations performed.

@@ -468,3 +468,22 @@ driver operations and real TV browser/service execution remain pending.
   New app remains running and health responds after removal. xpad remains
   bound. Next validate UI and legitimate app requests; design scoped
   access strategy before requesting authorization for any system changes.
+
+### Installed service isolation diagnosis
+
+User confirmed the installed dashboard displays the controller but input
+options do not work. Fresh USB bus3/device7, input9/event6, xpad. Service
+PID 5378 UID5904 GID5000 supplementary groups44/777, CapEff0. A separate
+Node process dropped to those credentials (plus primary group) outside
+the jail: procfs inventory read succeeded, event6 and usbfs device read
+both failed EACCES. Actual service root is
+/var/palm/jail/com.fjtrujy.webosgamepad.service; procfs inventory and
+boot_id are visible, but /dev/input/event6, /dev/bus/usb/003/007 and
+/sys/bus/usb/devices/3-1/descriptors are absent. Its /dev/shm is a separate
+tmpfs with mode0777, not the sticky host mount assumed by the ledger.
+No ACL tools found. Thus host device permissions alone cannot repair
+this; the service's filesystem isolation must also be addressed using a
+narrow supported privileged component or equivalent scoped access.
+No permission, driver, mount, pairing or ledger changes made; no new
+vendor transfer. Next design a restricted broker and fail-closed access
+checks; get explicit approval before deploying any privileged component.

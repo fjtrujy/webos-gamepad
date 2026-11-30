@@ -286,3 +286,13 @@ bus3/dev4 event6 xpad. Service UID5904 GID5000 groups44/777 CapEff0;
 event6 0660 root:505, USB 0600 root:root. Actual app UI/request and USB
 recovery still unverified. Need narrow access design; no privilege or
 permission changes without separate explicit approval. See test matrix.
+
+Installed UI user confirms controller appears but input does not work.
+Read-only diagnosis: service jail /var/palm/jail/com.fjtrujy.webosgamepad.service
+sees /proc/bus/input/devices but not /dev/input/event6, /dev/bus/usb/003/007
+or relevant /sys descriptors; jail /dev/shm separate mode0777 tmpfs.
+Outside jail credential-drop test as UID5904/GID5000/groups44,777(+5000):
+proc inventory readable, event6 and usbfs EACCES. Host chmod alone will
+not solve isolation. No mutations made. Next design narrowly scoped
+privileged access, require authorization before deploying; don't expose
+arbitrary privileged commands, global permissions or broad jail mounts.
