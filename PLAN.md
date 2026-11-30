@@ -768,4 +768,14 @@ validation remain pending; do not install without explicit approval.
   clean typecheck and ARM IPK/SDK verification. No target startup,
   rendering or polling timing claims; hardware access remains deferred.
 
+### Development package CI availability
+
+- Previous runs 46421242549, 46421688850 and 46422106857 passed
+  Linux native and frontend checks but had cancelled macOS jobs,
+  causing the development package job to be skipped.
+- Separate Linux and macOS native jobs retain all test steps.
+  Linux and frontend success gate the Linux/ARM development package;
+  macOS remains an independent workflow check, with no continue-on-error.
+  A produced package is not proof of macOS success or release readiness.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

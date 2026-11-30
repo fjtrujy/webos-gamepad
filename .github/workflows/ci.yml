@@ -9,23 +9,30 @@ permissions:
   contents: read
 
 jobs:
-  native:
-    name: Native tests (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            sanitizers: 'ON'
-            evdev: 'ON'
-          - os: macos-15
-            sanitizers: 'OFF'
-            evdev: 'OFF'
-    runs-on: ${{ matrix.os }}
+  native-linux:
+    name: Native tests (ubuntu-24.04)
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Configure C tests
-        run: cmake -S . -B build/native -DBUILD_TESTING=ON -DGAMEPAD_SANITIZERS=${{ matrix.sanitizers }} -DGAMEPAD_REQUIRE_EVDEV=${{ matrix.evdev }} -DCMAKE_BUILD_TYPE=Debug
+        run: cmake -S . -B build/native -DBUILD_TESTING=ON -DGAMEPAD_SANITIZERS=ON -DGAMEPAD_REQUIRE_EVDEV=ON -DCMAKE_BUILD_TYPE=Debug
+      - run: cmake --build build/native --parallel
+      - run: ctest --test-dir build/native --output-on-failure
+      - name: Verify installed native client SDK
+        run: |
+          cmake --install build/native --prefix "$PWD/build/sdk"
+          cmake -S build/sdk/share/webos-gamepad/examples -B build/client -DWebOSGamepad_DIR="$PWD/build/sdk/lib/cmake/WebOSGamepad"
+          cmake --build build/client --parallel
+          build/client/gamepad-client-smoke
+          build/client/gamepad-monitor --help
+
+  native-macos:
+    name: Native tests (macos-15)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure C tests
+        run: cmake -S . -B build/native -DBUILD_TESTING=ON -DGAMEPAD_SANITIZERS=OFF -DGAMEPAD_REQUIRE_EVDEV=OFF -DCMAKE_BUILD_TYPE=Debug
       - run: cmake --build build/native --parallel
       - run: ctest --test-dir build/native --output-on-failure
       - name: Verify installed native client SDK
@@ -55,7 +62,10 @@ jobs:
 
   package:
     name: Downloadable development IPK
-    needs: [native, frontend]
+    # The target is Linux/ARM. Keep the independent macOS portability
+    # check visible, but do not let an unavailable macOS runner prevent
+    # a tested development package from being built.
+    needs: [native-linux, frontend]
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
