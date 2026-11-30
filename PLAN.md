@@ -682,4 +682,15 @@ validation remain pending; do not install without explicit approval.
   14 native macOS, 62 contract and 24 browser tests pass, clean
   typecheck and ARM IPK/SDK verification. Physical motors untested.
 
+### Offline native performance baseline
+
+- Optional C benchmark, 3 million validated mapped frames per run
+  of the executable (three one-million-frame trials), 4 controllers,
+  16 buttons and 6 axes. Identical checksum on macOS and Linux.
+- Apple M1 Max release: ~3.22 million frames/CPU-second,
+  Linux aarch64 container ~2.85 million; peak process RSS 1344/1280
+  KiB respectively. See docs/benchmark.md for exact methodology.
+- Darwin feature macro required to expose ru_maxrss; corrected
+  and both builds passed. No device I/O or TV latency claim.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

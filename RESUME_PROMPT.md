@@ -148,6 +148,9 @@ API v6 read-only force-feedback detection adds advertised/not-reported/
 unknown rumble and effect slots from verified evdev. Fixed busy menu
 focus regression; 14 native, 62 contract, 24 browser tests and Linux
 ioctl sanitizer/ARM package pass. No physical writes.
+Optional C benchmark records three one-million-frame mapped trials,
+identical checksum across macOS/Linux, CPU time and peak RSS.
+See docs/benchmark.md; not a physical TV benchmark.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.
