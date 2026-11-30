@@ -315,3 +315,10 @@ No package installed, no changes to TV settings, files or drivers.
   corroborates the user's same-controller identification and the distinct
   USB modes, but not how firmware selects a mode. Repeat TV connection
   and record enumeration before testing input or exploring a mode switch.
+- User clarified the earlier Mac connection used a direct USB-C to mini-USB
+  cable. Replacing it with the cable used on the TV (via the Mac's USB-C
+  connection) produced a new registry instance 0x10004981d, still reporting
+  054c:0268 revision 0100, Sony / PS3 Controller, HID 03/00/00, at the same
+  Mac port. Cable alone is therefore unlikely to explain the observed
+  mode difference; the host/adapter/initialization variables remain.
+  No diagnostic activation or mode-changing command was sent.
