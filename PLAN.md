@@ -896,8 +896,11 @@ validation remain pending; do not install without explicit approval.
   USB input. Added explicit DS3-only F2 probe (no F5 or SET_REPORT,
   no identity bytes printed, no retries). Await authorization for
   the live operating-mode change; physical motion/pressure tests pending.
-- Authorized F2-only query succeeded with 18 bytes but no input over
-  90.007 seconds. Next evaluate the documented F5 read and conditional
-  output step separately, without automatically issuing further commands.
+- Authorized F2/F5 reads succeeded (18/9 bytes). Earlier zero-report
+  captures lacked confirmed physical actuation. Repeat passive capture
+  on the same connection succeeded: 874 reports, 11 changed button
+  usages, varying sticks and pressure/motion-associated fields.
+- No further writes needed. Validate fresh-connection passive baseline
+  with user actuation before inferring initialization requirements.
 
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

@@ -369,5 +369,9 @@ driver operations and real TV browser/service execution remain pending.
   zero HID reports, no disconnection, SDL 7190 unchanged samples per
   control. Opt-in USB F2-only activation query subsequently succeeded
   with 18 bytes, but a further 90.007 s capture yielded zero input
-  reports, no disconnection or callback errors. Additional initialization
-  remains untested.
+  reports, no disconnection or callback errors. F5 read succeeded (9 bytes),
+  followed by a neutral 30.012 s capture; user clarified no button presses.
+  Repeat passive capture 90.009 s: 874 reports, 11 changed button usages,
+  four varying stick axes, 10 pressure-associated bytes and varying motion
+  tail bytes, no removal or errors. No output/F4 writes. Fresh-connection
+  activation necessity and full individual control coverage remain pending.

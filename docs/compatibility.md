@@ -226,7 +226,7 @@ No package installed, no changes to TV settings, files or drivers.
 - The 90.007-second passive concurrent capture received zero HID reports
   despite stable enumeration (no removal or callback errors). SDL took
   7190 samples per control, all buttons released, axes fixed at -32768.
-  No usable physical input, pressure or motion evidence on macOS yet.
+  Physical actuation was not established in that capture.
 - The Linux Sony driver describes a USB GET_REPORT F2 initialization
   step, followed by additional steps for compatibility. The original
   may require initialization that the stable clone does not. Added a
@@ -235,7 +235,17 @@ No package installed, no changes to TV settings, files or drivers.
 - User-authorized F2-only probe on the same macOS USB instance returned
   success (0x00000000), 18 bytes. The following 90.007-second capture
   received zero input reports or value callbacks, no removal or errors.
-  F2 alone did not establish operational input. Linux's Sony driver also
-  performs a GET_REPORT F5 and, except for SHANWAN, a one-byte output
-  report. Those additional operations were not attempted. No F5 read,
-  SET_REPORT, pairing change, output report or TV interaction occurred.
+  No physical actuation was confirmed, so this is not proof of failure.
+- F5 GET_REPORT succeeded (9 bytes); the following 30.012-second capture
+  received zero reports. The user clarified that no buttons were pressed.
+  A proposed one-byte output probe refused the unexpected F5 leading byte
+  before transmission; the experimental output path was removed.
+- On the same USB instance, a subsequent passive 90.009-second capture
+  received 874 valid 49-byte reports, 11 button usages changed, all four
+  stick axes varied, 10 pressure-associated bytes changed, and multiple
+  motion-associated tail bytes varied. No removal or callback errors.
+  The opaque HID element guard handled 824 values of 39 bytes. Full
+  stick range, individual pressure and motion roles remain unverified.
+- Physical input is confirmed after F2/F5 reads. Their necessity is
+  unproven without a fresh connection and active baseline test. No
+  output reports, F4 writes, pairing changes or TV interaction occurred.
