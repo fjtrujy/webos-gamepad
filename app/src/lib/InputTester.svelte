@@ -3,7 +3,7 @@
   import { onMount, onDestroy } from "svelte";
   import { closeModal } from "svelte-modals";
   import { manager, isMock } from "./backend";
-  import { errorMessage, type NativeInput } from "./management";
+  import { errorMessage, isUsbDs3, type NativeInput } from "./management";
   import { axisName, axisPercent, stateChanged, type InputSnapshot, type InputAxis } from "./input-state";
   import { calibratedValue, calibrationKey, compatibleCalibration, defaultCalibration, loadCalibrations,
     saveCalibration, validCalibration, type AxisCalibration } from "./calibration";
@@ -154,6 +154,9 @@
     <button class="focusable" on:click={sample}>{$t("Retry test")}</button>
   {:else if state}
     <p role="status">{$t(changed ? "Control changes observed" : "State readable; no changes observed yet")} · {$t("Samples")}: {samples}</p>
+    {#if isUsbDs3(input) && !changed}
+      <p>{$t("No changes yet does not prove a controller is inactive. Press and release a button or use event windows before considering USB inspection. No activation command is sent by this tester.")}</p>
+    {/if}
     <h2>{$t("Buttons")}</h2>
     <div class="buttons">
       {#each state.buttons as button (button.code)}

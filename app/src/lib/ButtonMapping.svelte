@@ -7,7 +7,8 @@
   import { calibrationKey, loadCalibrations } from "./calibration";
   import { loadProfiles } from "./profiles";
   import ControllerPreview from "./ControllerPreview.svelte";
-  import { axisProfileKey, loadAxisProfiles, saveAxisProfile } from "./axis-profiles";
+  import { axisCapabilitySignature, axisProfileKey, loadAxisProfiles, saveAxisProfile } from "./axis-profiles";
+  import { sameInput } from "./controller-identity";
   import { importNativeProfile,type ImportedProfile } from "./profile-import";
   import { suggestedMapping } from "./mapping-template";
   import { actions, assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons, exportButtonProfile,
@@ -18,6 +19,8 @@
   export let address: string | undefined;
   export let close: () => void;
   const signature = buttonSignature(state);
+  const initialInput = {...input};
+  const initialAxes = axisCapabilitySignature(state);
   const key = mappingKey(input, address, state, alternatives);
   const axisKey = axisProfileKey(input,address,state,alternatives);
   let selected: Action = "South";
@@ -49,7 +52,9 @@
     }
   } catch (failure) { error = errorMessage(failure); }
   $: axisCompatible = !!axisKey && axisKey === axisProfileKey(input,address,state,alternatives);
-  $: compatible = !!signature && signature === buttonSignature(state);
+  $: persistent = !!key && key === mappingKey(input,address,state,alternatives);
+  $: compatible = sameInput(initialInput,input) && !!signature && signature === buttonSignature(state);
+  $: axisPreviewCompatible = compatible && initialAxes === axisCapabilitySignature(state);
   $: mapped = compatible ? mappedButtons(state, bindings) : [];
   $: template = compatible ? suggestedMapping(input,state) : undefined;
   function applyTemplate(){
@@ -59,7 +64,7 @@
     bindings=suggestion.buttons;
     // Keep existing calibration and axis choices; fill only an empty
     // axis preview, when its full capability signature is still valid.
-    if(axisCompatible&&!axisBindings.length){
+    if(axisPreviewCompatible&&!axisBindings.length){
       axisBindings=suggestion.axes;axisMessage="Unsaved axis assignments";
     }
     templateConfirmed=false;exported="";completeExport="";
@@ -80,7 +85,7 @@
     assign(pressed[0].code);
   }
   function save(remove = false) {
-    if (!key || !compatible) return;
+    if (!persistent || !compatible) return;
     try {
       saveMapping(window.localStorage, key, remove ? [] : bindings);
       if (remove) bindings = [];
@@ -90,14 +95,14 @@
     } catch (failure) { error = errorMessage(failure); }
   }
   function exportProfile() {
-    if (!key || !compatible) return;
+    if (!persistent || !compatible) return;
     try { exported = exportButtonProfile(key, bindings); error = ""; }
     catch (failure) { error = errorMessage(failure); }
   }
   function assignAxis(axis: InputAxis) {
-    if (!key || !compatible || !axisCompatible) return;
+    if (!axisPreviewCompatible) return;
     try {
-      const id = calibrationKey(input, address, axis.code);
+      const id = persistent ? calibrationKey(input, address, axis.code) : undefined;
       const saved = axisRole < 4 && id ? loadCalibrations(window.localStorage).entries.find(entry => entry.key === id)?.settings : undefined;
       axisBindings = assignNativeAxis(axisBindings, axisRole, axis, saved);
       axisMessage = "Unsaved axis assignments";
@@ -105,7 +110,7 @@
     } catch (failure) { error = errorMessage(failure); }
   }
   function exportComplete() {
-    if (!key || !compatible || !axisCompatible) return;
+    if (!persistent || !compatible || !axisCompatible || !axisPreviewCompatible) return;
     completeExport = "";
     try {
       const slot = loadProfiles(window.localStorage).entries.find(entry => entry.address === address)?.slot || 0;
@@ -114,7 +119,7 @@
     } catch (failure) { error = errorMessage(failure); }
   }
   function persistAxes(remove = false) {
-    if (!axisCompatible || !axisKey) return;
+    if (!persistent || !axisCompatible || !axisPreviewCompatible) return;
     try {
       saveAxisProfile(window.localStorage,axisKey,remove ? [] : axisBindings);
       if (remove) axisBindings = [];
@@ -125,12 +130,12 @@
   }
   function validateImport() {
     pendingImport=undefined; importError=""; importMessage="";
-    if(!key||!compatible||!axisCompatible)return;
+    if(!persistent||!compatible||!axisCompatible)return;
     try { pendingImport=importNativeProfile(importText,key,state); }
     catch(failure){importError=errorMessage(failure);}
   }
   function applyImport(){
-    if(!pendingImport||!key||!compatible||!axisCompatible)return;
+    if(!pendingImport||!persistent||!compatible||!axisCompatible)return;
     // Validate the current snapshot again; never apply stale capabilities.
     try{
       const next=importNativeProfile(importText,key,state);
@@ -149,7 +154,7 @@
   <button class="focusable" on:click={close}>{$t("Close mapping")}</button>
   {#if !compatible}<p role="alert">{$t("Button capabilities changed. Reopen mapping before editing.")}</p>
   {:else}
-    <ControllerPreview {state} {bindings} axes={axisBindings} />
+    <ControllerPreview {state} {bindings} axes={axisPreviewCompatible?axisBindings:[]} />
     {#if template}
       <p>{$t("Suggested layout")}: {template.label}. {$t("Verify physical controls before saving.")}</p>
       {#if templateConfirmed}
@@ -180,7 +185,7 @@
         <span class:pressed={item.pressed}>{$t(item.action)}: {item.pressed ? "ON" : "off"}</span>
       {/each}
     </div>
-    {#if key}
+    {#if persistent}
       <button class="focusable" on:click={() => save()}>{$t("Save button mapping")}</button>
       <button class="focusable" on:click={() => save(true)}>{$t("Remove saved button mapping")}</button>
       <button class="focusable" on:click={exportProfile}>{$t("Export native button profile")}</button>
@@ -201,10 +206,12 @@
           {#if importError}<p role="alert">{$localMessage(importError)}</p>{/if}
         </section>
       {/if}
+    {:else}<p>{$t("Session preview only: no reliable persistent interface identity.")}</p>{/if}
       <button class="focusable" aria-expanded={showAxes} on:click={() => showAxes = !showAxes}>{$t("Configure native axis profile")}</button>
       {#if showAxes}
         <section aria-label={$t("Native axis assignments")}>
           <p>{$t("Choose explicit axis roles. Stick assignments use saved compatible calibration or default center; triggers use their full range. Save explicitly to retain assignments.")}</p>
+          {#if axisPreviewCompatible}
           <div class="buttons">
             {#each axisRoles as role, index}
               <button class="focusable" aria-pressed={axisRole === index} on:click={() => axisRole = index}>
@@ -218,23 +225,23 @@
             {/each}
             <button class="focusable" on:click={() => { axisBindings = axisBindings.filter(b => b.role !== axisRole); completeExport = ""; axisMessage = "Unsaved axis assignments"; }}>{$t("Release selected axis")}</button>
           </div>
-          <button class="focusable" on:click={exportComplete}>{$t("Export complete native profile")}</button>
-          {#if axisCompatible}
+          {:else}<p>{$t("Axis capabilities changed; reopen before saving.")}</p>{/if}
+          {#if persistent && axisCompatible && axisPreviewCompatible}
+            <button class="focusable" on:click={exportComplete}>{$t("Export complete native profile")}</button>
             <button class="focusable" on:click={() => persistAxes()}>{$t("Save axis assignments")}</button>
             <button class="focusable" on:click={() => persistAxes(true)}>{$t("Remove saved axis assignments")}</button>
-          {:else}<p>{$t("Axis capabilities changed; reopen before saving.")}</p>{/if}
+          {/if}
           {#if axisMessage}<p>{$localMessage(axisMessage)}</p>{/if}
-          {#if completeExport}
+          {#if persistent && axisCompatible && completeExport}
             <p>{$t("Contains the selected controller identity, current mappings, axis calibration and saved logical player reservation. Native games must explicitly apply it.")}</p>
             <textarea class="focusable" aria-label={$t("Complete native profile")} readonly rows="10" value={completeExport} />
           {/if}
         </section>
       {/if}
-      {#if exported}
+      {#if persistent && exported}
         <p>{$t("Copy this profile to a file for a compatible native client. It contains the reported controller address; share only with intended recipients. This does not install a mapping.")}</p>
         <textarea class="focusable" aria-label={$t("Native button profile")} readonly rows="6" value={exported} />
       {/if}
-    {:else}<p>{$t("Session preview only: no reliable persistent interface identity.")}</p>{/if}
     {#if message}<p>{$localMessage(message)}</p>{/if}
     {#if error}<p role="alert">{$localMessage(error)}</p>{/if}
   {/if}

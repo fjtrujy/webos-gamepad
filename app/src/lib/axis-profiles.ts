@@ -7,7 +7,7 @@ import type { ProfileStorage } from "./profiles";
 export const AXIS_PROFILE_KEY = "webos-gamepad.axis-mappings.v1";
 interface Entry { key: string; bindings: AxisBinding[] }
 
-function signature(snapshot: InputSnapshot): string {
+export function axisCapabilitySignature(snapshot: InputSnapshot): string {
   if (!validSnapshot(snapshot)) throw new Error("Invalid control capabilities");
   return snapshot.axes.slice().sort((a,b) => a.code-b.code)
     .map(a => [a.code,a.minimum,a.maximum,a.flat].join(":")).join(",");
@@ -16,7 +16,7 @@ function signature(snapshot: InputSnapshot): string {
 export function axisProfileKey(input: NativeInput, address: string | undefined,
   snapshot: InputSnapshot, alternatives: NativeInput[]): string | undefined {
   const key = mappingKey(input,address,snapshot,alternatives);
-  return key && key + "/" + signature(snapshot);
+  return key && key + "/" + axisCapabilitySignature(snapshot);
 }
 
 function validate(key: string, bindings: AxisBinding[]): AxisBinding[] {
@@ -34,7 +34,7 @@ function validate(key: string, bindings: AxisBinding[]): AxisBinding[] {
       return {code,minimum,maximum,flat,value:minimum};
     }) : []
   };
-  if (signature(snapshot) !== parts[6]) throw new Error("Invalid axis signature");
+  if (axisCapabilitySignature(snapshot) !== parts[6]) throw new Error("Invalid axis signature");
   exportControllerProfile(buttonKey,[],bindings,0,snapshot);
   return bindings.map(({role,code,minimum,maximum,center,deadzone,inverted}) =>
     ({role,code,minimum,maximum,center,deadzone,inverted}));

@@ -566,6 +566,33 @@ test("diagnostic export includes compatibility metadata without controller ident
   await expect(field).toHaveCount(0);
 });
 
+test("legacy USB DS3 template supports session-only button and axis previews",async({page})=>{
+  await page.goto("/?scenario=ds3-legacy-usb");
+  const card=page.getByRole("group",{name:"Native USB DualShock 3"});
+  const tester=page.getByRole("region",{name:"Controller input tester"});
+  const mapping=tester.getByRole("region",{name:"Button mapping preview"});
+  await card.getByRole("button",{name:"Test input"}).click();
+  await tester.getByRole("button",{name:"Map buttons"}).click();
+  await expect(mapping.getByText(/legacy Linux USB layout/)).toBeVisible();
+  await mapping.getByRole("button",{name:"Preview suggested layout"}).click();
+  await mapping.getByRole("button",{name:"Apply suggested preview"}).click();
+  await expect(mapping.getByRole("button",{name:"South · 302"})).toBeVisible();
+  await expect(mapping.getByTestId("logical-left-stick")).toHaveAttribute("data-state","mapped");
+  await expect(mapping.getByTestId("logical-right-stick")).toHaveAttribute("data-state","mapped");
+  await expect(mapping.getByTestId("logical-left-analog-trigger")).toHaveAttribute("data-state","unmapped");
+  await mapping.getByRole("button",{name:"Configure native axis profile"}).click();
+  await expect(mapping.getByRole("button",{name:"Right stick X · Z"})).toBeVisible();
+  await expect(mapping.getByRole("button",{name:"Right stick Y · RZ"})).toBeVisible();
+  await expect(mapping.getByRole("button",{name:"Save axis assignments"})).toHaveCount(0);
+  await expect(mapping.getByRole("button",{name:"Export complete native profile"})).toHaveCount(0);
+  await expect(mapping.getByRole("button",{name:"Save button mapping"})).toHaveCount(0);
+  await mapping.getByRole("button",{name:"Right stick X · Z"}).click();
+  await mapping.getByRole("button",{name:"Release selected axis"}).click();
+  await expect(mapping.getByTestId("logical-right-stick")).toHaveAttribute("data-state","partial");
+  await mapping.getByRole("button",{name:"Assign axis Z",exact:true}).click();
+  await expect(mapping.getByTestId("logical-right-stick")).toHaveAttribute("data-state","mapped");
+});
+
 test("suggested standard mapping requires explicit preview and save",async({page})=>{
   await page.goto("/?scenario=mixed");
   const card=page.getByRole("group",{name:"Native Fixture DS4"});

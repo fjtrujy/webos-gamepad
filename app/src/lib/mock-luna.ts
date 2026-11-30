@@ -2,8 +2,8 @@ import { BehaviorSubject, Observable, Subscriber, map } from "rxjs";
 import { TypeOfDevice, type Device } from "./interfaces/bluetooth-device.interface";
 import type { LunaTransport, NativeInput, PairingEvent } from "./management";
 
-export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey" | "ds3-inactive" | "ds3-activation-error" | "ds3-no-input";
-export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey", "ds3-inactive", "ds3-activation-error", "ds3-no-input"];
+export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey" | "ds3-inactive" | "ds3-activation-error" | "ds3-no-input" | "ds3-legacy-usb";
+export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb"];
 
 function device(index: number, name: string, paired: boolean, connected: boolean): Device {
   return {
@@ -25,7 +25,7 @@ export class MockLuna implements LunaTransport {
   activationAttempts = 0;
 
   constructor(readonly scenario: MockScenario = "default", private readonly latency = 150) {
-    const initial = ["empty", "usb", "stale-cache", "ds3-reconnect", "mixed", "ds3-inactive", "ds3-activation-error", "ds3-no-input"].includes(scenario) ? [] : [
+    const initial = ["empty", "usb", "stale-cache", "ds3-reconnect", "mixed", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb"].includes(scenario) ? [] : [
       device(1, "DualShock 3", true, true),
       device(2, "DualShock 3", true, false),
       device(3, "DualSense", false, false),
@@ -81,7 +81,7 @@ export class MockLuna implements LunaTransport {
       name: "USB DualShock 3", unique: "", event: "event7", joystick: "js0",
       physical: "mock-usb", sysfs: "/devices/mock/usb7/input/input7"
     };
-    if (this.scenario === "usb" || this.scenario === "unavailable") return [usb];
+    if (this.scenario === "usb" || this.scenario === "unavailable" || this.scenario === "ds3-legacy-usb") return [usb];
     if (this.scenario === "mixed") return [
       { ...usb, bus: 5, product: 0x05c4, name: "Fixture DS4", unique: "02:00:00:00:00:11", event: "event21", joystick: "js1", sysfs: "/devices/mock/ds4/input/input21" },
       { ...usb, bus: 5, product: 0x0ce6, name: "Fixture DualSense", unique: "02:00:00:00:00:12", event: "event22", joystick: "js2", sysfs: "/devices/mock/ds5/input/input22" },
@@ -160,6 +160,13 @@ export class MockLuna implements LunaTransport {
       if (this.scenario === "mixed" && input.product === 0x05c4) {
         state.buttons.push(...[307,308,310,311,314,315,317,318,544,545,546,547]
           .map(code=>({code,pressed:false})));
+      }
+      if (this.scenario === "ds3-legacy-usb") {
+        state.buttons=Array.from({length:16},(_,i)=>({code:288+i,pressed:i===14&&phase===1}));
+        state.axes=[0,1,2,5,...Array.from({length:23},(_,i)=>40+i)].map(code=>({
+          code,minimum:0,maximum:code>=59?1023:255,flat:0,
+          value:code===2&&phase===1?255:code<6?128:0
+        }));
       }
       if (method === "input/observe") {
         // A short press and release between snapshots, ending neutral.

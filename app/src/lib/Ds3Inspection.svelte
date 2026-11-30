@@ -112,7 +112,7 @@
 <section class="inspection focusableArea" aria-label={$t("USB DualShock 3 inspection")}>
   <h1>{$t("USB DualShock 3 inspection")}</h1>
   {#if isMock}<p>Simulated feature reports (no hardware)</p>{/if}
-  <p>{$t("Read the selected controller's reported Bluetooth identity and stored host. This does not pair, activate, authenticate or modify the controller.")}</p>
+  <p>{$t("Read the selected controller's reported Bluetooth identity and stored host. No pairing or host write is performed. Reading F2 can activate USB input; it does not authenticate the controller.")}</p>
   <button class="focusable" on:click={() => closeModal()}>{$t("Back to devices")}</button>
   <button class="focusable" aria-disabled={busy || observing} on:click={inspect}>{$t(busy ? "Reading" : "Read again")}</button>
   {#if error}

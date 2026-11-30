@@ -9,7 +9,7 @@ validation steps. A mock result is never hardware support.
 | --- | --- | --- |
 | LG 65UK6950PLB, webOS 4.4.3 | Rooted ARMv7l, Linux 4.4.84-636.glacier.26, Chromium 53; Node 0.12.2, glibc 2.24; Bluetooth2 status calls succeed | Target; app/service not installed or executed |
 | LG 55UH650V | Originally webOS 3.0 / Chromium 38 | Deferred; installed firmware unknown |
-| DS3 054c:0268 / USB | Sony driver, physical native and raw input verified, four LEDs, battery 100% charging | Read-only native helper verified; legacy mapping, installed service and physical feedback pending |
+| DS3 054c:0268 / USB | Sony driver, physical native and raw input verified, four LEDs, battery 100% charging | Read-only native helper verified; guarded legacy mapping preview implemented, individual controls, installed service and physical feedback pending |
 | Original DS3 / Bluetooth | Scoped generic driver workaround and feature report yielded native input; read-only procfs snapshot reports 054c:0268 with joystick handler | Native candidate classification verified on snapshot; activation/pairing not implemented |
 | Sony-compatible DS3 / USB | Sony driver, per-instance LED | Not implemented |
 | DS3 clone / USB | One clone disconnected with EPROTO | Unverified; no blanket quirk |
@@ -264,3 +264,27 @@ No package installed, no changes to TV settings, files or drivers.
   F2 alone was sufficient in this tested USB session; no F5, F4 or output
   report followed reconnect. Do not generalize to all clones or webOS
   Bluetooth activation; full control ranges and repeatability remain open.
+
+### Legacy USB layout and report decoder
+
+- The [Linux v4.4 Sony descriptor](https://github.com/torvalds/linux/blob/v4.4/drivers/hid/hid-sony.c)
+  (`sixaxis_rdesc`) and [generic HID mapping](https://github.com/torvalds/linux/blob/v4.4/drivers/hid/hid-input.c)
+  (`HID_UP_BUTTON`) account for the observed legacy joystick range
+  288..303 and X/Y/Z/RZ stick axes. The 17th button usage (PS) is
+  outside the current manager button vocabulary; no global button
+  handling changes were made.
+- The new suggestion requires USB DS3-family IDs, exactly those 16
+  buttons, all 27 observed axis codes and their 8-/10-bit ranges.
+  A mixed, incomplete or changed shape is not treated as this layout.
+  The suggestion maps 16 logical buttons and four stick axes, leaves
+  analog trigger/auxiliary roles unassigned, and requires explicit
+  preview confirmation. The individual retail physical associations
+  are source-derived suggestions, not individually verified hardware data.
+- A separate C decoder accepts only the 49-byte ID-inclusive USB report
+  1 format, following the DS3 descriptor and [SDL PS3 HIDAPI layout](https://github.com/libsdl-org/SDL/blob/SDL2/src/joystick/hidapi/SDL_hidapi_ps3.c).
+  It extracts the 17-bit digital mask, sticks, pressure bytes and raw
+  sensor tail; neither report shape nor nonzero values authenticate a
+  device or establish calibrated motion. Synthetic fixtures cover all
+  button bits, ignored reserved bits, fields and malformed lengths/IDs.
+  The macOS diagnostic can summarize candidate button coverage and first
+  report timing; the production evdev backend remains unchanged.

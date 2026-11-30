@@ -50,7 +50,8 @@ bool gp_ds3_encode_host(const gp_bt_address *address, uint8_t data[GP_DS3_F5_LEN
 void gp_ds3_activation(uint8_t data[GP_DS3_ACTIVATION_LENGTH]);
 gp_ds3_result gp_ds3_prepare(const gp_ds3_io *io, const gp_bt_address *target,
                             gp_ds3_pair_plan *plan);
-/* Read reported USB identity and saved host, without a write or backup. */
+/* Read reported USB identity and saved host, without a write or backup.
+ * GET_REPORT F2 may change the live USB reporting mode. */
 gp_ds3_result gp_ds3_inspect(const gp_ds3_io *io, gp_bt_address *controller,
                              gp_bt_address *host);
 /* A prepared plan is consumed on every confirmed attempt. Before any write

@@ -14,6 +14,10 @@ With the project's pinned webOS SDK CMake toolchain, configure with
 consumer can use `find_package(WebOSGamepad CONFIG REQUIRED)` and
 `target_link_libraries(my_game PRIVATE WebOSGamepad::core)`.
 Non-Linux builds provide portable state/mapping logic but not live evdev.
+The optional diagnostic USB report decoder (`gamepad/ds3_input.h`) is
+also portable and performs no I/O. It requires the caller to identify
+the transport and device, accepts only the exact 49-byte report-ID-1
+layout, and does not replace Linux evdev or interpret sensor calibration.
 The development CI archive also includes the SDK alongside the IPK;
 the archive checksum and exact source commit are included in the same
 artifact. Installed example sources are a standalone CMake consumer.
@@ -118,6 +122,11 @@ then explicitly replace the unsaved preview. Identity and ranges must
 match; stored mappings remain unchanged until explicitly saved. The
 player reservation is informational and a button-only import retains
 existing axis choices.
+
+Controllers lacking a reliable persistent identity can preview and edit
+button and axis assignments within the current session, but cannot save
+or export an identity-scoped profile. Preview mappings are invalidated
+when the selected interface or corresponding capabilities change.
 
 ### Four-player game-loop example
 

@@ -44,6 +44,30 @@ test("suggested Linux layout requires known family and complete face cluster, an
   expect(suggestedMapping(input,{...state,axes:state.axes.filter(a=>a.code!==4)})?.axes.map(a=>a.role)).toEqual([0,1]);
 });
 
+test("legacy retail USB DS3 template is capability gated and excludes auxiliary axes",()=>{
+  const usb={...input,bus:3,unique:"",version:0x0111};
+  const state:InputSnapshot={buttons:Array.from({length:16},(_,i)=>({code:288+i,pressed:false})),
+    axes:[0,1,2,5,...Array.from({length:23},(_,i)=>40+i)].map(code=>({
+      code,value:128,minimum:0,maximum:code>=59?1023:255,flat:0}))};
+  const result=suggestedMapping(usb,state)!;
+  expect(result.label).toContain("legacy Linux USB layout");
+  expect(result.buttons).toHaveLength(16);
+  expect(result.buttons).toEqual([
+    {action:"Select",code:288},{action:"L3",code:289},{action:"R3",code:290},{action:"Start",code:291},
+    {action:"Up",code:292},{action:"Right",code:293},{action:"Down",code:294},{action:"Left",code:295},
+    {action:"L2",code:296},{action:"R2",code:297},{action:"L1",code:298},{action:"R1",code:299},
+    {action:"North",code:300},{action:"East",code:301},{action:"South",code:302},{action:"West",code:303}]);
+  expect(result.axes.map(a=>[a.role,a.code])).toEqual([[0,0],[1,1],[2,2],[3,5]]);
+  expect(suggestedMapping(usb,{buttons:state.buttons.slice().reverse(),axes:state.axes.slice().reverse()})).toEqual(result);
+  expect(suggestedMapping({...usb,bus:5},state)).toBeUndefined();
+  expect(suggestedMapping({...usb,product:0x05c4},state)).toBeUndefined();
+  expect(suggestedMapping(usb,{...state,buttons:state.buttons.slice(1)})).toBeUndefined();
+  expect(suggestedMapping(usb,{...state,axes:state.axes.slice(1)})).toBeUndefined();
+  expect(suggestedMapping(usb,{...state,axes:state.axes.map(a=>a.code===59?{...a,maximum:255}:a)})).toBeUndefined();
+  expect(suggestedMapping(usb,{...state,buttons:[...state.buttons,...[304,305,307,308].map(code=>({code,pressed:false}))]})).toBeUndefined();
+  expect(mappingKey(usb,undefined,state,[usb])).toBeUndefined();
+});
+
 function storage() {
   const data = new Map<string, string>();
   return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } };

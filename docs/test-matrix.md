@@ -385,3 +385,20 @@ driver operations and real TV browser/service execution remain pending.
   Reporting began late in capture, then approximately 100 reports/s.
   No F5/F4/output after reconnect. F2 sufficiency verified for this
   session; repeatability, exact latency and full coverage unverified.
+
+## DS3 layout and decoder regression validation
+
+- Added exact legacy USB capability-shape contract and browser coverage,
+  including session-only axis edits and guarded persistence/export.
+- macOS native C suite: 16/16; application/service contract: 76/76;
+  browser: 32/32; Svelte/TypeScript: 0 errors and 0 warnings.
+  Production app and service builds passed.
+- Native Linux ARM64 GCC 12 ASan/UBSan with evdev headers: 17/17 passed
+  in the local Debian development container. The macOS ASan process
+  stalled in sanitizer shadow-memory initialization before main; it was
+  terminated and the four-player test now has a 20-second timeout.
+- Pinned webOS ARM cross-build and standalone SDK example rebuild passed
+  all six ELF interpreter, ABI, dependency and glibc <= 2.24 checks.
+- New decoder coverage is synthetic; the latest macOS decoder output,
+  suggested retail button associations and installed TV UI remain to be
+  physically verified. No TV access or controller commands in this step.

@@ -28,6 +28,15 @@ reported address as proof of authenticity. The manager-only ds3/inspect
 endpoint and UI report the identity and current host, with writeEnabled
 always false. Physical USB inspection and LS2 permission tests are pending.
 
+Although USB inspection sends no feature writes, GET_REPORT F2 can
+change the controller's live USB input mode. The controlled macOS
+experiment found no input after a fresh reconnect during confirmed
+button presses, then obtained input after F2 alone. No automatic
+activation is added to the TV: the kernel already delivered input
+for the tested DS3. Start with passive testing and do not infer an
+inactive controller solely from a neutral snapshot or absent actuation.
+The manager explains this distinction before USB inspection.
+
 After inspection, the manager can observe an existing Bluetooth connection
 for up to 30 seconds. Disconnect the selected USB controller and press PS
 only if its stored host is already the TV. The manager does not write a host

@@ -227,6 +227,13 @@ Same instance after single F2 GET_REPORT (18 bytes) yielded 3129 valid
 six pressure-associated bytes and varying motion tail bytes. No F5/F4/output
 after reconnect. F2 alone sufficient in this session; reports began late,
 exact latency and repeatability unverified. Next compare pressure/motion,
-test stable clone on webOS, and build guarded mapping evidence and fixtures.
+test stable clone on webOS. Guarded legacy USB DS3 mapping preview now
+implemented for the complete observed 16-button/27-axis shape, with
+Z/RZ right stick and no guessed auxiliary roles. USB session-only axis
+preview supported, persistence still guarded. Portable C 49-byte USB
+input decoder and synthetic regression tests added; macOS diagnostic
+aggregates candidate masks and first-report timing. F2 side effects now
+disclosed in USB inspection. Verify actual control associations, live
+app/LS2 permissions and clone compatibility before production activation.
 Actually run builds and tests, report exact results and limitations, and ask
 for physical interaction only when specific hardware validation requires it.

@@ -22,6 +22,13 @@ extrema/change counts and input element cookies/usages/ranges. It does not
 save full packets or assert that all report bytes represent controls.
 Opaque element values wider than CFIndex are counted with their byte
 length rather than interpreted as scalar integers.
+For USB 054c:0268 with the expected 49-byte report size, the diagnostic
+also uses the portable `gp_ds3_decode_usb_input` decoder to report a
+candidate layout count, union of pressed button bits and union of bits
+that changed between reports. Bit 16 is PS. These are aggregate masks,
+not an authenticity or physical control verification. First-report
+timing is measured from device open, not from a known physical press;
+it therefore includes initialization/setup and user response time.
 Counters and ranges alone do not prove which physical control was used.
 Press one control at a time for identification; leave sticks neutral
 before and after the test. A lack of changes is not proof of failure if

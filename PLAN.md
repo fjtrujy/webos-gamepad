@@ -912,4 +912,27 @@ validation remain pending; do not install without explicit approval.
   diagnostics explicit, avoid unnecessary writes, and do not extrapolate
   macOS USB behavior to webOS Bluetooth.
 
+### DS3 hardware-derived layout support
+
+- Linux v4.4 source plus observed retail USB capability signature now
+  enables a guarded legacy DS3 suggestion for 16 buttons and four stick
+  axes; no inferred trigger, pressure or motion roles. Explicit preview
+  confirmation required. No Bluetooth legacy template without evidence.
+- USB session-only controller mapping now supports axis previews/edits,
+  while persistent save/import/export remains identity- and signature-
+  gated. Mock retail-shape browser and contract regressions added.
+- Portable C report-ID-1 USB decoder validates 49-byte length and
+  extracts 17 button bits, sticks, pressure and opaque motion bytes;
+  synthetic tests and Mac aggregate masks/first-report timing added.
+- USB inspection now warns F2 read may change live input mode; passive
+  input tester clarifies no changes is not proof of inactivity. No
+  production auto-activation, driver or pairing/feedback writes.
+- Validation: 16 macOS native, 17 Linux ARM64 ASan/UBSan, 76 contract
+  and 32 browser tests passed; type checks and production builds passed.
+  Pinned ARM webOS SDK and examples passed all six ELF checks. macOS
+  ASan stalled before main; Linux sanitizer run succeeded instead.
+  Next: verify the suggested layout on the TV, compare the stable clone
+  and original controller with the updated decoder, then validate the
+  installed service/UI with explicit hardware authorization.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

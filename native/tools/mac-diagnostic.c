@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "gamepad/ds3_input.h"
 
 #define MAX_ELEMENTS 512
 #define MAX_REPORT 4096
@@ -35,8 +36,14 @@ typedef struct {
     uint64_t report_ids[256];
     stats report_bytes[64];
     uint8_t report_buffer[MAX_REPORT];
+    bool ds3_candidate;
+    uint64_t ds3_reports;
+    uint32_t ds3_pressed, ds3_changed, ds3_last;
+    uint64_t start_ms, first_report_ms;
     bool removed;
 } capture;
+
+static uint64_t milliseconds(void);
 
 static void record(stats *s, long v)
 {
@@ -103,9 +110,19 @@ static void report_callback(void *context, IOReturn result, void *sender, IOHIDR
     if (result != kIOReturnSuccess || type != kIOHIDReportTypeInput || length <= 0 ||
         length > MAX_REPORT || id > 255) { ++c->report_errors; return; }
     if (!c->reports || (size_t)length < c->report_min) c->report_min = (size_t)length;
+    if (!c->reports) c->first_report_ms = milliseconds();
     if ((size_t)length > c->report_max) c->report_max = (size_t)length;
     ++c->reports;
     ++c->report_ids[id];
+    if (c->ds3_candidate && id == 1) {
+        gp_ds3_usb_input input;
+        if (gp_ds3_decode_usb_input(report, (size_t)length, &input)) {
+            if (c->ds3_reports) c->ds3_changed |= c->ds3_last ^ input.buttons;
+            c->ds3_pressed |= input.buttons;
+            c->ds3_last = input.buttons;
+            ++c->ds3_reports;
+        }
+    }
     if (id == 1) for (CFIndex i = 0; i < length && i < 64; ++i)
         record(&c->report_bytes[i], report[i]);
 }
@@ -205,10 +222,13 @@ int main(int argc, char **argv)
     if (matches != 1) { fprintf(stderr, "Expected one matching USB game controller, found %d\n", matches); goto done; }
     printf("IOKit %04lx:%04lx location=%lx\n", vid, pid, property(device, CFSTR(kIOHIDLocationIDKey)));
     long report_size = property(device, CFSTR(kIOHIDMaxInputReportSizeKey));
+    c.ds3_candidate = vid == 0x054c && pid == 0x0268 && report_size == GP_DS3_USB_INPUT_LENGTH;
     if (report_size <= 0 || report_size > MAX_REPORT || !elements(device, &c)) { fputs("Unsupported report or element count\n", stderr); goto done; }
     IOReturn ret = IOHIDDeviceOpen(device, kIOHIDOptionsTypeNone);
     if (ret != kIOReturnSuccess) { fprintf(stderr, "IOHIDDeviceOpen: 0x%08x\n", (unsigned)ret); goto done; }
     opened = true;
+    c.start_ms = milliseconds();
+    if (!c.start_ms) goto done;
     IOHIDDeviceRegisterRemovalCallback(device, removed, &c);
     IOHIDDeviceRegisterInputValueCallback(device, value_callback, &c);
     IOHIDDeviceRegisterInputReportCallback(device, c.report_buffer, report_size, report_callback, &c);
@@ -268,6 +288,9 @@ int main(int argc, char **argv)
     }
     now = milliseconds();
     printf("RESULT elapsed_ms=%" PRIu64 " reports=%" PRIu64 " length=%zu..%zu report_errors=%" PRIu64 " value_errors=%" PRIu64 " unknown_values=%" PRIu64 " removed=%d\n", now >= start ? now - start : 0, c.reports, c.report_min, c.report_max, c.report_errors, c.value_errors, c.unknown_values, c.removed);
+    if (c.reports && c.first_report_ms >= c.start_ms)
+        printf("first_report_since_open_ms=%" PRIu64 "\n", c.first_report_ms - c.start_ms);
+    if (c.ds3_candidate) printf("DS3 candidate layout reports=%" PRIu64 " pressed_mask=%05" PRIx32 " changed_mask=%05" PRIx32 "\n", c.ds3_reports, c.ds3_pressed, c.ds3_changed);
     for (i = 0; i < 256; ++i) if (c.report_ids[i]) printf("report id=%d count=%" PRIu64 "\n", i, c.report_ids[i]);
     for (i = 0; i < 64; ++i) if (c.report_bytes[i].count) {
         printf("report 1 byte %d ", i); print_stats(&c.report_bytes[i]);
