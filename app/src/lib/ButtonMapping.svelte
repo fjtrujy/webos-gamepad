@@ -2,7 +2,7 @@
   import type { NativeInput } from "./management";
   import { errorMessage } from "./management";
   import type { InputSnapshot } from "./input-state";
-  import { actions, assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons,
+  import { actions, assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons, exportButtonProfile,
     type Action, type Binding } from "./button-mapping";
   export let input: NativeInput;
   export let state: InputSnapshot;
@@ -15,6 +15,7 @@
   let bindings: Binding[] = [];
   let message = "";
   let error = "";
+  let exported = "";
   try {
     if (key) {
       const saved = loadMappings(window.localStorage).find(entry => entry.key === key);
@@ -27,6 +28,7 @@
     if (!compatible) return;
     try {
       bindings = assignButton(bindings, selected, code, state.buttons.map(button => button.code));
+      exported = "";
       message = "Unsaved mapping preview"; error = "";
     } catch (failure) { error = errorMessage(failure); }
   }
@@ -40,8 +42,14 @@
     try {
       saveMapping(window.localStorage, key, remove ? [] : bindings);
       if (remove) bindings = [];
+      exported = "";
       message = remove ? "Saved button mapping removed" : "Button mapping saved"; error = "";
     } catch (failure) { error = errorMessage(failure); }
+  }
+  function exportProfile() {
+    if (!key || !compatible) return;
+    try { exported = exportButtonProfile(key, bindings); error = ""; }
+    catch (failure) { error = errorMessage(failure); }
   }
 </script>
 <section class="mapping" aria-label="Button mapping preview">
@@ -73,6 +81,11 @@
     {#if key}
       <button class="focusable" on:click={() => save()}>Save button mapping</button>
       <button class="focusable" on:click={() => save(true)}>Remove saved button mapping</button>
+      <button class="focusable" on:click={exportProfile}>Export native button profile</button>
+      {#if exported}
+        <p>Copy this profile to a file for a compatible native client. It contains the reported controller address; share only with intended recipients. This does not install a mapping.</p>
+        <textarea class="focusable" aria-label="Native button profile" readonly rows="6" value={exported} />
+      {/if}
     {:else}<p>Session preview only: no reliable persistent interface identity.</p>{/if}
     {#if message}<p>{message}</p>{/if}
     {#if error}<p role="alert">{error}</p>{/if}
@@ -84,4 +97,5 @@
   button, .buttons span { background: #263238; color: #eee; padding: 8px; margin: 4px; }
   button[aria-pressed="true"] { border-color: #77c8ff; }
   .pressed { background: #138753; color: white; }
+  textarea { display: block; width: 90%; font-family: monospace; }
 </style>

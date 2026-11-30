@@ -284,6 +284,8 @@ test("controller button mappings preview, reject conflicts and persist independe
   await expect(mapping.getByText("Saved button mapping loaded")).toBeVisible();
   await expect(mapping.getByRole("button", { name: "South · 304" })).toBeVisible();
   await expect(mapping.getByRole("button", { name: "East · 305" })).toBeVisible();
+  await mapping.getByRole("button", { name: "Export native button profile" }).click();
+  await expect(mapping.getByRole("textbox", { name: "Native button profile" })).toHaveValue(/^WGP-BUTTONS-1\n02:00:00:00:00:01\/5\/1356\/616\/\d+\/304,305\n0 304\n1 305\nEND\n$/);
   await mapping.getByRole("button", { name: "Remove saved button mapping" }).click();
   await expect(mapping.getByText("Saved button mapping removed")).toBeVisible();
   await page.goto("/?scenario=usb");

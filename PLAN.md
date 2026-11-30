@@ -532,4 +532,18 @@ validation remain pending; do not install without explicit approval.
 - macOS CTest 10/10, Linux ASan/UBSan restore fixture and ARM SDK
   cross-build pass. No physical restore adapter, UI or TV access.
 
+### Offline portable button profile interchange
+
+- Explicit UI export of the selected identified controller's button
+  mapping in a bounded versioned WGP-BUTTONS-1 text format. Export
+  includes the reported identity and exact button capability set;
+  no automatic filesystem write or kernel remapping.
+- C SDK parser and application validate format, identity, model,
+  transport, capabilities and unique assignments. Shared TypeScript/C
+  fixture verifies exact format interoperability.
+- macOS CTest 11/11, Linux ASan/UBSan parser fixture, 48 contract and
+  18 browser tests, clean typecheck and ARM IPK/SDK build passed.
+  Axis and player-slot export, automatic profile sharing and native
+  game integration remain pending. No TV access.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.

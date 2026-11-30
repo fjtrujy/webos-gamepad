@@ -48,8 +48,33 @@ Four centered axes normalize to -32767..32767, two trigger axes to
 0..32767; explicit ranges, center, inversion and rescaled deadzone
 are validated. No guessed model-specific mapping, input injection,
 global remapping or SDL2 dependency. The game owns player assignment
-and mapping structs. UI localStorage profiles are not yet exported to
-native consumers.
+and mapping structs. The manager's button mapping preview has an
+explicit **Export native button profile** action for identified,
+unambiguous controllers. Copy its text exactly into a file consumed by
+the native game. The export includes the reported controller address,
+so keep it private if appropriate. It does not write a file or change
+kernel mappings.
+
+The `WGP-BUTTONS-1` format uses LF line endings and a final newline:
+
+```text
+WGP-BUTTONS-1
+02:00:00:00:00:01/5/1356/616/1/304,305
+0 304
+1 305
+END
+```
+
+The second line is address/bus/vendor/product/version/sorted button
+codes (decimal numbers). Subsequent lines bind action indices from
+`gp_action` to physical button codes. Read at most
+`GP_BUTTON_PROFILE_MAX` bytes, call `gp_button_profile_parse`, then
+`gp_button_profile_map` with the selected device and current
+snapshot. The parser rejects invalid versions, identities, duplicate
+bindings, malformed numbers, truncation and trailing data. Applying
+requires the exact controller identity and button set; the caller must
+resolve live identity conflicts. Axis assignments/calibration and
+player-slot export remain separate future extensions.
 
 ### Limitations
 

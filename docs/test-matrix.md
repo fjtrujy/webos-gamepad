@@ -262,3 +262,13 @@ driver operations and real TV browser/service execution remain pending.
   backup, confirmed restore, uncertainty after unplug, changed host,
   changed controller, corrupt record, backup failure and no-op restore.
 - No production hardware write or restore UI.
+
+## Portable button profile interchange (offline)
+
+- 11 macOS CTest tests, 48 contracts and 18 browser tests pass.
+  Linux sanitizer fixture and ARM IPK/SDK checks pass.
+- Shared fixture proves UI export and native parser agree exactly.
+  Native tests reject truncated, invalid, duplicate, mismatched and
+  trailing data; applying requires the exact button set.
+- Manual export only. Axis profile sharing, game integration and
+  physical target runtime remain unverified.

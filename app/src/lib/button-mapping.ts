@@ -101,3 +101,13 @@ export function mappedButtons(snapshot: InputSnapshot, bindings: Binding[]): { a
     action: binding.action, pressed: !!snapshot.buttons.find(button => button.code === binding.code)?.pressed
   }));
 }
+
+// Explicit export of the selected profile, not a filesystem write or
+// automatic native game integration. The stable action order is shared
+// with gamepad/mapping.h and the C parser fixture.
+export function exportButtonProfile(key: string, bindings: Binding[]): string {
+  const codes = keyCodes(key);
+  if (!codes || !validBindings(bindings, codes)) throw new Error("Invalid mapping");
+  return ["WGP-BUTTONS-1", key, ...bindings.slice().sort((a, b) => actions.indexOf(a.action) - actions.indexOf(b.action))
+    .map(binding => actions.indexOf(binding.action) + " " + binding.code), "END", ""].join("\n");
+}

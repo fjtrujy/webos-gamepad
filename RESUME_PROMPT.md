@@ -106,6 +106,10 @@ Native DS3 prepare-restore validates a backup and selected identity/host,
 requires explicit ordinary commit and a fresh backup, rejects blank
 restore targets and never auto-rolls back. CTest 10/10, Linux sanitizer
 restore and ARM SDK checks pass. No physical write/restore UI.
+Portable button profile export now connects manager mappings to the
+C SDK via WGP-BUTTONS-1 text and a shared fixture. CTest 11/11,
+48 contract/18 browser tests and ARM IPK/SDK checks pass. No
+automatic filesystem sharing or axis/player-slot export yet.
 Obtain approval before TV
 installation; actual LS2/runtime, Chromium 53 and physical input remain
 unverified.

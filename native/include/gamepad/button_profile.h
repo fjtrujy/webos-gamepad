@@ -1,0 +1,23 @@
+#ifndef GAMEPAD_BUTTON_PROFILE_H
+#define GAMEPAD_BUTTON_PROFILE_H
+#include "gamepad/mapping.h"
+
+#define GP_BUTTON_PROFILE_MAX 1024
+typedef struct {
+    char address[18];
+    uint16_t bus, vendor, product, version;
+    uint16_t codes[GP_MAX_BUTTONS];
+    size_t code_count;
+    gp_mapping mapping;
+} gp_button_profile;
+
+/* Strict WGP-BUTTONS-1 text interchange, no filesystem access.
+ * The caller supplies an explicit profile selected for one controller.
+ * Reject unknown versions, duplicate assignments, invalid identities,
+ * noncanonical numbers and trailing data. */
+bool gp_button_profile_parse(const char *text, size_t size, gp_button_profile *out);
+/* Verify reported address, model, transport and exact button set before
+ * applying. Caller must separately resolve live identity conflicts. */
+bool gp_button_profile_map(const gp_button_profile *profile, const gp_device *device,
+    const gp_snapshot *snapshot, gp_mapped_state *out);
+#endif

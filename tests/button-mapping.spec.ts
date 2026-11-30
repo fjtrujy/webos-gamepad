@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons, MAPPING_KEY } from "../app/src/lib/button-mapping";
+import { assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons, MAPPING_KEY, exportButtonProfile } from "../app/src/lib/button-mapping";
+import { readFileSync } from "node:fs";
 import type { NativeInput } from "../app/src/lib/management";
 import type { InputSnapshot } from "../app/src/lib/input-state";
 
@@ -44,4 +45,12 @@ test("corrupt or conflicting mappings cannot be silently overwritten", () => {
   expect(() => loadMappings(store)).toThrow();
   expect(() => saveMapping(store, key, [])).toThrow();
   expect(store.getItem(MAPPING_KEY)).toBe(corrupt);
+});
+
+test("native profile export matches the exact shared C fixture", () => {
+  const key = mappingKey(input, input.unique, snapshot, [input])!;
+  expect(exportButtonProfile(key, [{action:"East", code:305}, {action:"South", code:304}]))
+    .toBe(readFileSync("native/tests/fixtures/button-profile.txt", "utf8"));
+  expect(() => exportButtonProfile(key, [{action:"East", code:305}, {action:"South", code:305}])).toThrow();
+  expect(() => exportButtonProfile("invalid", [])).toThrow();
 });
