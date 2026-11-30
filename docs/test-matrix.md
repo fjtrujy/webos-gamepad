@@ -375,3 +375,13 @@ driver operations and real TV browser/service execution remain pending.
   four varying stick axes, 10 pressure-associated bytes and varying motion
   tail bytes, no removal or errors. No output/F4 writes. Fresh-connection
   activation necessity and full individual control coverage remain pending.
+
+- Fresh original DS3 USB connection: 90.006 s unattended passive
+  capture and 120.008 s user-confirmed active passive capture both
+  received zero reports. Same instance after single F2 GET_REPORT
+  (18 bytes): 120.006 s capture received 3129 valid 49-byte reports,
+  nine button usages, four varying stick axes, six pressure-associated
+  bytes and changing motion tail bytes, no removal or errors.
+  Reporting began late in capture, then approximately 100 reports/s.
+  No F5/F4/output after reconnect. F2 sufficiency verified for this
+  session; repeatability, exact latency and full coverage unverified.

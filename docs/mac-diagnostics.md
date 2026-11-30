@@ -63,8 +63,13 @@ sequence. The authorized original DS3 tests returned success and 18 bytes
 from F2 and 9 bytes from F5 (`--ds3-usb-f5`). Earlier zero-report captures
 were not confirmed physical actuation tests. A subsequent passive capture
 on the same USB instance received 874 reports and real control changes.
-The necessity of either query is unproven. No output or F4 write was sent;
-do not add further initialization unless active testing demonstrates need.
+The subsequent fresh-connection experiment established a stronger baseline:
+120 seconds with user-confirmed physical button presses yielded zero reports;
+the same connection after a single F2 query yielded 3129 valid reports and
+real control changes. F2 alone was sufficient in that session. Reports began
+late in the capture; exact activation latency is not established. No F5, F4
+or output was sent after reconnect. Do not add further initialization unless
+active testing demonstrates need, and do not assume all clones behave alike.
 
 For the first tested clone, repeated USB enumeration was also visible
 without the probe. Try a known data cable/port and verify stable enumeration

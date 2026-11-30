@@ -249,3 +249,18 @@ No package installed, no changes to TV settings, files or drivers.
 - Physical input is confirmed after F2/F5 reads. Their necessity is
   unproven without a fresh connection and active baseline test. No
   output reports, F4 writes, pairing changes or TV interaction occurred.
+- Fresh USB instance after user unplug/replug (registry ID 0x100048d01):
+  first 90.006-second passive capture was unattended; second 120.008-second
+  passive capture received zero reports despite user-confirmed button
+  presses. Both retained the connection without callback errors.
+- On that same fresh instance, a single F2 GET_REPORT succeeded (18 bytes).
+  The following 120.006-second capture received 3129 reports of 49 bytes,
+  nine distinct button usages changed, four stick axes varied, six
+  pressure-associated bytes changed, and motion-associated bytes varied.
+  Opaque element guard handled 1872 values of 39 bytes. No removals or
+  callback errors. First nonzero progress at approximately 90 seconds;
+  subsequent intervals delivered about 100 reports/s. Exact time of
+  physical actuation and reason for initial delay were not established.
+  F2 alone was sufficient in this tested USB session; no F5, F4 or output
+  report followed reconnect. Do not generalize to all clones or webOS
+  Bluetooth activation; full control ranges and repeatability remain open.

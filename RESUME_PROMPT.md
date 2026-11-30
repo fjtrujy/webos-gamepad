@@ -220,8 +220,13 @@ Earlier zero-report captures lacked confirmed actuation; the user clarified
 no buttons were pressed. Subsequent passive 90.009s capture on same USB
 instance received 874 valid reports, 11 changed button usages, four varying
 stick axes, 10 pressure-associated bytes and varying motion tail bytes.
-No F4/output/host/feedback writes or TV interaction. Next validate fresh
-connection passive baseline, compare pressure/motion and test stable clone
-on webOS. Necessity of activation reads remains unproven.
+No F4/output/host/feedback writes or TV interaction. Fresh USB connection
+baseline: 120s user-confirmed active passive capture yielded zero reports.
+Same instance after single F2 GET_REPORT (18 bytes) yielded 3129 valid
+49-byte reports, nine changed button usages, four varying stick axes,
+six pressure-associated bytes and varying motion tail bytes. No F5/F4/output
+after reconnect. F2 alone sufficient in this session; reports began late,
+exact latency and repeatability unverified. Next compare pressure/motion,
+test stable clone on webOS, and build guarded mapping evidence and fixtures.
 Actually run builds and tests, report exact results and limitations, and ask
 for physical interaction only when specific hardware validation requires it.

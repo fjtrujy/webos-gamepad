@@ -902,5 +902,14 @@ validation remain pending; do not install without explicit approval.
   usages, varying sticks and pressure/motion-associated fields.
 - No further writes needed. Validate fresh-connection passive baseline
   with user actuation before inferring initialization requirements.
+- Fresh-connection baseline completed: user-confirmed button presses
+  during 120-second passive capture produced zero reports. Single F2
+  GET_REPORT on same instance returned 18 bytes; subsequent 120-second
+  capture delivered 3129 reports, nine changed button usages, four varying
+  stick axes and pressure/motion-associated fields. No F5/F4/output after
+  reconnect. F2 alone sufficient for tested session; exact startup latency,
+  full control coverage and repeatability still open. Keep activation
+  diagnostics explicit, avoid unnecessary writes, and do not extrapolate
+  macOS USB behavior to webOS Bluetooth.
 
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.
