@@ -8,6 +8,7 @@
   import { isUsbDs3 } from "./management";
   import { profileAddress } from "./profiles";
   import { isMock, scenario } from "./backend";
+  import {t} from "./localization";
   export let controller: Controller;
   export let player: number | undefined = undefined;
   $: ds3 = controller.native.find(isUsbDs3);
@@ -23,15 +24,15 @@
 <div class="native-card" role="group" aria-label={"Native " + controller.name}>
   <strong>{controller.name}</strong>
   <div class="symbol" aria-hidden="true"><Gamepad /></div>
-  <div>{controller.native.some(d => d.bus === 3) ? "USB" : "Bluetooth"} · Native input present</div>
-  <div>{controller.identity === "session" ? "Session identity only" : "Reported address"}</div>
-  {#if player}<div>Logical player {player}</div>{/if}
+  <div>{controller.native.some(d => d.bus === 3) ? "USB" : "Bluetooth"} · {$t("Native input present")}</div>
+  <div>{$t(controller.identity === "session" ? "Session identity only" : "Reported address")}</div>
+  {#if player}<div>{$t("Logical player")} {player}</div>{/if}
   {#if controller.native.some(d => d.bus === 5)}
-    <div>Bluetooth cache unavailable; bond unknown</div>
+    <div>{$t("Bluetooth cache unavailable; bond unknown")}</div>
   {/if}
-  <button class="focusable" on:click={() => openModal(InputTester, { input: controller.native[0], alternatives: controller.native, calibrationAddress: profileAddress(controller) })}>Test input</button>
-  <button class="focusable" on:click={() => openModal(ControllerCapabilities, { input: controller.native[0] })}>Capabilities</button>
-  {#if ds3}<button class="focusable" on:click={() => openModal(Ds3Inspection, { input: ds3 })}>Inspect USB pairing</button>{/if}
+  <button class="focusable" on:click={() => openModal(InputTester, { input: controller.native[0], alternatives: controller.native, calibrationAddress: profileAddress(controller) })}>{$t("Test input")}</button>
+  <button class="focusable" on:click={() => openModal(ControllerCapabilities, { input: controller.native[0] })}>{$t("Capabilities")}</button>
+  {#if ds3}<button class="focusable" on:click={() => openModal(Ds3Inspection, { input: ds3 })}>{$t("Inspect USB pairing")}</button>{/if}
   {#if isMock && ["ds3-inactive", "ds3-activation-error", "ds3-no-input"].includes(scenario)}
     <button class="focusable" on:click={activationDemo}>Simulate DS3 activation</button>
   {/if}

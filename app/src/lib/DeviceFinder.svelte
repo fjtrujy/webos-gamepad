@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {t} from "./localization";
   import { onMount, onDestroy } from "svelte";
   import { closeModal } from "svelte-modals";
   import { Subject, type Subscription } from "rxjs";
@@ -233,13 +234,11 @@
 <div class="modal focusableArea">
   {#if step === Step.Find}
     <div class="content">
-      <h1>Pick a new device to sync with</h1>
+      <h1>{ $t("Pick a new device to sync with") }</h1>
       <em
-        >Ensure your device is in pairing mode to be discoverable by this tool,
-        then select it in this list. <br /> <br />Devices that you have already
-        paired with this TV can be found in the previous screen</em
+        >{ $t("Ensure your device is in pairing mode to be discoverable by this tool, then select it in this list.") } <br /> <br />{ $t("Devices that you have already paired with this TV can be found in the previous screen") }</em
       >
-      <p>For DualShock 3, connect a USB data cable first and use Inspect USB pairing on its dashboard card. Standard Bluetooth controllers should be put in their own pairing mode. USB-only controllers cannot be discovered by Bluetooth.</p>
+      <p>{ $t("For DualShock 3, connect a USB data cable first and use Inspect USB pairing on its dashboard card. Standard Bluetooth controllers should be put in their own pairing mode. USB-only controllers cannot be discovered by Bluetooth.") }</p>
       {#if error}<p role="alert">{error}</p>{/if}
     </div>
     <div class="action">
@@ -251,11 +250,7 @@
         disabled={isSearching || stopping}
         tabindex="0"
       >
-        {#if isSearching}
-          Searching
-        {:else}
-          Relaunch search
-        {/if}
+        {$t(isSearching ? "Searching" : "Relaunch search")}
       </button>
 
       <ul>
@@ -263,90 +258,90 @@
           <li><button class="focusable" on:click={() => pair(pairable)}>{pairable.name}</button></li>
         {/each}
       </ul>
-      <button class="focusable" on:click={exit}>Back to devices</button>
+      <button class="focusable" on:click={exit}>{ $t("Back to devices") }</button>
     </div>
   {/if}
 
   {#if step === Step.DisplayCode || step === Step.ConfirmCode}
     <div class="content">
-      <h1>Pairing {targetDevice.name}</h1>
-      <em>{step === Step.ConfirmCode ? "Confirm that both devices show this code" : "Enter this code on the controller"}</em>
+      <h1>{ $t("Pairing") } {targetDevice.name}</h1>
+      <em>{$t(step === Step.ConfirmCode ? "Confirm that both devices show this code" : "Enter this code on the controller")}</em>
       <p class="pairing-code">{code}</p>
     </div>
     <div class="action">
       {#if step === Step.ConfirmCode}
-        <button class="focusable" on:click={() => confirm(true)}>Confirm</button>
-        <button class="focusable" on:click={() => confirm(false)}>Reject</button>
+        <button class="focusable" on:click={() => confirm(true)}>{ $t("Confirm") }</button>
+        <button class="focusable" on:click={() => confirm(false)}>{ $t("Reject") }</button>
       {/if}
-      <button class="focusable" on:click={newSync}>Cancel</button>
+      <button class="focusable" on:click={newSync}>{ $t("Cancel") }</button>
     </div>
   {/if}
 
   {#if step === Step.WaitingOn}
     <div class="content">
-      <h1>Pairing {targetDevice.name}</h1>
-      <em>Waiting<span class="dotdotdot" /></em>
+      <h1>{ $t("Pairing") } {targetDevice.name}</h1>
+      <em>{ $t("Waiting") }<span class="dotdotdot" /></em>
     </div>
 
     <div class="action">
-      <button class="focusable" on:click={newSync} tabindex="0">Cancel</button>
+      <button class="focusable" on:click={newSync} tabindex="0">{ $t("Cancel") }</button>
     </div>
   {/if}
 
   {#if step === Step.EnterPin || step === Step.EnterPasskey}
     <div class="content">
-      <h1>Pairing {targetDevice.name}</h1>
-      <em>{step === Step.EnterPin ? "Enter the controller PIN" : "Enter the six-digit passkey"}</em>
-      <input class="focusable pairing-code" aria-label="Pairing code" type="text"
+      <h1>{ $t("Pairing") } {targetDevice.name}</h1>
+      <em>{$t(step === Step.EnterPin ? "Enter the controller PIN" : "Enter the six-digit passkey")}</em>
+      <input class="focusable pairing-code" aria-label={$t("Pairing code")} type="text"
         maxlength={step === Step.EnterPin ? 16 : 6} bind:value={entered} autocomplete="off" />
-      <p>Use the keypad or a keyboard. Codes are not stored.</p>
+      <p>{ $t("Use the keypad or a keyboard. Codes are not stored.") }</p>
     </div>
     <div class="action keypad">
       <div class="digits">
         {#each ["1","2","3","4","5","6","7","8","9","0"] as digit}
-          <button class="focusable" aria-label={"Digit " + digit} on:click={() => {
+          <button class="focusable" aria-label={$t("Digit") + " " + digit} on:click={() => {
             if (entered.length < (step === Step.EnterPin ? 16 : 6)) entered += digit;
           }}>{digit}</button>
         {/each}
       </div>
-      <button class="focusable" on:click={() => entered = entered.slice(0, -1)}>Delete digit</button>
+      <button class="focusable" on:click={() => entered = entered.slice(0, -1)}>{ $t("Delete digit") }</button>
       <button class="focusable" aria-disabled={!(step === Step.EnterPin ? validPin(entered) : validPasskey(entered))}
-        on:click={submitCode}>Submit code</button>
-      <button class="focusable" on:click={newSync}>Cancel</button>
+        on:click={submitCode}>{ $t("Submit code") }</button>
+      <button class="focusable" on:click={newSync}>{ $t("Cancel") }</button>
     </div>
   {/if}
 
   {#if step === Step.Error}
     <div class="content">
-      <h1>Could not pair {targetDevice.name}</h1>
-      <em>Got an error while trying to pair your device</em>
+      <h1>{ $t("Could not pair") } {targetDevice.name}</h1>
+      <em>{ $t("Got an error while trying to pair your device") }</em>
 
       <pre class="error">{error}</pre>
     </div>
 
     <div class="action">
-      <button on:click={retry} class="focusable" tabindex="0">Retry</button>
+      <button on:click={retry} class="focusable" tabindex="0">{ $t("Retry") }</button>
       <button on:click={newSync} class="focusable" tabindex="0"
-        >Sync a new device</button
+        >{ $t("Sync a new device") }</button
       >
       <button on:click={exit} class="focusable" tabindex="0"
-        >Back to devices</button
+        >{ $t("Back to devices") }</button
       >
     </div>
   {/if}
 
   {#if step === Step.Success}
     <div class="content">
-      <h1>Successfully paired {targetDevice.name}!</h1>
-      <em>Bluetooth pairing and HID connection requested. Actual controller input has not been verified.</em>
+      <h1>{ $t("Successfully paired") } {targetDevice.name}!</h1>
+      <em>{ $t("Bluetooth pairing and HID connection requested. Actual controller input has not been verified.") }</em>
     </div>
 
     <div class="action">
       <button on:click={exit} class="focusable" tabindex="0"
-        >Back to devices</button
+        >{ $t("Back to devices") }</button
       >
       <button on:click={newSync} class="focusable" tabindex="0"
-        >Sync a new device</button
+        >{ $t("Sync a new device") }</button
       >
     </div>
   {/if}

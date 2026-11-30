@@ -11,6 +11,7 @@
   import InputTester from "./InputTester.svelte";
   import Ds3Inspection from "./Ds3Inspection.svelte";
   import ControllerCapabilities from "./ControllerCapabilities.svelte";
+  import {t} from "./localization";
 
   export let device: Device;
   export let nativeInputs: NativeInput[] = [];
@@ -88,7 +89,7 @@
   tabindex={showMenu ? -1 : 0}
   on:focusout={focusOut}
   role="group"
-  aria-label={device ? device.name + " " + device.address : "Add controller"}
+  aria-label={device ? device.name + " " + device.address : $t("Add controller")}
   on:click={(event) => (!device ? pairNewDevice() : toggleMenu(event))}
   bind:this={card}
 >
@@ -101,16 +102,16 @@
     </div>
 
     <div class="details">
-      {statusKnown && status.connected ? "Bluetooth connected" : device.paired ? "Paired" : "Not paired"}
-      {#if !statusKnown}<div>HID status unavailable</div>{/if}
-      {#if nativeInputs.length}<div>Native input present</div>{/if}
-      {#if player}<div>Logical player {player}</div>{/if}
+      {$t(statusKnown && status.connected ? "Bluetooth connected" : device.paired ? "Paired" : "Not paired")}
+      {#if !statusKnown}<div>{$t("HID status unavailable")}</div>{/if}
+      {#if nativeInputs.length}<div>{$t("Native input present")}</div>{/if}
+      {#if player}<div>{$t("Logical player")} {player}</div>{/if}
     </div>
   {:else}
     <div class="add">
       <PlusThick />
     </div>
-    <span>Add controller</span>
+    <span>{$t("Add controller")}</span>
   {/if}
 
   {#if showMenu}
@@ -122,18 +123,18 @@
         aria-disabled={busy || status.connecting || !statusKnown}
         bind:this={menu}
       >
-        {busy || status.connecting
+        {$t(busy || status.connecting
           ? "Working"
           : status.connected
           ? "Disconnect"
-          : "Connect"}
+          : "Connect")}
         {#if status.connecting}<span />{/if}
       </button>
 
-      <button tabindex="0" class="focusable" on:click={unpair} aria-disabled={busy}>Unpair</button>
-      {#if nativeInputs.length}<button class="focusable" on:click={testInput}>Test input</button>{/if}
-      {#if nativeInputs.length}<button class="focusable" on:click={event => { event.stopPropagation(); openModal(ControllerCapabilities, { input: nativeInputs[0] }); }}>Capabilities</button>{/if}
-      {#if ds3}<button class="focusable" on:click={event => { event.stopPropagation(); openModal(Ds3Inspection, { input: ds3 }); }}>Inspect USB pairing</button>{/if}
+      <button tabindex="0" class="focusable" on:click={unpair} aria-disabled={busy}>{$t("Unpair")}</button>
+      {#if nativeInputs.length}<button class="focusable" on:click={testInput}>{$t("Test input")}</button>{/if}
+      {#if nativeInputs.length}<button class="focusable" on:click={event => { event.stopPropagation(); openModal(ControllerCapabilities, { input: nativeInputs[0] }); }}>{$t("Capabilities")}</button>{/if}
+      {#if ds3}<button class="focusable" on:click={event => { event.stopPropagation(); openModal(Ds3Inspection, { input: ds3 }); }}>{$t("Inspect USB pairing")}</button>{/if}
     </div>
   {/if}
 </div>

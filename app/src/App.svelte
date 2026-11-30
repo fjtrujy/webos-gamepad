@@ -13,6 +13,7 @@
   import MultiplayerTester from "./lib/MultiplayerTester.svelte";
   import ConfigurationBackup from "./lib/ConfigurationBackup.svelte";
   import DiagnosticReport from "./lib/DiagnosticReport.svelte";
+  import {language,t,loadLanguage,saveLanguage} from "./lib/localization";
   import { emptyProfiles, loadProfiles, storeProfiles, playerSlot, profileAddress, type Profiles } from "./lib/profiles";
   import { onMount, tick } from "svelte";
   import type { Subscription } from "rxjs";
@@ -33,6 +34,12 @@
   let profiles = emptyProfiles();
   let profileError = "";
   let profileLoadFailed = false;
+  let languageError="";
+  function changeLanguage(){
+    const next=$language==="en"?"es":"en";
+    try{saveLanguage(window.localStorage,next);language.set(next);document.documentElement.lang=next;languageError="";}
+    catch(_){languageError="Language preference could not be saved / No se pudo guardar el idioma.";}
+  }
   function reloadProfiles(){
     try{profiles=loadProfiles(window.localStorage);profileLoadFailed=false;profileError="";}
     catch(failure){profiles=emptyProfiles();profileLoadFailed=true;profileError=errorMessage(failure);}
@@ -94,6 +101,8 @@
 
   onMount(() => {
     alive = true;
+    language.set(loadLanguage(window.localStorage));
+    document.documentElement.lang=$language;
     reloadProfiles();
     const navigation = new RemoteNavigation(() => isModalShowing ?
       Array.from(modalArea.querySelectorAll<HTMLElement>(".focusableArea")).pop() : dashboard);
@@ -152,16 +161,18 @@
 
 <main bind:this={dashboard} class:focusableArea={!isModalShowing} aria-hidden={isModalShowing ? "true" : undefined}>
   <div class="top">
-    <h1>Gamepad Manager</h1>
+    <h1>{$t("Gamepad Manager")}</h1>
+    {#if $language==="es"}<p>Traducción parcial: algunas pantallas avanzadas y mensajes del sistema siguen en inglés.</p>{/if}
     {#if isMock}<p>Simulation mode: {scenario} (no TV connection)</p>{/if}
     {#if error}
       <p role="alert">{error}</p>
-      <button class="focusable" on:click={subscribeDevices}>Retry</button>
+      <button class="focusable" on:click={subscribeDevices}>{$t("Retry")}</button>
     {:else if controllers.length === 0}
-      <p>No known gamepads. Select Add controller to discover one.</p>
+      <p>{$t("No known gamepads. Select Add controller to discover one.")}</p>
     {/if}
-    {#if nativeError}<p>Native inventory: {nativeError}</p>{/if}
-    {#if profileError}<p>Player profiles: {profileError}</p>{/if}
+    {#if nativeError}<p>{$t("Native inventory")}: {nativeError}</p>{/if}
+    {#if profileError}<p>{$t("Player profiles")}: {profileError}</p>{/if}
+    {#if languageError}<p role="alert">{languageError}</p>{/if}
   </div>
   <div class="middle">
     <DeviceCard device={null} />
@@ -174,15 +185,16 @@
     {/each}
   </div>
   <div class="bottom">
-    <button class="focusable" on:click={() => openModal(NativeInventory)}>Native input inventory</button>
-    <button class="focusable" on:click={() => openModal(MultiplayerTester,{profiles})}>Four-player tester</button>
-    <button class="focusable" on:click={() => openModal(ConfigurationBackup,{restored:reloadProfiles})}>Configuration backup</button>
-    <button class="focusable" on:click={() => openModal(DiagnosticReport)}>Diagnostic report</button>
+    <button class="focusable" on:click={() => openModal(NativeInventory)}>{$t("Native input inventory")}</button>
+    <button class="focusable" on:click={() => openModal(MultiplayerTester,{profiles})}>{$t("Four-player tester")}</button>
+    <button class="focusable" on:click={() => openModal(ConfigurationBackup,{restored:reloadProfiles})}>{$t("Configuration backup")}</button>
+    <button class="focusable" on:click={() => openModal(DiagnosticReport)}>{$t("Diagnostic report")}</button>
     {#if isMock}<button class="focusable" on:click={reconnectDemo}>Simulate reconnect policy</button>{/if}
     {#if isMock}<button class="focusable" on:click={feedbackDemo}>Simulate controller feedback</button>{/if}
     {#if isMock}<button class="focusable" on:click={ds3PairingDemo}>Simulate DS3 host transaction</button>{/if}
     <button class="focusable" on:click={() => openModal(PlayerProfiles, { controllers, profiles, save: saveProfiles,
-      loadFailed: profileLoadFailed, reset: resetProfiles })}>Player profiles</button>
+      loadFailed: profileLoadFailed, reset: resetProfiles })}>{$t("Player profiles")}</button>
+    <button class="focusable" on:click={changeLanguage}>{$language==="en"?"Español":"English"}</button>
   </div>
 </main>
 

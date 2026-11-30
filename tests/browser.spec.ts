@@ -590,3 +590,23 @@ test("suggested standard mapping requires explicit preview and save",async({page
   await page.reload();await open();
   await expect(mapping.getByRole("button",{name:"South · 304"})).toBeVisible();
 });
+
+test("Spanish dashboard, pairing and player reservations persist across reload",async({page})=>{
+  await page.goto("/?scenario=four");
+  await page.getByRole("button",{name:"Español",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Gestor de mandos"})).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang","es");
+  await expect(page.getByRole("group",{name:"Añadir mando"})).toBeVisible();
+  await page.getByRole("button",{name:"Perfiles de jugador"}).click();
+  const profiles=page.getByRole("region",{name:"Perfiles de jugador"});
+  await expect(profiles.getByRole("group",{name:"Jugador 1"})).toContainText("Disponible");
+  await profiles.getByRole("button",{name:"Volver a los dispositivos"}).click();
+  await page.getByRole("group",{name:"Añadir mando"}).click();
+  await expect(page.getByRole("heading",{name:"Selecciona un dispositivo para emparejar"})).toBeVisible();
+  await page.getByRole("button",{name:"Volver a los dispositivos"}).click();
+  await page.reload();
+  await expect(page.getByRole("heading",{name:"Gestor de mandos"})).toBeVisible();
+  await page.getByRole("button",{name:"English",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Gamepad Manager"})).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang","en");
+});

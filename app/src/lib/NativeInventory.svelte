@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {t} from "./localization";
   import { onMount, onDestroy } from "svelte";
   import { closeModal } from "svelte-modals";
   import { manager } from "./backend";
@@ -35,24 +36,24 @@
   onDestroy(() => { alive = false; });
 </script>
 
-<section class="inventory-modal focusableArea" aria-label="Native input inventory">
+<section class="inventory-modal focusableArea" aria-label={$t("Native input inventory")}>
   <div class="heading">
-    <h1>Native input inventory</h1>
-    <p>USB and Bluetooth gamepad candidates reported by Linux. These entries may also appear in the Bluetooth dashboard; input and activation are not yet verified.</p>
-    <button class="focusable" aria-disabled={busy} on:click={refresh}>{busy ? "Refreshing" : "Refresh"}</button>
-    <button class="focusable" on:click={exit}>Back to devices</button>
+    <h1>{ $t("Native input inventory") }</h1>
+    <p>{ $t("USB and Bluetooth gamepad candidates reported by Linux. These entries may also appear in the Bluetooth dashboard; input and activation are not yet verified.") }</p>
+    <button class="focusable" aria-disabled={busy} on:click={refresh}>{$t(busy ? "Refreshing" : "Refresh")}</button>
+    <button class="focusable" on:click={exit}>{ $t("Back to devices") }</button>
   </div>
   {#if error}
     <p role="alert">{error}</p>
   {:else if !busy && devices.length === 0}
-    <p>No native gamepad candidates found.</p>
+    <p>{ $t("No native gamepad candidates found.") }</p>
   {:else}
     <ul>
       {#each devices as device}
         <li>
-          <strong>{device.name || "Unnamed controller"}</strong>
+          <strong>{device.name || $t("Unnamed controller")}</strong>
           <span>{device.bus === 3 ? "USB" : "Bluetooth"} | {hex(device.vendor)}:{hex(device.product)}</span>
-          <span>Reported family: {controllerFamily(device).label}</span>
+          <span>{ $t("Reported family") }: {controllerFamily(device).label}</span>
           <span>{controllerFamily(device).guidance}</span>
           <span>{device.event}{device.joystick ? " / " + device.joystick : ""}</span>
         </li>

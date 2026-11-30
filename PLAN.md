@@ -741,4 +741,16 @@ validation remain pending; do not install without explicit approval.
   persistence remain required. Generic/legacy layouts are not inferred.
 - 73 contracts, focused browser preview/save regression and typecheck pass.
 
+### Offline localization phase 1
+
+- Typed English/Spanish message catalog and explicit persistent
+  language selector, English fallback, HTML language metadata.
+- Dashboard, controller cards, pairing wizard, player reservations
+  and native inventory labels translated. Advanced screens,
+  controller-family guidance and raw system errors remain English;
+  dashboard explicitly indicates partial translation.
+- Language preference is separate from four-category configuration
+  backups; interchange records and diagnostics remain language-neutral.
+- 74 contracts, four focused browser regressions and typecheck pass.
+
 Record progress here after each milestone, including failures and their causes, and keep the new chat handoff synchronized when the baseline changes.
