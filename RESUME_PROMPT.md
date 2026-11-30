@@ -235,5 +235,12 @@ input decoder and synthetic regression tests added; macOS diagnostic
 aggregates candidate masks and first-report timing. F2 side effects now
 disclosed in USB inspection. Verify actual control associations, live
 app/LS2 permissions and clone compatibility before production activation.
+User identifies the second clone as the same controller on Mac and TV.
+TV raw USB descriptors show 045e:028e revision 0110, Sony / Controller,
+ff/5d/01 interface (xpad). Moving it back to Mac reproduced 054c:0268
+revision 0100, Sony / PS3 Controller, HID 03/00/00; TV port empty.
+Mode-selection mechanism unknown. Next repeat TV enumeration, then test
+input with user coordination; do not override the driver or send mode
+switching commands without explicit approval.
 Actually run builds and tests, report exact results and limitations, and ask
 for physical interaction only when specific hardware validation requires it.

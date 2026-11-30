@@ -306,3 +306,12 @@ No package installed, no changes to TV settings, files or drivers.
   recording USB descriptors before any diagnostic activation. No inferred
   host identity correlation, driver overrides, feature writes, mode
   switching commands or new input test were performed in this check.
+- Controlled move back to the Mac, with the original controller removed:
+  new USB instance 0x10004977b at port 02100000, 054c:0268 revision
+  0100, Sony / PS3 Controller, device class 00/00/00 and interface
+  03/00/00 (HID). Its report descriptor advertises joystick application,
+  19 button usages, four stick axes and report ID 1. TV port 3-1 was
+  simultaneously empty. No explicit diagnostic activation sent. This
+  corroborates the user's same-controller identification and the distinct
+  USB modes, but not how firmware selects a mode. Repeat TV connection
+  and record enumeration before testing input or exploring a mode switch.
