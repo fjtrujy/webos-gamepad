@@ -1502,3 +1502,9 @@ Record progress here after each milestone, including failures and their causes, 
 - Follow-up remote input capture blocked by execution safety check. Do
   not retry or bypass it. Need normal UI/RetroArch physical acceptance;
   successful control transfer is not proof of restored reporting.
+
+- Isolated F2 followed by PS did not restore RetroArch menu control (user
+  confirmed). Need independent manager input-tester result; post-query raw
+  traffic remains unknown. Compare exact LG vendor USB initialization and
+  upstream F5/conditional output/first-input handling before proposing
+  another hardware operation. No automatic repeat of F2.

@@ -222,3 +222,15 @@ safety check and was not retried. Post-query physical input is therefore
 unverified. The next acceptance step is normal controller use in the TV
 application or RetroArch, without reconnecting the USB cable. The precise
 cause of intermittent initialization and repeatability remain unresolved.
+
+Follow-up: the user pressed PS after the isolated F2 query and confirmed
+that RetroArch's menu still did not respond. F2 alone is therefore not a
+verified recovery on this TV. No post-query raw input trace is available;
+RetroArch failure does not by itself establish whether Linux input resumed.
+An independent Gamepad Manager input-tester check is needed before more
+initialization experiments. Upstream hid-sony source documents a second F5
+GET_REPORT and a conditional output step for compatible controllers, plus
+initial output deferral until first USB input in newer versions. Reference:
+https://kernel.googlesource.com/pub/scm/linux/kernel/git/torvalds/linux.git/+/bbf992775faa66d6c94097c2be9a0d254681a419/drivers/hid/hid-sony.c
+This is not the verified LG vendor source. Do not replay the output step,
+change pairing or assume clone-specific behavior applies to the original.
