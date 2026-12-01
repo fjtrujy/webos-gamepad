@@ -29,3 +29,34 @@ test("loss, terminal disconnect and invalid histories never retain a ready snaps
   poll=updateCapturePoll(poll,[{...row,status:"disconnected",lost:1,state:null}]);
   expect(()=>updateCapturePoll(poll,[{...row,lost:1}])).toThrow();
 });
+test("capture history rejects impossible counts, slot changes and unaccounted button edges",()=>{
+  const poll=updateCapturePoll(initialCapturePoll(),[row]);
+  const pressed={buttons:[{code:304,pressed:true}],axes:[]};
+  for(const candidate of [
+    {...row,slot:2}, {...row,frames:5,changedFrames:4},
+    {...row,frames:5,changedFrames:3,buttonTransitions:4},
+    {...row,frames:5,changedFrames:3,buttonTransitions:3},
+    {...row,frames:5,changedFrames:3,state:pressed},
+    {...row,status:"lost" as const,state:null},
+    {...row,saturated:true}
+  ])expect(()=>updateCapturePoll(poll,[candidate])).toThrow();
+  expect(()=>updateCapturePoll(poll,[])).toThrow();
+  expect(()=>updateCapturePoll(poll,[row,row])).toThrow();
+  expect(updateCapturePoll(poll,[{...row,frames:5,changedFrames:3,buttonTransitions:3,state:pressed}]).readings[0].state).toEqual(pressed);
+  const lost=updateCapturePoll(poll,[{...row,status:"lost",lost:1,state:null}]);
+  expect(()=>updateCapturePoll(lost,[{...row,lost:1,state:{buttons:[{code:305,pressed:false}],axes:[]}}])).toThrow();
+  expect(updateCapturePoll(lost,[{...row,lost:1,state:pressed}]).readings[0].state).toEqual(pressed);
+  const gone=updateCapturePoll(lost,[{...row,status:"disconnected",lost:1,state:null}]);
+  expect(()=>updateCapturePoll(gone,[{...row,status:"disconnected",lost:1,frames:5,state:null}])).toThrow();
+});
+test("a saturated loss counter does not exempt other counters from validation",()=>{
+  const max=0xffffffff;
+  const saturated={...row,saturated:true,lost:max};
+  const poll=updateCapturePoll(initialCapturePoll(),[saturated]);
+  expect(()=>updateCapturePoll(poll,[{...saturated,changedFrames:3}])).toThrow();
+  expect(()=>updateCapturePoll(poll,[{...saturated,saturated:false}])).toThrow();
+  const next=updateCapturePoll(poll,[{...saturated,status:"lost",state:null}]);
+  expect(next.readings[0].state).toBeUndefined();
+  const full=updateCapturePoll(initialCapturePoll(),[{...row,frames:max,changedFrames:max,buttonTransitions:max,saturated:true}]);
+  expect(updateCapturePoll(full,[{...row,frames:max,changedFrames:max,buttonTransitions:max,saturated:true,state:{buttons:[{code:304,pressed:true}],axes:[]}}]).readings[0].state?.buttons[0].pressed).toBe(true);
+});

@@ -254,9 +254,13 @@ and normalizes all inventory rows and button/axis snapshot fields at
 the boundary (including fixed observations) using the same ordered
 code/range rules as capture. Unsolicited helper fields are discarded.
 
-Persistent capture service history: validate monotonic counters and deltas,
-unchanged capability schema (including after loss), terminal disconnection,
-and state changes accounted for by changed frames or a new loss baseline.
+Persistent capture history is validated by the same portable module in
+the service and UI: exact slot set, monotonic counters and deltas bounded
+by the actual known button count, unchanged capability schema (including
+after loss), terminal disconnection, and state changes accounted for by
+changed frames or a new loss baseline. Without intervening loss, the
+parity of button transitions must match the net button state difference.
+Saturation relaxes only the checks dependent on the saturated counter.
 Keep previous validated state only for verification, never replay it as a
 new response. Transport failure or malformed history disables further
 reads/lease renewals; retain token only for explicit stop. A native GONE

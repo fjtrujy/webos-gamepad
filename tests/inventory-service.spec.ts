@@ -509,7 +509,7 @@ test("capture history rejects regressions, invalid state changes and terminal re
     else done(null,JSON.stringify({returnValue:true}));
   });
   const start=async()=>{expect(await request("capture/start",{players})).toEqual({returnValue:true,session});reply={returnValue:true,players:[row]};expect(await request("capture/read",{session})).toMatchObject({returnValue:true});};
-  for(const changed of [{frames:19},{changedFrames:4,frames:21},{buttonTransitions:3},{status:"lost",state:null},{state:{...state,buttons:[{code:304,pressed:true}]}},{state:{...state,axes:[{...state.axes[0],maximum:2}]}}]){
+  for(const changed of [{frames:19},{changedFrames:4,frames:21},{buttonTransitions:3},{status:"lost",state:null},{state:{...state,buttons:[{code:304,pressed:true}]}},{state:{...state,axes:[{...state.axes[0],maximum:2}]}},{saturated:true},{frames:21,changedFrames:3,buttonTransitions:4},{frames:21,changedFrames:3,buttonTransitions:3}]){
     await start();reply={returnValue:true,players:[{...row,...changed}]};
     expect(await request("capture/read",{session})).toMatchObject({errorCode:4});
     const before=reads;expect(await request("capture/read",{session})).toMatchObject({errorCode:12});expect(reads).toBe(before);

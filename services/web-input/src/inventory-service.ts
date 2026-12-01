@@ -1,4 +1,5 @@
 import {parseAuxiliaryObservation} from "./auxiliary-observation";
+import {nextCaptureHistory,validCaptureCounts,type CaptureHistory} from "./capture-history";
 // Keep this module compatible with the legacy TV Node runtime.
 export interface InventoryMessage {
   sender?: string;
@@ -73,7 +74,6 @@ function cleanInventory(value:unknown):Record<string,unknown>[]|undefined{
 }
 type CleanState={returnValue:true;buttons:{code:number;pressed:boolean}[];axes:{code:number;value:number;minimum:number;maximum:number;flat:number}[]};
 type CapturePlayer={slot:number;status:string;frames:number;changedFrames:number;buttonTransitions:number;lost:number;saturated:boolean;state:CleanState|null};
-type CaptureHistory={last:CapturePlayer;baseline:CleanState|null};
 function cleanState(value:unknown,compact=false):CleanState|undefined{
   if(!value||typeof value!=="object"||Array.isArray(value))return;
   const s=value as Record<string,unknown>;
@@ -105,38 +105,11 @@ function capturePlayers(value:unknown,slots:number[],compact=false):CapturePlaye
       !u32(p.buttonTransitions)||!u32(p.lost)||p.changedFrames>p.frames||p.buttonTransitions>p.changedFrames*36||typeof p.saturated!=="boolean"||(p.status==="lost"&&!p.lost))return;
     const state=p.status==="ready"?cleanState(p.state,compact):null;
     if(p.status==="ready"?!state:p.state!==null)return;
-    seen.push(p.slot);clean.push({slot:p.slot,status:p.status,frames:p.frames,changedFrames:p.changedFrames,buttonTransitions:p.buttonTransitions,lost:p.lost,saturated:p.saturated,state:state||null});
+    const row={slot:p.slot,status:p.status,frames:p.frames,changedFrames:p.changedFrames,buttonTransitions:p.buttonTransitions,lost:p.lost,saturated:p.saturated,state:state||null};
+    if(!validCaptureCounts(row))return;
+    seen.push(p.slot);clean.push(row);
   }
   return clean;
-}
-
-// Keep only the last validated counters and last ready schema for this
-// session. Never reconstruct or return a cached native response.
-function nextCaptureHistory(previous:CaptureHistory[],players:CapturePlayer[]):CaptureHistory[]{
-  return players.map(row=>{
-    const old=previous.filter(h=>h.last.slot===row.slot)[0];
-    if(old){
-      const p=old.last;
-      if(row.frames<p.frames||row.changedFrames<p.changedFrames||row.buttonTransitions<p.buttonTransitions||row.lost<p.lost||
-         (p.saturated&&!row.saturated)||(p.status==="disconnected"&&(row.status!=="disconnected"||row.frames!==p.frames||
-          row.changedFrames!==p.changedFrames||row.buttonTransitions!==p.buttonTransitions||row.lost!==p.lost||row.saturated!==p.saturated)))
-        throw Error("Invalid capture history");
-      if(!row.saturated&&(row.changedFrames-p.changedFrames>row.frames-p.frames||
-         row.buttonTransitions-p.buttonTransitions>(row.changedFrames-p.changedFrames)*36||
-         (p.status==="ready"&&row.status==="lost"&&row.lost===p.lost)))throw Error("Invalid capture counter deltas");
-      if(old.baseline&&row.state){
-        const a=old.baseline,b=row.state;
-        if(a.buttons.length!==b.buttons.length||a.axes.length!==b.axes.length||
-           a.buttons.some((v,i)=>v.code!==b.buttons[i].code)||
-           a.axes.some((v,i)=>{const n=b.axes[i];return v.code!==n.code||v.minimum!==n.minimum||v.maximum!==n.maximum||v.flat!==n.flat;}))
-          throw Error("Capture capabilities changed");
-        if(p.status==="ready"&&!row.saturated&&row.changedFrames===p.changedFrames&&row.lost===p.lost&&
-           (a.buttons.some((v,i)=>v.pressed!==b.buttons[i].pressed)||a.axes.some((v,i)=>v.value!==b.axes[i].value)))
-          throw Error("Unaccounted capture state change");
-      }
-    }
-    return {last:row,baseline:row.state||(old?old.baseline:null)};
-  });
 }
 
 function snapshotArgs(payload: Record<string, unknown> | undefined): string[] | undefined {

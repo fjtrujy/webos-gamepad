@@ -1,4 +1,5 @@
 import {parseAuxiliaryObservation,type AuxiliaryKind,type AuxiliaryObservation} from "../../../services/web-input/src/auxiliary-observation";
+import {validCaptureCounts} from "../../../services/web-input/src/capture-history";
 import {parsePilotResponse,type PilotRequest,type PilotResponse} from "./pilot-simulation";
 import { Observable, firstValueFrom, map, take, takeUntil, takeWhile, timer, timeout } from "rxjs";
 import type { Device } from "./interfaces/bluetooth-device.interface";
@@ -59,6 +60,7 @@ export function parseCapture(value:unknown,slots:number[]):CaptureReading[]{
     if(!p||slots.indexOf(p.slot)<0||seen.has(p.slot)||!["ready","lost","disconnected"].includes(p.status)||
       !counter(p.frames)||!counter(p.changedFrames)||p.changedFrames>p.frames||!counter(p.buttonTransitions)||p.buttonTransitions>p.changedFrames*36||
       !counter(p.lost)||typeof p.saturated!=="boolean"||(p.status==="ready"?!validSnapshot(p.state):p.state!==null))throw Error("Invalid capture response");
+    if(!validCaptureCounts(p))throw Error("Invalid capture counters");
     seen.add(p.slot);
     return {slot:p.slot,status:p.status,frames:p.frames,changedFrames:p.changedFrames,buttonTransitions:p.buttonTransitions,lost:p.lost,saturated:p.saturated,
       state:p.state?{buttons:p.state.buttons,axes:p.state.axes}:null};

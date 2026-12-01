@@ -1295,3 +1295,9 @@ Record progress here after each milestone, including failures and their causes, 
   Regression coverage includes oversized primary counts in persistent
   capture and invalid auxiliary schemas. Mac 46/46 and Linux ARM64
   ASan/UBSan 54/54 pass.
+
+- [x] Share persistent capture history validation between service and
+  app: exact slot set, actual button-count bounds, edge parity, terminal
+  counter immutability and per-counter saturation handling. Retain the
+  validation schema across loss without exposing stale input state.
+  123 contract tests, Svelte check, both builds and browser capture tests pass.
