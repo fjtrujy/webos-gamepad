@@ -28,16 +28,38 @@ test("rejects caller-supplied paths, arguments and subscriptions", async () => {
   expect(calls).toBe(0);
 });
 
-test("bounds concurrency and releases the operation after failure", async () => {
-  let complete: (error: Error | null, output: string) => void;
-  const { request } = setup(done => { complete = done; });
+test("shares a bounded in-flight inventory and releases it after failure", async () => {
+  let complete!: (error: Error | null, output: string) => void;
+  let calls=0;
+  const { request } = setup(done => { calls++;complete = done; });
   const first = request("input/list");
+  const shared=Array.from({length:7},()=>request("input/list",{subscribe:false}));
+  expect(calls).toBe(1);
   expect(await request("input/list")).toMatchObject({ errorCode: 2 });
+  expect(await request("input/list",{},false,"other.app")).toMatchObject({errorCode:6});
+  expect(await request("input/list",{},true)).toMatchObject({errorCode:1});
+  expect(await request("broker/status")).toMatchObject({errorCode:2});
   complete(new Error("helper unavailable"), "");
-  expect(await first).toMatchObject({ errorCode: 3 });
+  for(const response of await Promise.all([first,...shared]))expect(response).toMatchObject({ errorCode: 3 });
   const retry = request("input/list");
+  expect(calls).toBe(2);
   complete(null, '{"returnValue":true,"devices":[]}');
   expect(await retry).toMatchObject({ returnValue: true });
+});
+
+test("shared inventory returns one fresh result to all authorized callers even after cancellation",async()=>{
+  let complete!:(error:Error|null,output:string)=>void,calls=0;
+  const {handlers,request}=setup(done=>{calls++;complete=done;});
+  handlers["input/list"]({sender:"com.fjtrujy.webosgamepad",payload:{},respond:()=>{throw Error("cancelled");}});
+  const a=request("input/list"),b=request("input/list");
+  expect(calls).toBe(1);
+  complete(null,'{"returnValue":true,"devices":[]}');
+  expect(await a).toEqual({returnValue:true,devices:[]});
+  expect(await b).toEqual({returnValue:true,devices:[]});
+  complete(null,'{"returnValue":true,"devices":[{}]}');
+  const next=request("input/list");expect(calls).toBe(2);
+  complete(null,'{"returnValue":true,"devices":[]}');
+  expect(await next).toEqual({returnValue:true,devices:[]});
 });
 
 test("rejects malformed, oversized and failed native results", async () => {
@@ -447,4 +469,25 @@ test("auxiliary metadata is positive-only, bounded and scoped to supported PlayS
   reply={...base,auxiliary:{touchpad:"integrated"}};
   expect(await request("input/capabilities",input)).toMatchObject({errorCode:4});
   expect(await request("input/capabilities",{...input,product:0x05c4})).toEqual(reply);
+});
+
+test("inventory and snapshot normalize records and never forward unsolicited fields",async()=>{
+  const input={event:"event7",bus:5,vendor:1356,product:616,version:1,name:"Controller",unique:"",physical:"",sysfs:"/devices/fixture/input/input7",joystick:"js0"};
+  let reply:unknown={returnValue:true,devices:[{...input,privatePath:"/private"}],privatePath:"/private"};
+  const {request}=setup(done=>done(null,JSON.stringify(reply)),(_args,done)=>done(null,JSON.stringify(reply)));
+  expect(await request("input/list")).toEqual({returnValue:true,devices:[input]});
+  for(const invalid of [{...input,bus:1},{...input,event:"../event0"},{...input,joystick:"mouse0"},{...input,name:"é".repeat(64)},null,{}]){
+    reply={returnValue:true,devices:[invalid]};expect(await request("input/list")).toMatchObject({errorCode:4});
+  }
+  const {joystick,...selection}=input;
+  const state={returnValue:true,buttons:[{code:304,pressed:true}],axes:[{code:0,value:123,minimum:-32768,maximum:32767,flat:16}]};
+  reply={...state,privatePath:"/private",buttons:[{...state.buttons[0],raw:1}]};
+  expect(await request("input/snapshot",selection)).toEqual(state);
+  for(const invalid of [{buttons:[{code:304,pressed:1}]},{buttons:[state.buttons[0],state.buttons[0]]},{buttons:[{code:1,pressed:false}]},{axes:[{...state.axes[0],value:2147483648}]},{axes:[{...state.axes[0],flat:-1}]},{axes:[{...state.axes[0],minimum:32767}]}]){
+    reply={...state,...invalid};expect(await request("input/snapshot",selection)).toMatchObject({errorCode:4});
+    reply={returnValue:true,frames:1,changedFrames:0,buttonTransitions:0,lost:0,state:reply};
+    expect(await request("input/observe",selection)).toMatchObject({errorCode:4});
+  }
+  reply={returnValue:true,frames:1,changedFrames:1,buttonTransitions:1,lost:0,state:{...state,path:"/private"},privatePath:"/private"};
+  expect(await request("input/observe",selection)).toEqual({returnValue:true,frames:1,changedFrames:1,buttonTransitions:1,lost:0,state});
 });

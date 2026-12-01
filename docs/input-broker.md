@@ -243,3 +243,13 @@ partial acquisition failures (16 cases), late identity change, shared HID
 parent rejection, isolated stop/LED failures, token rejection, expiry and
 cleanup. The real Linux broker/client socket lab continues to exercise the
 same group policy with synthetic devices.
+
+LS2 inventory fan-out: at most eight authorized, validated inventory
+requests (including the initiator) can share one in-flight native scan.
+No result is cached after completion. Unrelated requests retain the
+existing busy rejection; observation, capture, recovery and feedback
+operations are never shared. Failure reaches every waiter; a cancelled
+recipient cannot prevent delivery to the others. The service validates
+and normalizes all inventory rows and button/axis snapshot fields at
+the boundary (including fixed observations) using the same ordered
+code/range rules as capture. Unsolicited helper fields are discarded.

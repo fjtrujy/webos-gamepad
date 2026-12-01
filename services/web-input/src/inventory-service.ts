@@ -55,6 +55,42 @@ const consentLifetime = 60000;
 const baselineLifetime = 5000;
 const u32=(n:unknown):n is number=>typeof n==="number"&&isFinite(n)&&Math.floor(n)===n&&n>=0&&n<=4294967295;
 
+// Native output is untrusted at the IPC boundary. Normalize every
+// returned record instead of forwarding arbitrary helper fields.
+function cleanInventory(value:unknown):Record<string,unknown>[]|undefined{
+  if(!Array.isArray(value)||value.length>64)return;
+  const clean=[];
+  for(const d of value){
+    if(!d||typeof d!=="object"||Array.isArray(d)||(d.bus!==3&&d.bus!==5)||
+       !isU16(d.vendor)||!isU16(d.product)||!isU16(d.version)||
+       !isField(d.name)||!isField(d.unique)||!isField(d.physical)||!isField(d.sysfs,512)||
+       typeof d.event!=="string"||!/^event[0-9]{1,26}$/.test(d.event)||
+       typeof d.joystick!=="string"||!/^(js[0-9]{1,29})?$/.test(d.joystick))return;
+    clean.push({bus:d.bus,vendor:d.vendor,product:d.product,version:d.version,name:d.name,unique:d.unique,physical:d.physical,sysfs:d.sysfs,event:d.event,joystick:d.joystick});
+  }
+  return clean;
+}
+function cleanState(value:unknown,compact=false):Record<string,unknown>|undefined{
+  if(!value||typeof value!=="object"||Array.isArray(value))return;
+  const s=value as Record<string,unknown>;
+  if((!compact&&s.returnValue!==true)||!Array.isArray(s.buttons)||s.buttons.length>36||!Array.isArray(s.axes)||s.axes.length>64)return;
+  const buttons=[],axes=[];let last=-1;
+  for(const raw of s.buttons){
+    if(compact&&(!Array.isArray(raw)||raw.length!==2||(raw[1]!==0&&raw[1]!==1)))return;
+    const b=compact?{code:raw[0],pressed:raw[1]===1}:raw;
+    if(!b||!isU16(b.code)||!((b.code>=0x120&&b.code<=0x13f)||(b.code>=0x220&&b.code<=0x223))||b.code<=last||typeof b.pressed!=="boolean")return;
+    last=b.code;buttons.push({code:b.code,pressed:b.pressed});
+  }
+  last=-1;
+  const i32=(n:unknown):n is number=>typeof n==="number"&&isFinite(n)&&Math.floor(n)===n&&n>=-2147483648&&n<=2147483647;
+  for(const raw of s.axes){
+    if(compact&&(!Array.isArray(raw)||raw.length!==5))return;
+    const a=compact?{code:raw[0],value:raw[1],minimum:raw[2],maximum:raw[3],flat:raw[4]}:raw;
+    if(!a||!isU16(a.code)||a.code>63||a.code<=last||!i32(a.minimum)||!i32(a.maximum)||!i32(a.value)||!i32(a.flat)||a.minimum>=a.maximum||a.flat<0)return;
+    last=a.code;axes.push({code:a.code,value:a.value,minimum:a.minimum,maximum:a.maximum,flat:a.flat});
+  }
+  return {returnValue:true,buttons,axes};
+}
 function capturePlayers(value:unknown,slots:number[],compact=false):Record<string,unknown>[]|undefined{
   if(!Array.isArray(value)||value.length!==slots.length)return;
   const seen:number[]=[];
@@ -63,24 +99,8 @@ function capturePlayers(value:unknown,slots:number[],compact=false):Record<strin
     if(!p||typeof p!=="object"||slots.indexOf(p.slot)<0||seen.indexOf(p.slot)>=0||
       ["ready","lost","disconnected"].indexOf(p.status)<0||!u32(p.frames)||!u32(p.changedFrames)||
       !u32(p.buttonTransitions)||!u32(p.lost)||p.changedFrames>p.frames||p.buttonTransitions>p.changedFrames*36||typeof p.saturated!=="boolean")return;
-    let state:Record<string,unknown>|null=null;
-    if(p.status==="ready"){
-      if(!p.state||typeof p.state!=="object"||Array.isArray(p.state)||(!compact&&p.state.returnValue!==true)||!Array.isArray(p.state.buttons)||p.state.buttons.length>36||!Array.isArray(p.state.axes)||p.state.axes.length>64)return;
-      const buttons=[],axes=[];let last=-1;
-      for(const raw of p.state.buttons){
-        if(compact&&(!Array.isArray(raw)||raw.length!==2||(raw[1]!==0&&raw[1]!==1)))return;
-        const b=compact?{code:raw[0],pressed:raw[1]===1}:raw;
-        if(!b||!isU16(b.code)||!((b.code>=0x120&&b.code<=0x13f)||(b.code>=0x220&&b.code<=0x223))||b.code<=last||typeof b.pressed!=="boolean")return;last=b.code;buttons.push({code:b.code,pressed:b.pressed});
-      }
-      last=-1;
-      const i32=(n:unknown):n is number=>typeof n==="number"&&isFinite(n)&&Math.floor(n)===n&&n>=-2147483648&&n<=2147483647;
-      for(const raw of p.state.axes){
-        if(compact&&(!Array.isArray(raw)||raw.length!==5))return;
-        const a=compact?{code:raw[0],value:raw[1],minimum:raw[2],maximum:raw[3],flat:raw[4]}:raw;
-        if(!a||!isU16(a.code)||a.code>63||a.code<=last||!i32(a.minimum)||!i32(a.maximum)||!i32(a.value)||!i32(a.flat)||a.minimum>=a.maximum||a.flat<0)return;last=a.code;axes.push({code:a.code,value:a.value,minimum:a.minimum,maximum:a.maximum,flat:a.flat});
-      }
-      state={returnValue:true,buttons,axes};
-    }else if(p.state!==null)return;
+    const state=p.status==="ready"?cleanState(p.state,compact):null;
+    if(p.status==="ready"?!state:p.state!==null)return;
     seen.push(p.slot);clean.push({slot:p.slot,status:p.status,frames:p.frames,changedFrames:p.changedFrames,buttonTransitions:p.buttonTransitions,lost:p.lost,saturated:p.saturated,state});
   }
   return clean;
@@ -100,6 +120,8 @@ function snapshotArgs(payload: Record<string, unknown> | undefined): string[] | 
 
 export function registerInventoryService(service: InventoryRegistrar, run: RunInventory, sample: RunSnapshot): void {
   let busy = false;
+  let sharedInventory:InventoryMessage[]|undefined;
+  const maxInventoryWaiters=8;
   // Only one pending selection. A service restart invalidates consent;
   // the native tmpfs ledger independently prevents duplicate transfers.
   let pending: { selection:string; instance:string; issued:number; baselineAt:number|undefined } | undefined;
@@ -121,17 +143,29 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
 
   function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe" | "xinput-inspect" | "xinput-activate" | "broker-status" | "capture" | "capture-start" | "capture-stop" | "feedback-start" | "feedback-read" | "feedback-stop" | "pilot", accepted?: (result: Record<string,unknown>)=>void, slots:number[]=[]): void {
     if (busy) {
+      if(mode==="inventory"&&sharedInventory&&sharedInventory.length<maxInventoryWaiters){sharedInventory.push(message);return;}
       message.respond({ returnValue: false, errorCode: 2, errorText: "Inventory already running" });
       return;
     }
     busy = true;
+    const waiters=[message];
+    if(mode==="inventory")sharedInventory=waiters;
+    // Each caller has passed authorization and exact payload validation.
+    // Share only the same in-flight inventory operation, never cached data
+    // or an observation used for native recovery consent.
+    function respond(response:Record<string,unknown>){
+      for(const waiter of waiters){
+        try{waiter.respond(response);}catch(_){/* cancelled LS2 recipient */}
+      }
+    }
     let completed = false;
     function finish(error: Error | null, output: string) {
       if (completed) return;
       completed = true;
       busy = false;
+      sharedInventory=undefined;
       if (error) {
-        message.respond({ returnValue: false, errorCode: 3, errorText: "Native inventory unavailable" });
+        respond({ returnValue: false, errorCode: 3, errorText: "Native inventory unavailable" });
         return;
       }
       let result: Record<string, unknown>;
@@ -140,10 +174,29 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
         if (mode !== "inventory" && result && result.returnValue === false &&
             isU16(result.errorCode) && result.errorCode >= 11 && result.errorCode <= 15 &&
             typeof result.errorText === "string" && result.errorText.length <= 128) {
-          message.respond({ returnValue: false, errorCode: result.errorCode, errorText: result.errorText });
+          respond({ returnValue: false, errorCode: result.errorCode, errorText: result.errorText });
           return;
         }
         if (!result || result.returnValue !== true) throw new Error("Invalid native result");
+        if(mode==="inventory"){
+          const devices=cleanInventory(result.devices);
+          if(!devices)throw Error("Invalid inventory result");
+          respond({returnValue:true,devices});return;
+        }
+        if(mode==="snapshot"){
+          const state=cleanState(result);
+          if(!state)throw Error("Invalid snapshot result");
+          respond(state);return;
+        }
+        if(mode==="observe"){
+          const state=cleanState(result.state);
+          if(!state||!isU16(result.frames)||result.frames>1024||!isU16(result.changedFrames)||
+             result.changedFrames>result.frames||!isU16(result.buttonTransitions)||result.buttonTransitions>result.changedFrames*36||
+             !isU16(result.lost)||result.lost>1024)throw Error("Invalid observation result");
+          const observation={returnValue:true,frames:result.frames,changedFrames:result.changedFrames,buttonTransitions:result.buttonTransitions,lost:result.lost,state};
+          if(accepted)accepted(observation);
+          respond(observation);return;
+        }
         if(mode==="pilot"){
           const action=message.payload?.action,phase=result.phase;
           const validPhase=action==="prepare"?phase==="prepared":action==="arm"?phase==="armed":action==="fire"?phase==="observing"||phase==="closed":action==="cancel"?phase==="closed":phase==="armed"||phase==="observing"||phase==="closed";
@@ -159,16 +212,16 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
           if((key!=="challenge"&&result.challenge!==undefined)||(key!=="session"&&result.session!==undefined))throw Error("Unexpected pilot token");
           if(key)pilot={token:issued as string,phase:phase as string};
           else if(pilot)pilot.phase=phase as string;
-          message.respond({returnValue:true,simulation:true,physicalVerified:false,phase,attempted:result.attempted,adapterAttempted:result.adapterAttempted,result:result.result,cleanup:result.cleanup,quarantined:result.quarantined,motorActive:result.motorActive,ledMask:result.ledMask,...(key?{[key]:issued}:{})});return;
+          respond({returnValue:true,simulation:true,physicalVerified:false,phase,attempted:result.attempted,adapterAttempted:result.adapterAttempted,result:result.result,cleanup:result.cleanup,quarantined:result.quarantined,motorActive:result.motorActive,ledMask:result.ledMask,...(key?{[key]:issued}:{})});return;
         }
         if(mode.indexOf("feedback-")===0){
           if(result.simulation!==true)throw Error("Expected simulation-only response");
           if(mode==="feedback-start"){
             if(typeof result.session!=="string"||!/^[0-9a-f]{32}$/.test(result.session))throw Error("Invalid feedback session");
-            feedbackToken=result.session;message.respond({returnValue:true,simulation:true,session:result.session});return;
+            feedbackToken=result.session;respond({returnValue:true,simulation:true,session:result.session});return;
           }
           if(mode==="feedback-stop"){
-            feedbackToken=undefined;message.respond({returnValue:true,simulation:true});return;
+            feedbackToken=undefined;respond({returnValue:true,simulation:true});return;
           }
           if(!Array.isArray(result.players)||result.players.length!==4)throw Error("Invalid feedback players");
           const players=result.players.map((p,i)=>{
@@ -176,38 +229,30 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
               ((!p.connected||!p.ledSupported)&&p.ledMask!==0)||((!p.connected||!p.rumbleSupported)&&p.rumbleActive)||(!p.rumbleActive&&(p.strong!==0||p.weak!==0))||(p.rumbleActive&&!p.strong&&!p.weak))throw Error("Invalid feedback state");
             return {slot:p.slot,connected:p.connected,ledSupported:p.ledSupported,rumbleSupported:p.rumbleSupported,ledMask:p.ledMask,rumbleActive:p.rumbleActive,strong:p.strong,weak:p.weak};
           });
-          message.respond({returnValue:true,simulation:true,players});return;
+          respond({returnValue:true,simulation:true,players});return;
         }
         if(mode==="capture"){
           const compact=message.payload?.session!==undefined&&captureSession?.compact===true;
           if(compact?result.encoding!=="compact-v1":result.encoding!==undefined)throw Error("Invalid capture encoding");
           const players=capturePlayers(result.players,slots,compact);
           if(!players)throw new Error("Invalid capture result");
-          message.respond({returnValue:true,players});return;
+          respond({returnValue:true,players});return;
         }
         if(mode==="capture-start"){
           if(typeof result.session!=="string"||!/^[0-9a-f]{32}$/.test(result.session))throw Error("Invalid capture session");
           if(result.encoding!==undefined&&result.encoding!=="compact-v1")throw Error("Invalid capture encoding");
           captureSession={token:result.session,slots:slots.slice(),compact:result.encoding==="compact-v1"};
-          message.respond({returnValue:true,session:result.session});return;
+          respond({returnValue:true,session:result.session});return;
         }
         if(mode==="capture-stop"){
-          captureSession=undefined;message.respond({returnValue:true});return;
+          captureSession=undefined;respond({returnValue:true});return;
         }
         const address = (value: unknown) => typeof value === "string" && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(value);
-        const state = result.state as Record<string, unknown> | undefined;
         if (mode === "broker-status" ? (result.mode!=="absent" && ((result.mode!=="passive"&&result.mode!=="recovery"&&result.mode!=="feedback-simulation")||result.protocolVersion!==2||typeof result.remainingMs!=="number"||!isFinite(result.remainingMs)||Math.floor(result.remainingMs)!==result.remainingMs||result.remainingMs<1||result.remainingMs>180000)) :
-            mode === "observe" ? !isU16(result.frames) || result.frames > 1024 ||
-            !isU16(result.changedFrames) || result.changedFrames > result.frames ||
-            !isU16(result.buttonTransitions) || result.buttonTransitions > result.changedFrames * 36 ||
-            !isU16(result.lost) || result.lost > 1024 || !state || state.returnValue !== true ||
-            !Array.isArray(state.buttons) || state.buttons.length > 36 ||
-            !Array.isArray(state.axes) || state.axes.length > 64 :
             mode === "xinput-inspect" ? !isInstance(result.instance) || typeof result.attempted !== "boolean" :
             mode === "xinput-activate" ? typeof result.status !== "string" ||
             ["transferred","already-attempted","uncertain"].indexOf(result.status)<0 :
-            mode === "snapshot" ? !Array.isArray(result.buttons) || result.buttons.length > 36 ||
-            !Array.isArray(result.axes) || result.axes.length > 64 : mode === "ds3" ?
+            mode === "ds3" ?
             !address(result.controllerAddress) || result.controllerAddress === "00:00:00:00:00:00" ||
             result.controllerAddress === "FF:FF:FF:FF:FF:FF" ||
             !address(result.previousHost) || result.writeEnabled !== false : mode === "capabilities" ?
@@ -227,18 +272,18 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
             !(result.effectSlots === null || (typeof result.effectSlots === "number" &&
               result.effectSlots >= 0 && result.effectSlots <= 2147483647 && Math.floor(result.effectSlots) === result.effectSlots)) ||
             (result.rumble === "unknown" && result.effectSlots !== null) || result.writeEnabled !== false :
-            !Array.isArray(result.devices) || result.devices.length > 64)
+            true)
           throw new Error("Invalid native result");
       } catch (_) {
-        message.respond({ returnValue: false, errorCode: 4, errorText: "Invalid native inventory response" });
+        respond({ returnValue: false, errorCode: 4, errorText: "Invalid native inventory response" });
         return;
       }
       if (accepted) accepted(result);
       // Do not forward unsolicited native fields for the restricted operation.
-      message.respond(mode === "capabilities" ? {returnValue:true,batteryPresent:result.batteryPresent,capacity:result.capacity,charge:result.charge,ledCount:result.ledCount,rumble:result.rumble,effectSlots:result.effectSlots,writeEnabled:false,...(result.playerLedMask===undefined?{}:{playerLedMask:result.playerLedMask}),...(result.lightbar===undefined?{}:{lightbar:result.lightbar}),...(result.dualsenseLeds===undefined?{}:{dualsenseLeds:result.dualsenseLeds}),...(result.playstationVersions===undefined?{}:{playstationVersions:result.playstationVersions}),...(result.auxiliary===undefined?{}:{auxiliary:result.auxiliary})} :
+      respond(mode === "capabilities" ? {returnValue:true,batteryPresent:result.batteryPresent,capacity:result.capacity,charge:result.charge,ledCount:result.ledCount,rumble:result.rumble,effectSlots:result.effectSlots,writeEnabled:false,...(result.playerLedMask===undefined?{}:{playerLedMask:result.playerLedMask}),...(result.lightbar===undefined?{}:{lightbar:result.lightbar}),...(result.dualsenseLeds===undefined?{}:{dualsenseLeds:result.dualsenseLeds}),...(result.playstationVersions===undefined?{}:{playstationVersions:result.playstationVersions}),...(result.auxiliary===undefined?{}:{auxiliary:result.auxiliary})} :
         mode === "broker-status" ? (result.mode==="absent"?{returnValue:true,mode:"absent"}:{returnValue:true,mode:result.mode,protocolVersion:result.protocolVersion,remainingMs:result.remainingMs}) :
         mode === "xinput-inspect" ? {returnValue:true,instance:result.instance,attempted:result.attempted} :
-        mode === "xinput-activate" ? {returnValue:true,status:result.status} : result);
+        mode === "xinput-activate" ? {returnValue:true,status:result.status} : {returnValue:true,controllerAddress:result.controllerAddress,previousHost:result.previousHost,writeEnabled:false});
     }
     try { operation(finish); }
     catch (error) { finish(error as Error, ""); }

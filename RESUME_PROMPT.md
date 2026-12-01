@@ -491,3 +491,8 @@ Auxiliary metadata: gp_read_auxiliary, positive accelerometer/gyro and
 integrated/separate touchpad from exact driver-owned sysfs inputs. Modern
 PlayStation siblings and legacy DS4 integrated MT slots; no raw events.
 Rebuild SDK consumers. No TV access. Next capture transport and stress.
+
+LS2 inventory shares up to eight identical authorized in-flight calls;
+no cache, observation/recovery or other command coalescing. Canonical
+inventory and cleanState validators redact unsolicited native data and
+reject invalid button/axis shapes before consent or UI use.

@@ -93,7 +93,7 @@ case "$1" in
     case "$1" in
       --observe) [ "$#" = 10 ] || exit 1; echo '{"returnValue":true,"frames":0,"changedFrames":0,"buttonTransitions":0,"lost":0,"state":{"returnValue":true,"buttons":[{"code":304,"pressed":false}],"axes":[]}}' ;;
     esac ;;
-  '') echo '{"returnValue":true,"devices":[{"name":"Fixture gamepad"}]}' ;;
+  '') echo '{"returnValue":true,"devices":[{"name":"Fixture gamepad","bus":3,"vendor":1118,"product":654,"version":272,"unique":"","physical":"usb-fixture","sysfs":"/devices/fixture/input/input6","event":"event6","joystick":"js0"}]}' ;;
   *) exit 1 ;;
 esac
 `);
@@ -149,7 +149,7 @@ esac
     let responses = 0;
     process.on("exit", () => assert.equal(responses, 25));
     service.handlers["input/list"]({ sender: "com.fjtrujy.webosgamepad", payload: {}, respond(result) {
-      assert.deepEqual(result, { returnValue: true, devices: [{ name: "Fixture gamepad" }] });
+      assert.deepEqual(result, { returnValue: true, devices: [{name:"Fixture gamepad",bus:3,vendor:1118,product:654,version:272,unique:"",physical:"usb-fixture",sysfs:"/devices/fixture/input/input6",event:"event6",joystick:"js0"}] });
       responses++;
       console.log("Extracted service executed its adjacent helper successfully");
       service.handlers["ds3/inspect"]({ sender: "com.fjtrujy.webosgamepad", payload: {

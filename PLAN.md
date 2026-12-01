@@ -1192,3 +1192,8 @@ Record progress here after each milestone, including failures and their causes, 
   properties and ABS bitmaps; legacy DS4 integrated MT capability.
   Positive-only LS2/UI metadata and anonymized report. No auxiliary event
   access, sensor values or TV access. Next: capture transport and stress.
+
+- [x] LS2 in-flight inventory sharing (max eight callers, no cache or
+  recovery coalescing), canonical native inventory/snapshot/observation
+  response validation and redaction. Tests cover saturation, cancellation,
+  stale callback rejection, malformed fields and unrelated busy requests.
