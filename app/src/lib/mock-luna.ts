@@ -178,6 +178,7 @@ export class MockLuna implements LunaTransport {
           capacity: battery ? (input.bus === 3 ? 67 : 84) : null,
           charge: battery ? (input.bus === 3 ? "charging" : "discharging") : "unknown",
           ledCount: input.vendor === 0x054c && input.product === 0x0268 ? 4 : 0,
+          ...(input.vendor===0x054c&&input.product===0x0268?{playerLedMask:2}:{}),
           rumble: input.bus === 5 ? "advertised" : "unknown",
           effectSlots: input.bus === 5 ? 16 : null,
           writeEnabled: false } as unknown as T;

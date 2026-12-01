@@ -2,6 +2,7 @@
 #define GAMEPAD_CAPABILITIES_H
 #include "gamepad/snapshot.h"
 #include "gamepad/feedback.h"
+#include "gamepad/ds3_leds.h"
 
 typedef enum {
     GP_CHARGE_UNKNOWN, GP_CHARGE_CHARGING, GP_CHARGE_DISCHARGING,
@@ -13,6 +14,7 @@ typedef struct {
     unsigned leds; /* count of readable, instance-owned LED class entries */
     bool battery_present;
     gp_feedback feedback;
+    gp_ds3_leds player_leds;
 } gp_capabilities;
 
 /* Root parameter is for host fixtures only. CLI always uses /sys and a

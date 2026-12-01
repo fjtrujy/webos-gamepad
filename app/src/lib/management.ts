@@ -230,8 +230,9 @@ export class BluetoothGamepadManager implements GamepadManager {
   async readCapabilities(input: NativeInput): Promise<Capabilities> {
     const result = checked(await this.nativeLuna.request<LunaResult & Capabilities>("input/capabilities", selection(input)));
     if (!validCapabilities(result)) throw new Error("Invalid controller capabilities");
-    const { batteryPresent, capacity, charge, ledCount, rumble, effectSlots, writeEnabled } = result;
-    return { batteryPresent, capacity, charge, ledCount, rumble, effectSlots, writeEnabled };
+    const { batteryPresent, capacity, charge, ledCount, rumble, effectSlots, writeEnabled,playerLedMask } = result;
+    if(playerLedMask!==undefined&&(input.vendor!==0x054c||input.product!==0x0268))throw Error("Invalid player LED mapping");
+    return { batteryPresent, capacity, charge, ledCount, rumble, effectSlots, writeEnabled,...(playerLedMask===undefined?{}:{playerLedMask}) };
   }
 
   async inspectDs3(input: NativeInput): Promise<Ds3Inspection> {

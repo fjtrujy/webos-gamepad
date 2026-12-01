@@ -112,7 +112,7 @@ test("DS3 inspection accepts only the manager's selected USB DS3 and never enabl
 test("capability metadata is bounded, read-only and restricted to a selected controller", async () => {
   const payload = { event: "event7", bus: 3, vendor: 0x054c, product: 0x0268, version: 1,
     name: "Controller", unique: "", physical: "", sysfs: "/devices/fixture/input/input7" };
-  const result = { returnValue: true, batteryPresent: true, capacity: 67, charge: "charging", ledCount: 4, rumble: "advertised", effectSlots: 16, writeEnabled: false };
+  const result = { returnValue: true, batteryPresent: true, capacity: 67, charge: "charging", ledCount: 4, playerLedMask:2, rumble: "advertised", effectSlots: 16, writeEnabled: false };
   const calls: string[][] = [];
   const { request } = setup(() => {}, (args, done) => {
     calls.push(args);
@@ -125,7 +125,7 @@ test("capability metadata is bounded, read-only and restricted to a selected con
   expect(await request("input/capabilities", payload)).toEqual(result);
   expect(calls[0][0]).toBe("--capabilities");
   for (const invalid of [{ capacity: 101 }, { capacity: -1 }, { batteryPresent: false },
-    { charge: ["charging"] }, { ledCount: 257 }, { rumble: "unknown" },
+    { charge: ["charging"] }, { ledCount: 257 }, {ledCount:3}, {playerLedMask:16}, {playerLedMask:1.5}, {playerLedMask:null}, { rumble: "unknown" },
     { rumble: "yes" }, { effectSlots: -1 }, { effectSlots: 1.5 }, { writeEnabled: true }]) {
     const malformed = setup(() => {}, (_args, done) => done(null, JSON.stringify({ ...result, ...invalid })));
     expect(await malformed.request("input/capabilities", payload)).toMatchObject({ errorCode: 4 });

@@ -36,6 +36,10 @@
     {#if caps.batteryPresent}<p>{$t("Charge status")}: {$localMessage(caps.charge)}</p>{/if}
     <h2>{$t("LEDs")}</h2>
     <p>{caps.ledCount} {$t("readable LED entries detected. Player assignment and LED writes are not enabled.")}</p>
+    {#if caps.playerLedMask!==undefined}
+      <p>{$t("Driver-reported player LEDs (not physical verification)")}</p>
+      <p>{#each [1,2,3,4] as player}<span>LED {player}: {(caps.playerLedMask & (1<<(player-1)))!==0?$t("On"):$t("Off")} · </span>{/each}</p>
+    {/if}
     <h2>{$t("Force feedback")}</h2>
     <p>{$t(caps.rumble === "advertised" ? "Rumble advertised by selected input interface" : caps.rumble === "not-reported" ? "Rumble not reported by selected input interface" : "Rumble capability unavailable")}</p>
     <p>{$t("Effect slots")}: {caps.effectSlots === null ? $t("unknown") : caps.effectSlots}</p>

@@ -367,3 +367,14 @@ gaps, no guarantee of lossless or real-time capture. Unrelated native
 sampling/recovery blocked during capture. Tests simulate positive reader
 path; actual on-TV event delivery remains pending. Continue without TV
 with native force-feedback ownership adapter and verified LED mapping.
+
+Latest offline special-functions milestone: private Linux FF_RUMBLE and
+DS3 sysfs LED adapters, GAMEPAD_EXPERIMENTAL_FEEDBACK=ON only (default
+OFF; no broker or LS2 write routes). Injected Linux ABI tests cover owned
+IDs, finite duration, partial writes, disconnect, erase and cleanup.
+DS3 exact legacy sony driver ::sony1..4 mapping, binary brightness;
+optional read-only playerLedMask shown in capabilities UI. Per-channel
+LED owner tests cover external interference, partial updates, restoration
+and four independent players. Actual hardware behavior and blink state
+unknown; do not activate write paths. Next offline broker-owned feedback
+session design and mock IPC integration; TV remains unnecessary.

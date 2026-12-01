@@ -191,3 +191,41 @@ cleanup consumes the session without retrying an uncertain stop. The future
 adapter must enforce duration in the kernel/hardware and own its effect ID.
 There is no physical write adapter or LS2 feedback endpoint yet. All positive
 feedback tests use injected fixtures; hardware support is not established.
+
+### Linux force feedback and DS3 player LED adapters (experimental)
+
+The private feedback adapters now implement the Linux ABI and per-channel
+ownership policy. The hardware-facing entry points in
+`native/src/linux_ff_internal.h` and `native/src/linux_leds_internal.h` are
+compiled only with `GAMEPAD_EXPERIMENTAL_FEEDBACK=ON`; default builds return
+unsupported. They are intentionally not installed as public API headers and
+are not accessible through the broker, LS2 or the UI. The normal IPK and
+SDK build keep this flag off. The experimental build is compiled for the
+legacy ARM toolchain and exercised with injected I/O, not live controllers.
+
+Force feedback opens only a fresh inventory-classified evdev gamepad with
+an owned file description, checks the event and sysfs input inode, verifies
+identity/capabilities and requires advertised `FF_RUMBLE` plus effect slots.
+It uploads only a new `FF_RUMBLE` effect (`id=-1`) with bounded replay length
+and independently scaled motors, sends a single start, and stops/erases only
+the returned effect ID. Invalid IDs including global gain/autocenter codes
+are rejected; no retries of partial writes, arbitrary events, global gain,
+other owners' effects, or grabs. Closing the FD is the final kernel cleanup
+boundary. A caller must finish its feedback session before closing it.
+
+The read-only `gamepad/ds3_leds.h` mapping follows the existing Linux v4.4
+`drivers/hid/hid-sony.c` reference: exact 054c:0268 HID instance, bound sony
+driver, direct instance-owned `HIDNAME::sony1` through `sony4` LED class
+entries, max brightness one and binary brightness. No DS4/DS5 lightbar or
+arbitrary LED inference. The optional `playerLedMask` capability is shown
+as driver-reported state only, and omitted for incomplete or unknown maps.
+The experimental Linux writer pins each brightness FD, verifies sysfs
+filesystem type, inode, real path and live selected input, and writes only
+binary brightness to those four handles. The per-channel policy compares
+all four bits before/after each individual change and stops on external
+changes, identity loss or uncertain writes. Restore original brightness
+only through the feedback session while ownership remains verifiable.
+A multi-channel update is not atomic; partial updates may remain after a
+failure. Brightness readback cannot establish the physical LED state or
+preserve hardware blink patterns. Do not enable the actual write adapters
+until these limitations and live hardware behavior have been reviewed.

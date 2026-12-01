@@ -291,6 +291,9 @@ test("read-only capability screen reports battery and LEDs or unavailable metada
   await expect(screen.getByText("67%", { exact: true })).toBeVisible();
   await expect(screen.getByText("Charge status: charging")).toBeVisible();
   await expect(screen.getByText(/4 readable LED entries detected/)).toBeVisible();
+  await expect(screen.getByText("Driver-reported player LEDs (not physical verification)")).toBeVisible();
+  await expect(screen.getByText(/LED 2: On/)).toBeVisible();
+  await expect(screen.getByText(/LED 1: Off/)).toBeVisible();
   await expect(screen.getByText("Rumble capability unavailable")).toBeVisible();
   await screen.getByRole("button", { name: "Refresh" }).click();
   await expect(screen.getByText("67%", { exact: true })).toBeVisible();
@@ -298,6 +301,7 @@ test("read-only capability screen reports battery and LEDs or unavailable metada
   await page.getByRole("group", { name: "Native Fixture XInput USB" }).getByRole("button", { name: "Capabilities" }).click();
   await expect(screen.getByText("No owned battery metadata found")).toBeVisible();
   await expect(screen.getByText(/0 readable LED entries detected/)).toBeVisible();
+  await expect(screen.getByText("Driver-reported player LEDs (not physical verification)")).toHaveCount(0);
   await screen.getByRole("button",{name:"Back to devices"}).click();
   await page.getByRole("group",{name:"Native Fixture DS4"}).getByRole("button",{name:"Capabilities"}).click();
   await expect(screen.getByText("Rumble advertised by selected input interface")).toBeVisible();

@@ -1070,3 +1070,15 @@ Record progress here after each milestone, including failures and their causes, 
   timing and on-TV CPU use still require validation. Broker remains a
   bounded temporary pilot. Next priorities: kernel-owned feedback adapter,
   LED ownership mapping and persistent capture scheduler performance.
+
+- [x] Offline Linux force-feedback adapter: actual FF_RUMBLE ABI, new
+  kernel-assigned effect IDs, bounded replay duration, owned stop/erase,
+  pinned input identity and fail-closed ambiguous output handling.
+- [x] Offline DS3 LED mapping and experimental sysfs adapter: exact four
+  legacy Sony LED channels, private brightness FDs, per-channel ownership,
+  conditional original brightness restoration. Read-only playerLedMask
+  available in capabilities UI; no write IPC. Hardware writes explicitly
+  compile-gated OFF in normal IPK/SDK. DS4/DS5 RGB mapping and physical
+  brightness/blink semantics are not established. Next design broker-owned
+  feedback session lifecycle, explicit consent/expiry and IPC contracts
+  with simulated adapters before any physical deployment.

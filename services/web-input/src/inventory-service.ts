@@ -140,6 +140,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
             ["unknown", "charging", "discharging", "full", "not-charging"].indexOf(result.charge) < 0 ||
             (!result.batteryPresent && (result.capacity !== null || result.charge !== "unknown")) ||
             !isU16(result.ledCount) || result.ledCount > 256 ||
+            (result.playerLedMask!==undefined&&(!isU16(result.playerLedMask)||result.playerLedMask>15||result.ledCount<4)) ||
             typeof result.rumble !== "string" ||
             ["unknown", "not-reported", "advertised"].indexOf(result.rumble) < 0 ||
             !(result.effectSlots === null || (typeof result.effectSlots === "number" &&
