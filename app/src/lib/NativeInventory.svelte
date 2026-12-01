@@ -13,6 +13,7 @@
   let alive = true;
   let ds3Busy=false;
   let ds3Error="";
+  let ds3BrokerAbsent=false;
   let ds3Candidates:Ds3RecoveryCandidate[]|undefined;
   let generation=0;
   let recoveryAvailable=false,recoveryBusy=false,recoveryError="";
@@ -32,12 +33,22 @@
     try{
       const status=await manager.ds3RecoveryStatus();
       if(alive&&token===generation&&!document.hidden){ds3Candidates=status.candidates;recoveryAvailable=status.recoveryAvailable===true;}
-    }catch(failure){if(alive&&token===generation&&!document.hidden)ds3Error=errorMessage(failure);}
+    }catch(failure){
+      if(alive&&token===generation&&!document.hidden){
+        ds3Error=errorMessage(failure);
+        // The diagnostic requires the authorized native reader. Ask only
+        // for its read-only status; never start it or fall back on failure.
+        try{
+          const broker=await manager.brokerStatus();
+          if(alive&&token===generation&&!document.hidden)ds3BrokerAbsent=broker.mode==="absent";
+        }catch{/* Preserve the original diagnostic failure. */}
+      }
+    }
     finally{if(alive&&token===generation)ds3Busy=false;}
   }
   function cancellable(result:Ds3RecoveryResult|undefined){return result&&(result.phase==="prepared"||result.phase==="await-input");}
   function discard(result:Ds3RecoveryResult|undefined){if(cancellable(result))void manager.recoverDs3({action:"cancel",token:result!.token}).catch(()=>{});}
-  function clearDs3(){generation++;if(!recoveryBusy)discard(recovery);recoveryBusy=false;recoveryAvailable=false;recovery=undefined;recoveryError="";ds3Busy=false;ds3Error="";ds3Candidates=undefined;}
+  function clearDs3(){generation++;if(!recoveryBusy)discard(recovery);recoveryBusy=false;recoveryAvailable=false;recovery=undefined;recoveryError="";ds3Busy=false;ds3Error="";ds3BrokerAbsent=false;ds3Candidates=undefined;}
   function visibility(){if(document.hidden)clearDs3();}
 
   async function runRecovery(request:Ds3RecoveryRequest){
@@ -109,6 +120,9 @@
   </div>
   {#if ds3Error}
     <p role="alert">{$t("Bluetooth DS3 diagnostic unavailable")}: {ds3Error}</p>
+    {#if ds3BrokerAbsent}
+      <p>{$t("The native input broker is not running. Bluetooth driver status cannot be checked here. This does not mean that pairing failed.")}</p>
+    {/if}
   {:else if ds3Candidates}
     <section aria-label={$t("Bluetooth DS3 diagnostic")}>
       <h2>{$t("Bluetooth DS3 diagnostic")}</h2>
@@ -125,6 +139,8 @@
       {/if}
       {#if recoveryAvailable&&!recovery&&!recoveryError}
         <button class="focusable" aria-disabled={recoveryBusy} on:click={prepareRecovery}>{$t("Prepare controller recovery")}</button>
+      {:else if !recovery&&!recoveryError&&ds3Candidates.length===1&&ds3Candidates[0].driver==="unbound"}
+        <p>{$t("The Bluetooth HID instance exists, but no driver is bound. Recovery is not currently available. Re-pairing is not indicated by this finding alone.")}</p>
       {/if}
       {#if recovery?.phase==="prepared"}
         <p>{$t("This changes driver matching for Bluetooth DualShock 3 controllers until the TV restarts. It is not a per-controller change. Only one attempt is allowed per boot.")}</p>

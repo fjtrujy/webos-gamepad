@@ -59,3 +59,19 @@ USB gameplay initialization (including F2/F5 research), persistence across
 TV reboot, advanced LED/rumble, new mapping features and older-TV porting
 are deferred until Bluetooth gameplay is repeatable. USB-assisted initial
 pairing is still in scope only if a controller actually needs host setup.
+
+## Latest diagnostic checkpoint
+
+The original controller remains Bluetooth-connected (HID profile connected,
+not connecting). The same `0005:054C:0268.000E` instance is unbound and the
+native gamepad inventory is empty. No USB cable is needed to reproduce this
+state. No additional pairing or driver operation was attempted.
+
+The manager now distinguishes an explicitly absent native broker (after a
+failed diagnostic and a successful read-only broker-status check) from an
+unbound HID instance whose recovery action is unavailable. Neither result
+is a reason by itself to re-pair the controller. The existing recovery
+authorization and transport are unchanged. Targeted mock browser tests
+cover both diagnostic messages and the existing confirmed recovery flow;
+Svelte check has zero errors and warnings. This UI improvement is not a
+physical recovery and has not been installed on the TV.

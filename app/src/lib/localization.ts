@@ -14,6 +14,8 @@ const spanish={
   "Checking Bluetooth DS3":"Comprobando DS3 Bluetooth",
   "Bluetooth DS3 diagnostic":"Diagnóstico DS3 Bluetooth",
   "Bluetooth DS3 diagnostic unavailable":"Diagnóstico DS3 Bluetooth no disponible",
+  "The native input broker is not running. Bluetooth driver status cannot be checked here. This does not mean that pairing failed.":"El servicio nativo de entrada no está en ejecución. No se puede comprobar aquí el estado del driver Bluetooth. Esto no significa que haya fallado el emparejamiento.",
+  "The Bluetooth HID instance exists, but no driver is bound. Recovery is not currently available. Re-pairing is not indicated by this finding alone.":"La instancia HID Bluetooth existe, pero no tiene un driver asociado. La recuperación no está disponible en este momento. Este estado por sí solo no indica que sea necesario volver a emparejar.",
   "Read-only HID binding status. A bound driver does not prove that controls work.":"Estado de solo lectura del controlador HID. Un driver asociado no demuestra que funcionen los controles.",
   "No matching Bluetooth DS3 HID instances found.":"No se encontraron instancias HID de DS3 Bluetooth compatibles.",
   "Multiple matching instances; recovery scope would be ambiguous.":"Hay varias instancias compatibles; el alcance de la recuperación sería ambiguo.",

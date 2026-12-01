@@ -1540,3 +1540,10 @@ single-candidate, model-wide pilot has not passed physical acceptance and
 its remote startup remains blocked. Do not bypass that restriction or
 broaden the recovery scope. Defer USB F2/F5 and kernel-source research unless
 needed for initial Bluetooth host assignment or Bluetooth-specific evidence.
+
+- Bluetooth-first checkpoint: original DS3 still connected, same unbound
+  HID instance and empty native gamepad inventory. Added manager diagnostic
+  guidance for absent broker vs unbound HID with unavailable recovery;
+  read-only status check only, no automatic recovery or fallback. Targeted
+  mock browser tests 2/2; Svelte check 0 errors/warnings. Physical recovery
+  remains blocked; no TV changes or repeated blocked operation.

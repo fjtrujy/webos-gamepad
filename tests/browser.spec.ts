@@ -145,6 +145,8 @@ test("Bluetooth DS3 diagnostic exposes an unbound instance without native input"
   await expect(diagnostic.getByText("Driver not bound")).toBeVisible();
   await expect(diagnostic.getByText("02:00:00:00:00:07")).toBeVisible();
   await expect(diagnostic.getByText("Read-only HID binding status. A bound driver does not prove that controls work.")).toBeVisible();
+  await expect(diagnostic.getByText("The Bluetooth HID instance exists, but no driver is bound. Recovery is not currently available. Re-pairing is not indicated by this finding alone.")).toBeVisible();
+  await expect(diagnostic.getByRole("button",{name:"Prepare controller recovery"})).toHaveCount(0);
   await inventory.getByRole("button",{name:"Refresh",exact:true}).click();
   await expect(diagnostic).toHaveCount(0);
   await page.goto("/?scenario=empty");
@@ -152,6 +154,7 @@ test("Bluetooth DS3 diagnostic exposes an unbound instance without native input"
   await expect(inventory.getByText("No native gamepad candidates found.")).toBeVisible();
   await inventory.getByRole("button",{name:"Inspect Bluetooth DS3"}).click();
   await expect(inventory.getByRole("alert")).toContainText("Bluetooth DS3 diagnostic unavailable");
+  await expect(inventory.getByText("The native input broker is not running. Bluetooth driver status cannot be checked here. This does not mean that pairing failed.")).toBeVisible();
 });
 
 test("native-only controller tester samples independent controls and closes", async ({ page }) => {
