@@ -82,6 +82,11 @@
       <p>{$t("DualSense white LED pattern (not player assignment)")}</p>
       <p>{#each [1,2,3,4,5] as led}<span>LED {led}: {(caps.dualsenseLeds.playerMask & (1<<(led-1)))!==0?$t("On"):$t("Off")} · </span>{/each}</p>
     {/if}
+    <h2>{$t("Motion and touchpad")}</h2>
+    <p>{$t("Accelerometer")}: {$t(caps.auxiliary?.accelerometer?"Advertised":"unknown")}</p>
+    <p>{$t("Gyroscope")}: {$t(caps.auxiliary?.gyroscope?"Advertised":"unknown")}</p>
+    <p>{$t("Touchpad")}: {$t(caps.auxiliary?.touchpad==="integrated"?"Integrated input interface":caps.auxiliary?.touchpad==="separate"?"Separate input interface":"unknown")}</p>
+    <p>{$t("Metadata only; motion and touch events are not collected.")}</p>
     <h2>{$t("Force feedback")}</h2>
     <p>{$t(caps.rumble === "advertised" ? "Rumble advertised by selected input interface" : caps.rumble === "not-reported" ? "Rumble not reported by selected input interface" : "Rumble capability unavailable")}</p>
     <p>{$t("Effect slots")}: {caps.effectSlots === null ? $t("unknown") : caps.effectSlots}</p>

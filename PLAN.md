@@ -1186,3 +1186,9 @@ Record progress here after each milestone, including failures and their causes, 
   independent availability, model-scoped LS2 validation and bilingual
   capability UI. No update, feature report or write operations. Host tests
   cover malformed/aliased metadata; real TV support remains unverified.
+
+- [x] Read-only auxiliary input metadata: modern PlayStation motion sensors
+  and separate touchpad identified by exact HID ownership, identity,
+  properties and ABS bitmaps; legacy DS4 integrated MT capability.
+  Positive-only LS2/UI metadata and anonymized report. No auxiliary event
+  access, sensor values or TV access. Next: capture transport and stress.

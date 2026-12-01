@@ -486,3 +486,8 @@ Modern PlayStation capabilities now optionally include playstationVersions
 (firmware/hardware hexadecimal u32 cached by hid-playstation). Exact
 driver, parent/input directory identity and attribute ownership checked;
 no HID requests. Recompile clients with the updated gp_capabilities ABI.
+
+Auxiliary metadata: gp_read_auxiliary, positive accelerometer/gyro and
+integrated/separate touchpad from exact driver-owned sysfs inputs. Modern
+PlayStation siblings and legacy DS4 integrated MT slots; no raw events.
+Rebuild SDK consumers. No TV access. Next capture transport and stress.

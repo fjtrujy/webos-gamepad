@@ -431,3 +431,20 @@ test("PlayStation firmware and hardware metadata is canonical, optional and mode
   reply={...base,playstationVersions:{hardware:"0x00000000"}};
   expect(await request("input/capabilities",input)).toEqual(reply);
 });
+
+test("auxiliary metadata is positive-only, bounded and scoped to supported PlayStation models",async()=>{
+  const input={event:"event7",bus:5,vendor:0x054c,product:0x0ce6,version:1,name:"Controller",unique:"",physical:"",sysfs:"/devices/fixture/input/input7"};
+  const base={returnValue:true,batteryPresent:false,capacity:null,charge:"unknown",ledCount:0,rumble:"unknown",effectSlots:null,writeEnabled:false};
+  const auxiliary={accelerometer:true,gyroscope:true,touchpad:"separate"};
+  let reply:Record<string,unknown>={...base,auxiliary};
+  const {request}=setup(()=>{},(_args,done)=>done(null,JSON.stringify(reply)));
+  for(const product of [0x05c4,0x09cc,0x0ce6,0x0df2])expect(await request("input/capabilities",{...input,product})).toEqual(reply);
+  expect(await request("input/capabilities",{...input,product:0x0268})).toMatchObject({errorCode:4});
+  expect(await request("input/capabilities",{...input,vendor:0x045e})).toMatchObject({errorCode:4});
+  for(const bad of [{},{accelerometer:false},{gyroscope:1},{touchpad:"unknown"},{...auxiliary,path:"/dev/input/event1"},{touchpad:"integrated",gyroscope:true},null,[]]){
+    reply={...base,auxiliary:bad};expect(await request("input/capabilities",input)).toMatchObject({errorCode:4});
+  }
+  reply={...base,auxiliary:{touchpad:"integrated"}};
+  expect(await request("input/capabilities",input)).toMatchObject({errorCode:4});
+  expect(await request("input/capabilities",{...input,product:0x05c4})).toEqual(reply);
+});

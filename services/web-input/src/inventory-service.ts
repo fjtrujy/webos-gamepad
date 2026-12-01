@@ -16,6 +16,12 @@ type RunSnapshot = (args: string[], done: (error: Error | null, output: string) 
 const APP_ID = "com.fjtrujy.webosgamepad";
 const isU16 = (value: unknown): value is number =>
   typeof value === "number" && isFinite(value) && Math.floor(value) === value && value >= 0 && value <= 65535;
+function validAuxiliary(value:unknown):boolean {
+  if(!value||typeof value!=="object"||Array.isArray(value))return false;
+  const c=value as Record<string,unknown>,keys=Object.keys(c);
+  return keys.length>0&&keys.every(k=>k==="touchpad"?(c[k]==="integrated"||c[k]==="separate"):(k==="accelerometer"||k==="gyroscope")&&c[k]===true)&&
+    (c.touchpad!=="integrated"||(!c.accelerometer&&!c.gyroscope));
+}
 function validPlaystationVersions(value:unknown):boolean {
   if(!value||typeof value!=="object"||Array.isArray(value))return false;
   const c=value as Record<string,unknown>,keys=Object.keys(c);
@@ -215,6 +221,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
             (result.lightbar!==undefined&&(!validLightbar(result.lightbar)||result.ledCount<4||result.playerLedMask!==undefined||message.payload?.vendor!==0x054c||(message.payload?.product!==0x05c4&&message.payload?.product!==0x09cc))) ||
             (result.dualsenseLeds!==undefined&&(!validDualsenseLeds(result.dualsenseLeds,result.ledCount)||result.lightbar!==undefined||result.playerLedMask!==undefined||message.payload?.vendor!==0x054c||(message.payload?.product!==0x0ce6&&message.payload?.product!==0x0df2))) ||
             (result.playstationVersions!==undefined&&(!validPlaystationVersions(result.playstationVersions)||message.payload?.vendor!==0x054c||[0x05c4,0x09cc,0x0ce6,0x0df2].indexOf(message.payload?.product as number)<0)) ||
+            (result.auxiliary!==undefined&&(!validAuxiliary(result.auxiliary)||message.payload?.vendor!==0x054c||[0x05c4,0x09cc,0x0ce6,0x0df2].indexOf(message.payload?.product as number)<0||((result.auxiliary as Record<string,unknown>).touchpad==="integrated"&&[0x05c4,0x09cc].indexOf(message.payload?.product as number)<0))) ||
             typeof result.rumble !== "string" ||
             ["unknown", "not-reported", "advertised"].indexOf(result.rumble) < 0 ||
             !(result.effectSlots === null || (typeof result.effectSlots === "number" &&
@@ -228,7 +235,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       }
       if (accepted) accepted(result);
       // Do not forward unsolicited native fields for the restricted operation.
-      message.respond(mode === "capabilities" ? {returnValue:true,batteryPresent:result.batteryPresent,capacity:result.capacity,charge:result.charge,ledCount:result.ledCount,rumble:result.rumble,effectSlots:result.effectSlots,writeEnabled:false,...(result.playerLedMask===undefined?{}:{playerLedMask:result.playerLedMask}),...(result.lightbar===undefined?{}:{lightbar:result.lightbar}),...(result.dualsenseLeds===undefined?{}:{dualsenseLeds:result.dualsenseLeds}),...(result.playstationVersions===undefined?{}:{playstationVersions:result.playstationVersions})} :
+      message.respond(mode === "capabilities" ? {returnValue:true,batteryPresent:result.batteryPresent,capacity:result.capacity,charge:result.charge,ledCount:result.ledCount,rumble:result.rumble,effectSlots:result.effectSlots,writeEnabled:false,...(result.playerLedMask===undefined?{}:{playerLedMask:result.playerLedMask}),...(result.lightbar===undefined?{}:{lightbar:result.lightbar}),...(result.dualsenseLeds===undefined?{}:{dualsenseLeds:result.dualsenseLeds}),...(result.playstationVersions===undefined?{}:{playstationVersions:result.playstationVersions}),...(result.auxiliary===undefined?{}:{auxiliary:result.auxiliary})} :
         mode === "broker-status" ? (result.mode==="absent"?{returnValue:true,mode:"absent"}:{returnValue:true,mode:result.mode,protocolVersion:result.protocolVersion,remainingMs:result.remainingMs}) :
         mode === "xinput-inspect" ? {returnValue:true,instance:result.instance,attempted:result.attempted} :
         mode === "xinput-activate" ? {returnValue:true,status:result.status} : result);

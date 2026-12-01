@@ -308,8 +308,13 @@ test("read-only capability screen reports battery and LEDs or unavailable metada
   await expect(screen.getByText("Effect slots: 16")).toBeVisible();
   await expect(screen.getByText("Driver-reported lightbar (not physical verification)")).toBeVisible();
   await expect(screen.getByText("RGB: 32, 64, 128 · On")).toBeVisible();
+  await expect(screen.getByText("Touchpad: Integrated input interface")).toBeVisible();
+  await expect(screen.getByText("Gyroscope: unknown")).toBeVisible();
   await screen.getByRole("button",{name:"Back to devices"}).click();
   await page.getByRole("group",{name:"Native Fixture DualSense"}).getByRole("button",{name:"Capabilities"}).click();
+  await expect(screen.getByText("Accelerometer: Advertised")).toBeVisible();
+  await expect(screen.getByText("Gyroscope: Advertised")).toBeVisible();
+  await expect(screen.getByText("Touchpad: Separate input interface")).toBeVisible();
   await expect(screen.getByText("Firmware version: 0x00010203")).toBeVisible();
   await expect(screen.getByText("Hardware version: 0x00000004")).toBeVisible();
   await expect(screen.getByText("DualSense driver-reported RGB intensities")).toBeVisible();

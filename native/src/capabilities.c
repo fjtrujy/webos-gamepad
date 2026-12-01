@@ -165,6 +165,7 @@ gp_snapshot_result gp_read_capabilities(const char *root, const gp_device *devic
     }
     if(caps.leds)(void)gp_read_dualsense_leds(root,device,&caps.dualsense_leds);
     (void)read_playstation_versions(root,device,&caps.playstation_versions);
+    (void)gp_read_auxiliary(root,device,&caps.auxiliary);
     *out = caps;
     return GP_SNAPSHOT_OK;
 }
@@ -205,6 +206,15 @@ bool gp_capabilities_json(FILE *out, const gp_capabilities *caps)
         fputs(",\"playstationVersions\":{",out);
         if(v->firmware_known)fprintf(out,"\"firmware\":\"0x%08" PRIx32 "\"",v->firmware);
         if(v->hardware_known)fprintf(out,"%s\"hardware\":\"0x%08" PRIx32 "\"",v->firmware_known?",":"",v->hardware);
+        fputs("}",out);
+    }
+    if(caps->auxiliary.accelerometer||caps->auxiliary.gyroscope||caps->auxiliary.touchpad){
+        const gp_auxiliary_capabilities *a=&caps->auxiliary;
+        bool comma=false;
+        fputs(",\"auxiliary\":{",out);
+        if(a->accelerometer){fputs("\"accelerometer\":true",out);comma=true;}
+        if(a->gyroscope){fprintf(out,"%s\"gyroscope\":true",comma?",":"");comma=true;}
+        if(a->touchpad)fprintf(out,"%s\"touchpad\":\"%s\"",comma?",":"",a->integrated_touchpad?"integrated":"separate");
         fputs("}",out);
     }
     fputs(",\"writeEnabled\":false}\n", out);
@@ -377,5 +387,127 @@ static gp_snapshot_result read_playstation_versions(const char *root,const gp_de
     if(!same_directory(parent,&parent_before)||!same_directory(input,&input_before)||
        sony_parent(root,device,"playstation",canonical,parent,base)!=GP_SNAPSHOT_OK)return GP_SNAPSHOT_GONE;
     if(!result.firmware_known&&!result.hardware_known)return GP_SNAPSHOT_UNSUPPORTED;
+    *out=result;return GP_SNAPSHOT_OK;
+}
+
+/* Input sysfs bitmaps are emitted in descending kernel unsigned-long
+ * words, not as one arbitrary hexadecimal integer. Target webOS and
+ * its kernel are both 32-bit; native host fixtures use their own width.
+ * All auxiliary axes/properties of interest fit in 64 bits. */
+static bool bitmap64(const char *text,unsigned bits,uint64_t *out)
+{
+    uint64_t value=0,word=0;
+    unsigned digits=0,words=0;
+    const char *p;
+    if(bits!=32&&bits!=64)return false;
+    for(p=text;;p++){
+        unsigned digit;
+        if(*p==' '||!*p){
+            if(!digits||++words>64/bits)return false;
+            if(bits==64)value=word;
+            else value=(value<<32)|word;
+            if(!*p)break;
+            digits=0;word=0;continue;
+        }
+        if(*p>='0'&&*p<='9')digit=(unsigned)(*p-'0');
+        else if(*p>='a'&&*p<='f')digit=(unsigned)(*p-'a'+10);
+        else return false;
+        if(++digits>bits/4)return false;
+        word=(word<<4)|digit;
+    }
+    *out=value;return true;
+}
+static bool input_bitmap(const char *dir,const char *name,uint64_t *out)
+{
+    char buf[64];
+    return attribute(dir,name,buf,sizeof buf)&&bitmap64(buf,sizeof(unsigned long)*CHAR_BIT,out);
+}
+static bool input_ids(const char *dir,const gp_device *d)
+{
+    const char *fields[]={"id/bustype","id/vendor","id/product","id/version"};
+    unsigned expected[]={d->bus,d->vendor,d->product,d->version},i;
+    char buf[32],want[5];
+    for(i=0;i<4;i++){
+        snprintf(want,sizeof want,"%04x",expected[i]);
+        if(!attribute(dir,fields[i],buf,sizeof buf)||strcmp(buf,want))return false;
+    }
+    return true;
+}
+#define GP_ABS_TOUCH_MASK ((UINT64_C(1)<<47)|(UINT64_C(1)<<53)|(UINT64_C(1)<<54)|(UINT64_C(1)<<57))
+static bool input_dir_name(const char *name)
+{
+    const char *p;
+    if(strncmp(name,"input",5)||!name[5])return false;
+    for(p=name+5;*p;p++)if(*p<'0'||*p>'9')return false;
+    return true;
+}
+gp_snapshot_result gp_read_auxiliary(const char *root,const gp_device *d,gp_auxiliary_capabilities *out)
+{
+    char canonical[PATH_MAX],parent[PATH_MAX],base[32],input[PATH_MAX],dir[PATH_MAX],child[PATH_MAX];
+    char name[GP_NAME_SIZE+32],motion[GP_NAME_SIZE+32],touch[GP_NAME_SIZE+32];
+    struct stat p_before,i_before,dir_before,c_before;
+    gp_auxiliary_capabilities result={0};
+    gp_snapshot_result rc;
+    DIR *entries=NULL;struct dirent *entry;
+    unsigned scanned=0,motion_count=0,touch_count=0;
+    bool legacy=false,ok=true;
+    uint64_t axes,props;
+    if(!out)return GP_SNAPSHOT_INVALID;
+    *out=result;
+    if(!d||!memchr(d->name,0,sizeof d->name)||!d->name[0]||
+       (d->product!=0x05c4&&d->product!=0x09cc&&d->product!=0x0ce6&&d->product!=0x0df2))return GP_SNAPSHOT_UNSUPPORTED;
+    rc=sony_parent(root,d,"playstation",canonical,parent,base);
+    if(rc==GP_SNAPSHOT_UNSUPPORTED&&(d->product==0x05c4||d->product==0x09cc)){
+        rc=sony_parent(root,d,"sony",canonical,parent,base);legacy=true;
+    }
+    if(rc!=GP_SNAPSHOT_OK)return rc;
+    if(snprintf(input,sizeof input,"%s%s",canonical,d->sysfs)>=(int)sizeof input||
+       lstat(parent,&p_before)||!S_ISDIR(p_before.st_mode)||
+       lstat(input,&i_before)||!S_ISDIR(i_before.st_mode)||!same_directory(input,&i_before)||
+       !input_ids(input,d)||!attribute(input,"name",name,sizeof name)||strcmp(name,d->name))return GP_SNAPSHOT_GONE;
+    if(legacy){
+        /* Linux 4.4 hid-sony registers MT slots on the primary input.
+         * Do not interpret undocumented DS3/DS4 motion/pressure axes. */
+        if(input_bitmap(input,"capabilities/abs",&axes)&&(axes&GP_ABS_TOUCH_MASK)==GP_ABS_TOUCH_MASK)
+            result.touchpad=result.integrated_touchpad=true;
+    }else{
+        snprintf(motion,sizeof motion,"%s Motion Sensors",d->name);
+        snprintf(touch,sizeof touch,"%s Touchpad",d->name);
+        if(snprintf(dir,sizeof dir,"%s/input",parent)>=(int)sizeof dir||
+           lstat(dir,&dir_before)||!S_ISDIR(dir_before.st_mode)||!same_directory(dir,&dir_before))return GP_SNAPSHOT_GONE;
+        entries=opendir(dir);if(!entries)return GP_SNAPSHOT_IO;
+        for(;;){
+            errno=0;entry=readdir(entries);
+            if(!entry){if(errno)ok=false;break;}
+            if(++scanned>64){ok=false;break;}
+            if(!input_dir_name(entry->d_name))continue;
+            if(snprintf(child,sizeof child,"%s/%s",dir,entry->d_name)>=(int)sizeof child||
+               !strcmp(child,input)||lstat(child,&c_before)||!S_ISDIR(c_before.st_mode)||
+               !same_directory(child,&c_before)||!input_ids(child,d)||
+               !attribute(child,"name",name,sizeof name))continue;
+            if(strcmp(name,motion)&&strcmp(name,touch))continue;
+            if(!strcmp(name,motion)){
+                ++motion_count;
+                if(input_bitmap(child,"properties",&props)&&(props&(UINT64_C(1)<<6))&&
+                   input_bitmap(child,"capabilities/abs",&axes)&&same_directory(child,&c_before)){
+                    result.accelerometer=(axes&7)==7;
+                    result.gyroscope=(axes&56)==56;
+                }
+            }else{
+                ++touch_count;
+                if(input_bitmap(child,"properties",&props)&&(props&(UINT64_C(1)<<2))&&
+                   input_bitmap(child,"capabilities/abs",&axes)&&
+                   (axes&GP_ABS_TOUCH_MASK)==GP_ABS_TOUCH_MASK&&same_directory(child,&c_before))
+                    result.touchpad=true;
+            }
+        }
+        closedir(entries);
+        if(!ok||!same_directory(dir,&dir_before))return GP_SNAPSHOT_IO;
+        if(motion_count!=1)result.accelerometer=result.gyroscope=false;
+        if(touch_count!=1)result.touchpad=false;
+    }
+    if(!same_directory(parent,&p_before)||!same_directory(input,&i_before)||
+       sony_parent(root,d,legacy?"sony":"playstation",canonical,parent,base)!=GP_SNAPSHOT_OK)return GP_SNAPSHOT_GONE;
+    if(!result.accelerometer&&!result.gyroscope&&!result.touchpad)return GP_SNAPSHOT_UNSUPPORTED;
     *out=result;return GP_SNAPSHOT_OK;
 }

@@ -326,3 +326,24 @@ again after reading. See Linux v6.6 `drivers/hid/hid-playstation.c`,
 are reported verbatim, not interpreted as marketing firmware versions.
 Legacy drivers may expose neither. Recompile SDK consumers because
 `gp_capabilities` now includes the optional metadata.
+
+### Motion and touchpad discovery
+
+The optional auxiliary metadata reports positive driver capabilities only.
+For DS4/DualSense/Edge on modern hid-playstation (Linux v6.6 reference),
+scan at most 64 direct input directory entries under the exact HID parent.
+Require the primary identity and name, matching sibling bus/vendor/product/
+version, exact Motion Sensors or Touchpad name suffix, input property and
+axis capability bits. Ambiguous sibling matches do not advertise that group.
+Motion requires INPUT_PROP_ACCELEROMETER and individual complete XYZ or
+RX/RY/RZ groups. Touchpad requires INPUT_PROP_BUTTONPAD and MT slot,
+position X/Y and tracking ID. Legacy Linux v4.4 hid-sony DS4 registers MT
+slots on the primary input: advertise integrated touchpad only when the
+full MT capability mask is present. DS3 auxiliary axes remain uninterpreted.
+Sysfs bitmap word width is assumed to match the native process/kernel
+unsigned-long width (as on the target ARMv7). No auxiliary event readers,
+coordinates, orientation values, gestures, or physical validation are added.
+Missing data is unknown, not absence. The diagnostic export includes only
+these positive flags, never device names or paths. Rebuild consumers of
+updated gp_capabilities. See drivers/hid/hid-playstation.c in Linux v6.6
+and drivers/hid/hid-sony.c in v4.4.

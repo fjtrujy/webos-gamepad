@@ -5,6 +5,7 @@
 #include "gamepad/ds3_leds.h"
 #include "gamepad/ds4_lightbar.h"
 #include "gamepad/dualsense_leds.h"
+#include "gamepad/auxiliary.h"
 
 typedef enum {
     GP_CHARGE_UNKNOWN, GP_CHARGE_CHARGING, GP_CHARGE_DISCHARGING,
@@ -24,6 +25,7 @@ typedef struct {
     gp_ds4_lightbar lightbar;
     gp_dualsense_leds dualsense_leds;
     gp_playstation_versions playstation_versions;
+    gp_auxiliary_capabilities auxiliary;
 } gp_capabilities;
 
 /* Root parameter is for host fixtures only. CLI always uses /sys and a

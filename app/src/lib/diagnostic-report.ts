@@ -50,7 +50,7 @@ export async function collectDiagnostics(io:DiagnosticIO,storage:ProfileStorage,
       const capabilities=await attempt(async()=>{
         const c=await io.readCapabilities(input);
         if(!validCapabilities(c))throw new Error("invalid capabilities");
-        return {batteryPresent:c.batteryPresent,ledCount:c.ledCount,rumble:c.rumble,effectSlots:c.effectSlots};
+        return {batteryPresent:c.batteryPresent,ledCount:c.ledCount,rumble:c.rumble,effectSlots:c.effectSlots,...(c.auxiliary?{auxiliary:c.auxiliary}:{})};
       });
       if(!active())return undefined;
       controllers.push({...metadata(input),sample,capabilities});
