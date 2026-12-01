@@ -347,3 +347,21 @@ Missing data is unknown, not absence. The diagnostic export includes only
 these positive flags, never device names or paths. Rebuild consumers of
 updated gp_capabilities. See drivers/hid/hid-playstation.c in Linux v6.6
 and drivers/hid/hid-sony.c in v4.4.
+
+### Portable motion and multitouch streams
+
+`gamepad/auxiliary_stream.h` supplies allocation-free, single-owner
+`gp_motion_stream` and `gp_touch_stream` for separate verified input
+interfaces. Motion retains raw signed driver values, nominal range and
+resolution (0 unknown) for complete XYZ/RX-RY-RZ groups. No orientation
+or physical unit conversion is inferred. Touch supports Linux MT type B
+with one/two slots, tracking ID, known X/Y coordinates and BTN_LEFT click.
+A new ID may reuse known slot coordinates (kernel duplicate suppression).
+Active slots require complete coordinates and unique IDs. Values are
+committed at SYN_REPORT, not at each individual event.
+SYN_DROPPED or malformed relevant touch event invalidates the exported
+state until a fresh verified baseline is supplied at the resync boundary.
+Resync requires unchanged capabilities, and never reconstructs events
+from a gap. On device removal discard the stream. The portable decoder
+has no OS/device access or IPC. SDK smoke links the new entry points;
+200000 synthetic touch frames and 1031 injected loss boundaries tested.

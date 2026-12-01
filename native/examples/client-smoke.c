@@ -1,6 +1,8 @@
 #include "gamepad/mapping.h"
 #include "gamepad/event_reader.h"
 #include "gamepad/multiplayer.h"
+#include "gamepad/auxiliary_stream.h"
+#include "gamepad/action_tracker.h"
 
 /* External SDK consumer smoke test; requires no input devices. */
 int main(void)
@@ -28,5 +30,14 @@ int main(void)
     if (gp_multiplayer_status(players, 0) != GP_PLAYER_EMPTY ||
         gp_multiplayer_fd(players, 0) != -1) return 5;
     gp_multiplayer_destroy(players);
+    {
+        gp_touch_stream touch;
+        gp_touch_state state={.slots=1,.xmin=0,.xmax=1919,.ymin=0,.ymax=1079};
+        gp_action_tracker tracker={0};
+        gp_action_frame frame;
+        state.contacts[0].tracking_id=-1;
+        if(!gp_touch_init(&touch,&state)||!gp_touch_snapshot(&touch,&state))return 6;
+        if(!gp_action_tracker_feed(&tracker,&result)||!gp_action_tracker_take(&tracker,&frame)||!frame.ready)return 7;
+    }
     return 0;
 }

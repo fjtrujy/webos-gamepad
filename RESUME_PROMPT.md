@@ -508,3 +508,8 @@ closes; real nonblocking pipes and production capture/session code.
 LS2 history checks schema/counters/terminal status; invalid read retains
 cleanup-only token (no renewal); native gone clears token.
 Next portable motion/touch decoder, no auxiliary device access yet.
+
+Portable auxiliary decoder: gamepad/auxiliary_stream.h motion (complete
+XYZ/RX-RY-RZ groups, raw range/resolution) and MT type B (1/2 slots,
+tracking IDs, known coordinates, click), SYN_REPORT commit and loss
+resync. No hardware I/O or IPC. Next verified Linux read-only adapter.

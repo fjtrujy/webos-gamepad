@@ -1209,3 +1209,9 @@ Record progress here after each milestone, including failures and their causes, 
   LS2 monotonic counter/schema/history validation; failed reads cannot
   renew a quarantined token, cleanup still allowed. Next portable
   motion and multitouch input decoding; no TV access.
+
+- [x] Portable native motion/MT event streams: signed driver values,
+  explicit axes and resolution, two independent contacts and click,
+  committed frames, loss/rebaseline and invalid range/slot/ID checks.
+  200000 synthetic touch frames; SDK consumer smoke. Next scoped Linux
+  read-only auxiliary snapshot adapter and injected ioctl tests.
