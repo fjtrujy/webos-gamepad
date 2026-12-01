@@ -39,6 +39,7 @@ jobs:
           build/client/gamepad-client-smoke
           build/client/gamepad-monitor --help
           build/client/gamepad-aux-monitor --help
+          build/client/gamepad-multiplayer-monitor --help
           build/client/gamepad-four-player --self-test
 
   native-macos:
@@ -58,6 +59,7 @@ jobs:
           build/client/gamepad-client-smoke
           build/client/gamepad-monitor --help
           build/client/gamepad-aux-monitor --help
+          build/client/gamepad-multiplayer-monitor --help
           build/client/gamepad-four-player --self-test
 
   frontend:

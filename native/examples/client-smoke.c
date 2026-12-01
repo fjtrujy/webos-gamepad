@@ -37,6 +37,11 @@ int main(void)
     if (gp_multiplayer_aux_status(players, 0, GP_AUX_MOTION) != GP_PLAYER_EMPTY ||
         gp_multiplayer_aux_fd(players, 0, GP_AUX_TOUCH) != -1 ||
         gp_multiplayer_aux_enable(players, 0, GP_AUX_MOTION) != GP_SNAPSHOT_GONE) return 13;
+    {
+        gp_multiplayer_ready ready;
+        if(gp_multiplayer_wait(players,0,&ready)!=0||ready.primary||ready.auxiliary)return 14;
+        ready=gp_multiplayer_lost(players);if(ready.primary||ready.auxiliary)return 15;
+    }
     gp_multiplayer_destroy(players);
     {
         gp_touch_stream touch;

@@ -34,6 +34,7 @@ docker run --rm -i --platform linux/arm64 --entrypoint sh \
     cp /tmp/arm/gamepad-broker /out/gamepad-broker
     sh scripts/verify-webos-elf.sh /tmp/arm/gamepad-monitor --allow-librt
     sh scripts/verify-webos-elf.sh /tmp/arm/gamepad-aux-monitor --allow-librt
+    sh scripts/verify-webos-elf.sh /tmp/arm/gamepad-multiplayer-monitor --allow-librt
     sh scripts/verify-webos-elf.sh /tmp/arm/gamepad-four-player
     cmake --install /tmp/arm --prefix /tmp/sdk
     cmake -S /tmp/sdk/share/webos-gamepad/examples -B /tmp/client \
@@ -43,6 +44,7 @@ docker run --rm -i --platform linux/arm64 --entrypoint sh \
     sh scripts/verify-webos-elf.sh /tmp/client/gamepad-client-smoke --allow-librt
     sh scripts/verify-webos-elf.sh /tmp/client/gamepad-monitor --allow-librt
     sh scripts/verify-webos-elf.sh /tmp/client/gamepad-aux-monitor --allow-librt
+    sh scripts/verify-webos-elf.sh /tmp/client/gamepad-multiplayer-monitor --allow-librt
     sh scripts/verify-webos-elf.sh /tmp/client/gamepad-four-player
     tar -C /tmp/sdk -czf /out/webos-gamepad-native-sdk.tar.gz .
     WEBOS_NATIVE_BINARY=/tmp/arm/gamepad-inventory WEBOS_BROKER_CLIENT_BINARY=/tmp/arm/gamepad-broker-client npm run package

@@ -59,4 +59,16 @@ bool gp_multiplayer_aux_snapshot(const gp_multiplayer *,unsigned,gp_auxiliary_ki
  * pump after earlier callbacks. The caller pumps primary readers first. */
 void gp_multiplayer_aux_pump_ready(gp_multiplayer *,unsigned mask,gp_player_aux_frame_fn,void *);
 void gp_multiplayer_aux_pump(gp_multiplayer *,gp_player_aux_frame_fn,void *);
+
+/* Combined readiness, including error/hangup descriptors. This only waits;
+ * callers check their own deadlines and pump primary before auxiliary.
+ * Timeout 0..250 ms, -1 on invalid argument or poll error (incl. EINTR).
+ * On failure or timeout both output masks are zero. No implicit I/O. */
+enum { GP_PLAYER_WAIT_MAX_MS=250, GP_PLAYER_LOSS_RETRY_MS=10 };
+typedef struct { unsigned primary,auxiliary; } gp_multiplayer_ready;
+int gp_multiplayer_wait(const gp_multiplayer *,int timeout_ms,gp_multiplayer_ready *);
+/* Loss may need a fresh pump even if a bounded batch ended exactly at
+ * queue exhaustion. Retry these masks at least every 10 ms until resync
+ * or failure, and service all readers at least every 250 ms. */
+gp_multiplayer_ready gp_multiplayer_lost(const gp_multiplayer *);
 #endif

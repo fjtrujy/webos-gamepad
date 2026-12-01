@@ -468,3 +468,28 @@ deliver primary callbacks), including failed enable due to primary
 identity change. Reassignment resets auxiliary selections; re-enabling
 requires an explicit call. No automatic reconnect, sensor permission
 change, hardware write, or physical support claim is implied.
+
+For a combined readiness loop, `gp_multiplayer_wait` polls all owned
+primary and auxiliary descriptors together (maximum 12). It returns two
+bitmasks, including error/hangup readiness, without reading or dispatching
+events. A timeout is at most 250ms; handle EINTR and check the monotonic
+deadline before pumping. Use `gp_multiplayer_lost` to retry only lost
+readers at most 10ms later even if their queues are no longer readable.
+Perform a complete inventory reconciliation and pump all channels at
+least every 250ms. Always service the primary mask first so a removed
+primary closes its sensors before an auxiliary readiness bit is used.
+
+The optional installed example `gamepad-multiplayer-monitor` shows this
+pattern without recording any sensor values:
+
+```sh
+gamepad-multiplayer-monitor 10 event7 both event8 none
+```
+
+Each of one to four explicitly selected primary interfaces must open;
+sensor requests are `none`, `motion`, `touch`, or `both`. A requested
+sensor that cannot open aborts initialization, rather than silently
+falling back. During monitoring, disconnection is isolated and no reader
+is reopened automatically. The example reports per-channel frame, loss
+and rebaseline counts, not hardware latency, calibrated measurements or
+an assertion of lossless capture. It is not in the IPK or started by it.

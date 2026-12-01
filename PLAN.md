@@ -1267,3 +1267,11 @@ Record progress here after each milestone, including failures and their causes, 
   constructor keeps the ordinary primary-only SDK dependency profile.
   80000 synthetic callbacks and injected stale-primary/partial-open
   tests; installed SDK and ARM ELF verification. No broker or TV changes.
+
+- [x] Combined native readiness helper and opt-in multiplayer monitor:
+  poll up to twelve owned descriptors; separate primary/auxiliary masks,
+  error/hangup dispatch, loss-only retry mask and primary-first cleanup.
+  Real nonblocking pipe fixture covers all channels and HUP/loss races.
+  Monitor uses bounded monotonic duration, 250ms inventory sweep and
+  10ms loss-only retry; counts only, no sensor recording or auto-reopen.
+  Installed example and ARM checks integrated into packaging and CI.

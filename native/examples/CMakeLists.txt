@@ -10,3 +10,5 @@ target_link_libraries(gamepad-four-player PRIVATE WebOSGamepad::core)
 
 add_executable(gamepad-aux-monitor auxiliary-monitor.c)
 target_link_libraries(gamepad-aux-monitor PRIVATE WebOSGamepad::core)
+add_executable(gamepad-multiplayer-monitor multiplayer-monitor.c)
+target_link_libraries(gamepad-multiplayer-monitor PRIVATE WebOSGamepad::core)
