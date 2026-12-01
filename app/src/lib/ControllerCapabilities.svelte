@@ -40,6 +40,10 @@
       <p>{$t("Driver-reported player LEDs (not physical verification)")}</p>
       <p>{#each [1,2,3,4] as player}<span>LED {player}: {(caps.playerLedMask & (1<<(player-1)))!==0?$t("On"):$t("Off")} · </span>{/each}</p>
     {/if}
+    {#if caps.lightbar}
+      <p>{$t("Driver-reported lightbar (not physical verification)")}</p>
+      <p>RGB: {caps.lightbar.red}, {caps.lightbar.green}, {caps.lightbar.blue} · {$t(caps.lightbar.enabled?"On":"Off")}</p>
+    {/if}
     <h2>{$t("Force feedback")}</h2>
     <p>{$t(caps.rumble === "advertised" ? "Rumble advertised by selected input interface" : caps.rumble === "not-reported" ? "Rumble not reported by selected input interface" : "Rumble capability unavailable")}</p>
     <p>{$t("Effect slots")}: {caps.effectSlots === null ? $t("unknown") : caps.effectSlots}</p>

@@ -16,6 +16,11 @@ type RunSnapshot = (args: string[], done: (error: Error | null, output: string) 
 const APP_ID = "com.fjtrujy.webosgamepad";
 const isU16 = (value: unknown): value is number =>
   typeof value === "number" && isFinite(value) && Math.floor(value) === value && value >= 0 && value <= 65535;
+function validLightbar(value:unknown):boolean {
+  if(!value||typeof value!=="object"||Array.isArray(value))return false;
+  const c=value as Record<string,unknown>;
+  return Object.keys(c).length===4&&[c.red,c.green,c.blue].every(n=>isU16(n)&&n<=255)&&typeof c.enabled==="boolean";
+}
 const isField = (value: unknown, limit = 128): value is string =>
   typeof value === "string" && value.indexOf("\0") < 0 && Buffer.byteLength(value, "utf8") < limit;
 const isInstance = (value: unknown): value is string => typeof value === "string" &&
@@ -158,7 +163,8 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
             ["unknown", "charging", "discharging", "full", "not-charging"].indexOf(result.charge) < 0 ||
             (!result.batteryPresent && (result.capacity !== null || result.charge !== "unknown")) ||
             !isU16(result.ledCount) || result.ledCount > 256 ||
-            (result.playerLedMask!==undefined&&(!isU16(result.playerLedMask)||result.playerLedMask>15||result.ledCount<4)) ||
+            (result.playerLedMask!==undefined&&(!isU16(result.playerLedMask)||result.playerLedMask>15||result.ledCount<4||message.payload?.vendor!==0x054c||message.payload?.product!==0x0268)) ||
+            (result.lightbar!==undefined&&(!validLightbar(result.lightbar)||result.ledCount<4||result.playerLedMask!==undefined||message.payload?.vendor!==0x054c||(message.payload?.product!==0x05c4&&message.payload?.product!==0x09cc))) ||
             typeof result.rumble !== "string" ||
             ["unknown", "not-reported", "advertised"].indexOf(result.rumble) < 0 ||
             !(result.effectSlots === null || (typeof result.effectSlots === "number" &&
@@ -172,7 +178,8 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       }
       if (accepted) accepted(result);
       // Do not forward unsolicited native fields for the restricted operation.
-      message.respond(mode === "broker-status" ? (result.mode==="absent"?{returnValue:true,mode:"absent"}:{returnValue:true,mode:result.mode,protocolVersion:result.protocolVersion,remainingMs:result.remainingMs}) :
+      message.respond(mode === "capabilities" ? {returnValue:true,batteryPresent:result.batteryPresent,capacity:result.capacity,charge:result.charge,ledCount:result.ledCount,rumble:result.rumble,effectSlots:result.effectSlots,writeEnabled:false,...(result.playerLedMask===undefined?{}:{playerLedMask:result.playerLedMask}),...(result.lightbar===undefined?{}:{lightbar:result.lightbar})} :
+        mode === "broker-status" ? (result.mode==="absent"?{returnValue:true,mode:"absent"}:{returnValue:true,mode:result.mode,protocolVersion:result.protocolVersion,remainingMs:result.remainingMs}) :
         mode === "xinput-inspect" ? {returnValue:true,instance:result.instance,attempted:result.attempted} :
         mode === "xinput-activate" ? {returnValue:true,status:result.status} : result);
     }

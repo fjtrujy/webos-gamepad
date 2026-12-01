@@ -1101,3 +1101,9 @@ Record progress here after each milestone, including failures and their causes, 
   expiry, stop/write failure and stale identity. Next: read-only DS4 RGB
   discovery, physical pilot contract/diagnostic planning and scheduler
   profiling. TV deployment remains postponed.
+
+- [x] Offline legacy DS4 lightbar discovery: strict read-only RGB/global
+  metadata for matching Sony HID parents and channel ranges; LS2 validation
+  and capability screen. DS3 mapping retained; DS5 is not inferred from
+  DS4 naming. No RGB writes or physical tests. Next: offline physical
+  pilot contract/fault validation and battery/reconnection architecture.

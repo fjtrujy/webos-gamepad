@@ -118,6 +118,9 @@ test("controller capability metadata distinguishes absent data and real zero cap
   expect(validCapabilities({ ...xbox, capacity: 0 })).toBe(false);
   expect(validCapabilities({ ...ds4, ledCount: -1 })).toBe(false);
   expect(ds4).toMatchObject({rumble:"advertised",effectSlots:16});
+  expect(ds4.lightbar).toEqual({red:32,green:64,blue:128,enabled:true});
+  expect(validCapabilities({...ds4,lightbar:{...ds4.lightbar,red:256}})).toBe(false);
+  expect(validCapabilities({...ds4,playerLedMask:1})).toBe(false);
   expect(validCapabilities({...ds4,rumble:"unknown"})).toBe(false);
   await expect(manager.readCapabilities({ ...inputs[0], event: "event99" })).rejects.toBeDefined();
 });

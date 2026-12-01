@@ -320,3 +320,25 @@ test("feedback simulation requires exact caller, token, consent and synthetic re
   expect(await run({action:"stop",session:token})).toEqual(reply);
   expect(await run({action:"read",session:token})).toMatchObject({errorCode:1});
 });
+
+test("legacy DS4 lightbar metadata is model-scoped, bounded and read-only",async()=>{
+  const input={event:"event7",bus:5,vendor:0x054c,product:0x05c4,version:1,name:"Controller",unique:"",physical:"",sysfs:"/devices/fixture/input/input7"};
+  const lightbar={red:32,green:64,blue:128,enabled:true};
+  const base={returnValue:true,batteryPresent:true,capacity:80,charge:"discharging",ledCount:4,rumble:"advertised",effectSlots:16,writeEnabled:false};
+  let reply:Record<string,unknown>={...base,lightbar,privatePath:"/sys/private"};
+  const {request}=setup(()=>{},(_args,done)=>done(null,JSON.stringify(reply)));
+  expect(await request("input/capabilities",input)).toEqual({...base,lightbar});
+  expect(await request("input/capabilities",{...input,product:0x09cc})).toEqual({...base,lightbar});
+  expect(await request("input/capabilities",{...input,product:0x0ce6})).toMatchObject({errorCode:4});
+  expect(await request("input/capabilities",{...input,vendor:0x045e})).toMatchObject({errorCode:4});
+  for(const light of [null,{...lightbar,red:256},{...lightbar,blue:-1},{...lightbar,green:1.5},{...lightbar,enabled:1},{...lightbar,path:"/sys/private"}]){
+    reply={...base,lightbar:light};
+    expect(await request("input/capabilities",input)).toMatchObject({errorCode:4});
+  }
+  reply={...base,lightbar,ledCount:3};
+  expect(await request("input/capabilities",input)).toMatchObject({errorCode:4});
+  reply={...base,lightbar,playerLedMask:2};
+  expect(await request("input/capabilities",input)).toMatchObject({errorCode:4});
+  reply={...base,playerLedMask:2};
+  expect(await request("input/capabilities",input)).toMatchObject({errorCode:4});
+});

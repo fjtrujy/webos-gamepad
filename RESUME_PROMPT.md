@@ -399,3 +399,12 @@ write gate remains OFF. Native fixture tests cover all 16 partial-open
 failure cases and isolated runtime failures; uncertain LED reservations
 are retained. Next continue offline DS4 read-only RGB capability discovery,
 physical pilot contracts and capture scheduler profiling. No TV access.
+
+Legacy DS4 RGB discovery milestone: gp_read_ds4_lightbar requires exact
+054c:05c4/09cc Sony HID identity, bound legacy sony driver and four owned
+RGB/global channels with exact brightness bounds. Optional lightbar
+capability is validated against the selected model and displayed read-only.
+DS3 and DS4 share discovery guards; DualSense mapping is not inferred.
+Native SDK gp_capabilities grew; rebuild against matched headers/library.
+No physical writes, RGB adapter or TV execution. Continue offline physical
+pilot contract and fault validation, battery and reconnection architecture.

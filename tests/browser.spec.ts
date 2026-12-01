@@ -306,6 +306,11 @@ test("read-only capability screen reports battery and LEDs or unavailable metada
   await page.getByRole("group",{name:"Native Fixture DS4"}).getByRole("button",{name:"Capabilities"}).click();
   await expect(screen.getByText("Rumble advertised by selected input interface")).toBeVisible();
   await expect(screen.getByText("Effect slots: 16")).toBeVisible();
+  await expect(screen.getByText("Driver-reported lightbar (not physical verification)")).toBeVisible();
+  await expect(screen.getByText("RGB: 32, 64, 128 · On")).toBeVisible();
+  await screen.getByRole("button",{name:"Back to devices"}).click();
+  await page.getByRole("group",{name:"Native Fixture DualSense"}).getByRole("button",{name:"Capabilities"}).click();
+  await expect(screen.getByText("Driver-reported lightbar (not physical verification)")).toHaveCount(0);
 });
 
 test("DS3 simulated activation is explicit and distinguishes input from command success", async ({ page }) => {

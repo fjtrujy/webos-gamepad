@@ -229,3 +229,24 @@ A multi-channel update is not atomic; partial updates may remain after a
 failure. Brightness readback cannot establish the physical LED state or
 preserve hardware blink patterns. Do not enable the actual write adapters
 until these limitations and live hardware behavior have been reviewed.
+
+### Legacy DualShock 4 lightbar metadata
+
+The optional read-only `gamepad/ds4_lightbar.h` mapping requires a Sony
+054c:05c4 or 054c:09cc USB/Bluetooth HID instance bound to the legacy sony
+driver, with exact owned `HIDNAME:red`, `:green`, `:blue` and `:global`
+LED class entries. RGB channels must advertise 255 maximum brightness;
+the global channel must be binary. All four values must be readable or
+the mapping is omitted. DS3 and DS4 share the exact parent/channel guard.
+The capability response optionally includes `lightbar` with RGB and global
+enabled state; the service checks the selected model, exact fields and
+ranges, and strips unsolicited capability fields. The UI shows driver
+readback only. This does not establish physical brightness, actual colors,
+blink patterns, or support for other drivers. DualSense is deliberately
+excluded. No RGB write adapter or feedback IPC is enabled.
+
+The native fixture models a legacy 054c:05c4 Bluetooth controller and checks
+channel aliases, missing entries, wrong driver and out-of-range values;
+other supported IDs and transports still require hardware validation.
+The development SDK's gp_capabilities struct is extended; rebuild native
+clients against the matching SDK headers and library.

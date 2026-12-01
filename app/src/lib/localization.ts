@@ -261,6 +261,7 @@ const spanish={
   "LEDs":"LED",
   "readable LED entries detected. Player assignment and LED writes are not enabled.":"entradas LED legibles detectadas. La asignación de jugador y la escritura de LED no están habilitadas.",
   "Driver-reported player LEDs (not physical verification)":"LED de jugador informados por el driver (sin verificación física)",
+  "Driver-reported lightbar (not physical verification)":"Barra luminosa informada por el driver (sin verificación física)",
   "On":"Encendido",
   "Off":"Apagado",
   "Force feedback":"Respuesta háptica",
