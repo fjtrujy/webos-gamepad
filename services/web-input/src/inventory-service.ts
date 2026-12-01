@@ -1,3 +1,4 @@
+import {parseAuxiliaryObservation} from "./auxiliary-observation";
 // Keep this module compatible with the legacy TV Node runtime.
 export interface InventoryMessage {
   sender?: string;
@@ -161,7 +162,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
   let feedbackToken:string|undefined;
   let pilot:{token:string;phase:string}|undefined;
   service.register("health", message => {
-    message.respond({ returnValue: true, apiVersion: 12, readOnly: false, xinputInitialization: true });
+    message.respond({ returnValue: true, apiVersion: 13, readOnly: false, xinputInitialization: true });
   });
 
   service.register("broker/status", message=>{
@@ -173,7 +174,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
     invoke(message,done=>sample(["--status"],done),"broker-status");
   });
 
-  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe" | "xinput-inspect" | "xinput-activate" | "broker-status" | "capture" | "capture-start" | "capture-stop" | "feedback-start" | "feedback-read" | "feedback-stop" | "pilot", accepted?: (result: Record<string,unknown>)=>void, slots:number[]=[]): void {
+  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe" | "motion" | "touch" | "xinput-inspect" | "xinput-activate" | "broker-status" | "capture" | "capture-start" | "capture-stop" | "feedback-start" | "feedback-read" | "feedback-stop" | "pilot", accepted?: (result: Record<string,unknown>)=>void, slots:number[]=[]): void {
     if (busy) {
       if(mode==="inventory"&&sharedInventory&&sharedInventory.length<maxInventoryWaiters){sharedInventory.push(message);return;}
       message.respond({ returnValue: false, errorCode: 2, errorText: "Inventory already running" });
@@ -228,6 +229,11 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
           const state=cleanState(result);
           if(!state)throw Error("Invalid snapshot result");
           respond(state);return;
+        }
+        if(mode==="motion"||mode==="touch"){
+          const observation=parseAuxiliaryObservation(result,mode);
+          if(!observation)throw Error("Invalid auxiliary observation");
+          respond({returnValue:true,...observation});return;
         }
         if(mode==="observe"){
           const state=cleanState(result.state);
@@ -490,6 +496,19 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       }
     });
   });
+
+  function observeAuxiliary(message:InventoryMessage,kind:"motion"|"touch"){
+    if(message.sender!==APP_ID){message.respond({returnValue:false,errorCode:6,errorText:"Auxiliary observer caller not authorized"});return;}
+    const args=!message.isSubscription&&snapshotArgs(message.payload);
+    if(!args||args[3]!=="1356"||["1476","2508","3302","3570"].indexOf(args[4])<0){
+      message.respond({returnValue:false,errorCode:1,errorText:"Select a supported PlayStation candidate"});return;
+    }
+    args[0]="--observe-"+kind;
+    pending=undefined;
+    invoke(message,done=>sample(args,done),kind);
+  }
+  service.register("input/motion",message=>observeAuxiliary(message,"motion"));
+  service.register("input/touch",message=>observeAuxiliary(message,"touch"));
 
   service.register("xinput/inspect", message=>{
     if(message.sender!==APP_ID){message.respond({returnValue:false,errorCode:6,errorText:"XInput caller not authorized"});return;}

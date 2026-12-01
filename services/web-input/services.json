@@ -65,6 +65,14 @@
         {
           "name": "feedback/pilot-simulation",
           "description": "Rehearse one-shot feedback consent using synthetic fixtures only"
+        },
+        {
+          "name": "input/motion",
+          "description": "Observe a bounded read-only window of a verified separate PlayStation motion interface"
+        },
+        {
+          "name": "input/touch",
+          "description": "Observe a bounded read-only window of a verified separate PlayStation touchpad interface"
         }
       ]
     }

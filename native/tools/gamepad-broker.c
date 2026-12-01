@@ -4,6 +4,7 @@
 #include "inventory_dispatch.h"
 #include "broker_recovery.h"
 #include "gamepad/capture.h"
+#include "gamepad/auxiliary_observation.h"
 #include "capture_session.h"
 #include "capture_wait.h"
 #include "broker_feedback.h"
@@ -299,6 +300,17 @@ static int dispatch(FILE *out,int argc,char **args,gp_broker_consent *consent,bo
         rc=gp_linux_capture_window(selected,out);
         if(rc!=GP_SNAPSHOT_OK)return 1; /* no partial JSON response */
         return ferror(out)?1:0;
+    }
+    if(argc==11&&(!strcmp(args[1],"--observe-motion")||!strcmp(args[1],"--observe-touch"))){
+        gp_auxiliary_observation observation;
+        gp_auxiliary_kind kind=!strcmp(args[1],"--observe-motion")?GP_AUX_MOTION:GP_AUX_TOUCH;
+        gp_broker_consent_clear(consent);
+        if(stopped||now_ms()<0||lifetime-now_ms()<1000){rc=GP_SNAPSHOT_IO;goto error;}
+        rc=gp_inventory_select(argc,args,&d);
+        if(rc==GP_SNAPSHOT_OK)rc=gp_linux_auxiliary_observe(&d,kind,&observation);
+        if(rc!=GP_SNAPSHOT_OK)goto error;
+        if(stopped||now_ms()<0||now_ms()>=lifetime)return 1;
+        return gp_auxiliary_observation_json(out,&observation)?0:1;
     }
     /* Never pass a privileged recovery command to the old raw dispatcher. */
     if(!inspect&&!activate&&(!recovery||!observe))return gp_inventory_dispatch(out,argc,args);

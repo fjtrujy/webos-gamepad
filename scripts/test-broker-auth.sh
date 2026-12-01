@@ -36,6 +36,11 @@ jailed_client --status | grep -q '"protocolVersion":2,"mode":"passive"'
 if "$broker" --serve "$name" 5904 5000 1; then exit 1; fi
 jailed_client --status | grep -q '"mode":"passive"'
 jailed_client --snapshot event999 3 1118 654 272 Controller '' usb /devices/nonexistent | grep -q '"errorCode":12'
+jailed_client --observe-motion event999 5 1356 3302 1 Controller '' usb /devices/nonexistent | grep -q '"errorCode":12'
+jailed_client --observe-touch event999 5 1356 3302 1 Controller '' usb /devices/nonexistent | grep -q '"errorCode":12'
+rc=0
+jailed_client --observe-motion event999 5 1356 3302 1 Controller '' usb /devices/nonexistent event0 || rc=$?
+[ "$rc" = 2 ]
 rc=0
 jailed_client --xinput-activate event999 3 1118 654 272 Controller '' usb /devices/nonexistent token || rc=$?
 [ "$rc" = 2 ]

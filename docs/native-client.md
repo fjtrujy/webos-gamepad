@@ -42,8 +42,8 @@ The optional `GAMEPAD_BUILD_EXAMPLES=ON` target builds
 not shipped or started by the manager. Do not run it on the TV until
 hardware validation is authorized.
 The standalone monitor uses monotonic timing and may depend on librt
-with older glibc; the production inventory helper and client smoke
-binary remain libc-only.
+with older glibc; the production inventory helper remains libc-only. The SDK smoke
+consumer exercises the monotonic auxiliary reader and permits librt.
 
 ### Mapping
 

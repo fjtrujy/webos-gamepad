@@ -271,3 +271,26 @@ opens matched by closes. Checks descriptor closure, independent reference
 counts/state after every step, old tokens, HUP, inventory removal, explicit
 stop, expiry and clock regression. Host-only synthetic stress, not real
 controller or whole LS2/broker lifetime performance.
+
+### Explicit auxiliary observation (API 13)
+
+`input/motion` and `input/touch` accept only the standard exact primary
+controller selection, and only the four supported PlayStation model IDs.
+The LS2 sender must be the manager app; subscriptions, child paths,
+extra arguments and caller-selected durations are rejected. Only the
+authenticated broker accepts `--observe-motion` and `--observe-touch`;
+absence, errors or an older broker do not trigger a local fallback.
+The broker's synthetic-feedback mode and active persistent gamepad
+capture exclude these commands; observation clears any prior USB
+recovery consent. A fresh scoped auxiliary reader is opened for each
+short independent window (four poll/pump iterations, at most four 50ms
+waits and 1024 records), then closed. No continuous sensor stream or
+background recording through LS2. Raw driver motion units and current
+active touch coordinates are visible only in the explicit observation;
+inactive positions, kernel tracking IDs, event paths and metadata are
+not returned. Loss counts are notifications, not a count of lost frames.
+A missing or incompatible baseline fails closed. The service and app
+share the same strict response validator and reconstruct the allowed
+fields. A response is ignored when the capability screen is closed or
+hidden. No sensor samples are stored in profiles or diagnostic reports.
+Physical support and actual LS2 permissions on TV are not yet verified.

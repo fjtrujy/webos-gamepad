@@ -214,12 +214,19 @@ export class MockLuna implements LunaTransport {
       if(this.scenario==="empty")return {returnValue:true,mode:"absent"} as unknown as T;
       return {returnValue:true,mode:this.scenario==="feedback-lab"?"feedback-simulation":this.scenario==="usb"?"passive":"recovery",protocolVersion:2,remainingMs:120000} as unknown as T;
     }
-    if (method === "input/snapshot" || method === "ds3/inspect" || method === "input/capabilities" || method === "input/observe" || method === "xinput/inspect" || method === "xinput/initialize") {
+    if (method === "input/snapshot" || method === "ds3/inspect" || method === "input/capabilities" || method === "input/observe" || method === "input/motion" || method === "input/touch" || method === "xinput/inspect" || method === "xinput/initialize") {
       const input = this.nativeInputs().find(d => d.event === parameters.event &&
         d.bus === parameters.bus && d.vendor === parameters.vendor && d.product === parameters.product &&
         d.version === parameters.version && d.name === parameters.name && d.unique === parameters.unique &&
         d.physical === parameters.physical && d.sysfs === parameters.sysfs);
       if (!input || this.scenario === "native-error") return this.fail("Controller no longer available", 5);
+      if(method==="input/motion"||method==="input/touch"){
+        if(input.vendor!==0x054c||input.product!==0x0ce6)return this.fail("Unsupported controller capabilities",14);
+        const counts={returnValue:true,frames:8,changedFrames:3,lost:0,resyncs:0};
+        return (method==="input/motion"?
+          {...counts,kind:"motion",state:{axes:[0,1,2,3,4,5].map(code=>({code,value:code===2?8192:code*100,minimum:-32768,maximum:32767,resolution:8192}))}}:
+          {...counts,kind:"touch",state:{xmin:0,xmax:1919,ymin:0,ymax:1079,clicked:false,contacts:[{slot:0,active:true,x:480,y:270},{slot:1,active:true,x:1440,y:810}]}}) as unknown as T;
+      }
       if(method==="xinput/inspect"){
         if(this.scenario!=="xinput-inactive")return this.fail("Unsupported controller capabilities",14);
         this.xinputPrepared=!this.activated;this.xinputQuiet=false;

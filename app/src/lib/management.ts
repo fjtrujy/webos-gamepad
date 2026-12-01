@@ -1,3 +1,4 @@
+import {parseAuxiliaryObservation,type AuxiliaryKind,type AuxiliaryObservation} from "../../../services/web-input/src/auxiliary-observation";
 import {parsePilotResponse,type PilotRequest,type PilotResponse} from "./pilot-simulation";
 import { Observable, firstValueFrom, map, take, takeUntil, takeWhile, timer, timeout } from "rxjs";
 import type { Device } from "./interfaces/bluetooth-device.interface";
@@ -105,6 +106,7 @@ export interface GamepadManager {
   listNativeInputs(): Promise<NativeInput[]>;
   sampleInput(input: NativeInput): Promise<InputSnapshot>;
   observeInput(input: NativeInput): Promise<InputObservation>;
+  observeAuxiliary(input:NativeInput,kind:AuxiliaryKind):Promise<AuxiliaryObservation>;
   readCapabilities(input: NativeInput): Promise<Capabilities>;
   inspectDs3(input: NativeInput): Promise<Ds3Inspection>;
   inspectXInput(input:NativeInput):Promise<XInputInspection>;
@@ -244,6 +246,15 @@ export class BluetoothGamepadManager implements GamepadManager {
     if (!validObservation(result)) throw new Error("Invalid controller event observation");
     const { frames, changedFrames, buttonTransitions, lost, state } = result;
     return { frames, changedFrames, buttonTransitions, lost, state: { buttons: state.buttons, axes: state.axes } };
+  }
+
+  async observeAuxiliary(input:NativeInput,kind:AuxiliaryKind):Promise<AuxiliaryObservation>{
+    if((kind!=="motion"&&kind!=="touch")||input.vendor!==0x054c||![0x05c4,0x09cc,0x0ce6,0x0df2].includes(input.product))
+      throw Error("Unsupported controller capabilities");
+    const result=checked(await this.nativeLuna.request<LunaResult>("input/"+kind,selection(input)));
+    const parsed=parseAuxiliaryObservation(result,kind);
+    if(!parsed)throw Error("Invalid auxiliary observation");
+    return parsed;
   }
 
   async readCapabilities(input: NativeInput): Promise<Capabilities> {

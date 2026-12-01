@@ -308,6 +308,7 @@ test("read-only capability screen reports battery and LEDs or unavailable metada
   await expect(screen.getByText("Effect slots: 16")).toBeVisible();
   await expect(screen.getByText("Driver-reported lightbar (not physical verification)")).toBeVisible();
   await expect(screen.getByText("RGB: 32, 64, 128 · On")).toBeVisible();
+  await expect(screen.getByRole("button",{name:"Observe touchpad"})).toHaveCount(0);
   await expect(screen.getByText("Touchpad: Integrated input interface")).toBeVisible();
   await expect(screen.getByText("Gyroscope: unknown")).toBeVisible();
   await screen.getByRole("button",{name:"Back to devices"}).click();
@@ -321,6 +322,15 @@ test("read-only capability screen reports battery and LEDs or unavailable metada
   await expect(screen.getByText("RGB: 16, 32, 128 · Global brightness: 192/255")).toBeVisible();
   await expect(screen.getByText("DualSense white LED pattern (not player assignment)")).toBeVisible();
   await expect(screen.getByText("LED 3: On ·",{exact:true})).toBeVisible();
+  await expect(screen.getByRole("region",{name:"Last sensor observation"})).toHaveCount(0);
+  await screen.getByRole("button",{name:"Observe motion"}).click();
+  const observation=screen.getByRole("region",{name:"Last sensor observation"});
+  await expect(observation.getByText("Simulated sensor observation")).toBeVisible();
+  await expect(observation.getByText(/Z: 8192/)).toBeVisible();
+  await screen.getByRole("button",{name:"Observe touchpad"}).click();
+  await expect(observation.getByText("Contact 1: 480, 270")).toBeVisible();
+  await expect(observation.getByText("Contact 2: 1440, 810")).toBeVisible();
+  await expect(observation.getByText(/Z: 8192/)).toHaveCount(0);
   await expect(screen.getByText("Driver-reported lightbar (not physical verification)")).toHaveCount(0);
 });
 

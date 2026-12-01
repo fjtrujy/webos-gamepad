@@ -15,8 +15,8 @@ function setup(run: Parameters<typeof registerInventoryService>[1],
 
 test("service exposes only inventory and explicitly gated XInput recovery", async () => {
   const { handlers, request } = setup(done => done(null, '{"returnValue":true,"devices":[]}'));
-  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "feedback/pilot-simulation", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"]);
-  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 12, readOnly: false, xinputInitialization: true });
+  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "feedback/pilot-simulation", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/motion", "input/observe", "input/snapshot", "input/touch", "xinput/initialize", "xinput/inspect"]);
+  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 13, readOnly: false, xinputInitialization: true });
   expect(await request("input/list", { subscribe: false })).toEqual({ returnValue: true, devices: [] });
 });
 
@@ -532,4 +532,31 @@ test("capture history rejects regressions, invalid state changes and terminal re
   await start();reply={returnValue:false,errorCode:12,errorText:"Controller changed or disconnected"};
   expect(await request("capture/read",{session})).toMatchObject({errorCode:12});
   expect(await request("capture/stop",{session})).toMatchObject({errorCode:1});
+});
+
+test("auxiliary observation is explicit, selected, bounded and redacted",async()=>{
+  const selected={event:"event9",bus:5,vendor:1356,product:3302,version:1,name:"Fixture",unique:"",physical:"",sysfs:"/devices/test/input/input9"};
+  const axes=[0,1,2].map(code=>({code,value:code===0?-2147483648:code,minimum:-100,maximum:100,resolution:10,extra:"private"}));
+  let response:any={returnValue:true,kind:"motion",frames:2,changedFrames:1,lost:0,resyncs:0,state:{axes},path:"private"};
+  const calls:string[][]=[];
+  const {request}=setup(()=>{},(args,done)=>{calls.push(args);done(null,JSON.stringify(response));});
+  expect(await request("input/motion",selected,false,"other.app")).toMatchObject({errorCode:6});
+  expect(await request("input/touch",selected,true)).toMatchObject({errorCode:1});
+  expect(await request("input/motion",{...selected,product:616})).toMatchObject({errorCode:1});
+  expect(await request("input/touch",{...selected,child:"event10"})).toMatchObject({errorCode:1});
+  expect(await request("input/motion",{...selected,duration:10000})).toMatchObject({errorCode:1});
+  expect(calls).toHaveLength(0);
+  expect(await request("input/motion",selected)).toEqual({returnValue:true,kind:"motion",frames:2,changedFrames:1,lost:0,resyncs:0,state:{axes:axes.map(({extra,...a})=>a)}});
+  expect(calls[0]).toEqual(["--observe-motion","event9","5","1356","3302","1","Fixture","","","/devices/test/input/input9"]);
+  for(const invalid of [{changedFrames:3},{frames:1025},{lost:1},{resyncs:1},{kind:"touch"},{state:{axes:[axes[0],axes[0],axes[2]]}},{state:{axes:[axes[0],axes[1],{...axes[2],code:3}]}}]){
+    const before=response;response={...response,...invalid};
+    expect(await request("input/motion",selected)).toMatchObject({errorCode:4});response=before;
+  }
+  response={returnValue:true,kind:"touch",frames:4,changedFrames:2,lost:1,resyncs:1,state:{xmin:0,xmax:1919,ymin:0,ymax:1079,clicked:true,contacts:[{slot:0,active:false,x:999,y:999,id:77},{slot:1,active:true,x:100,y:200,trackingId:123}]}};
+  expect(await request("input/touch",selected)).toEqual({returnValue:true,kind:"touch",frames:4,changedFrames:2,lost:1,resyncs:1,state:{xmin:0,xmax:1919,ymin:0,ymax:1079,clicked:true,contacts:[{slot:0,active:false},{slot:1,active:true,x:100,y:200}]}});
+  expect(calls[calls.length-1][0]).toBe("--observe-touch");
+  for(const contacts of [[{slot:1,active:false}],[{slot:0,active:true,x:1920,y:0}],[{slot:0,active:true,x:1}],[{slot:0,active:false},{slot:0,active:false}]]){
+    const before=response;response={...response,state:{...response.state,contacts}};
+    expect(await request("input/touch",selected)).toMatchObject({errorCode:4});response=before;
+  }
 });

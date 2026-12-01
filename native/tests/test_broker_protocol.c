@@ -26,6 +26,8 @@ int main(void)
      recovery[13]="false";CHECK(!gp_broker_encode(14,recovery,buffer,&size));}
     args[1]="--snapshot";CHECK(gp_broker_encode(11,args,buffer,&size));
     args[1]="--capabilities";CHECK(gp_broker_encode(11,args,buffer,&size));
+    args[1]="--observe-motion";CHECK(gp_broker_encode(11,args,buffer,&size));CHECK(!gp_broker_encode(10,args,buffer,&size));
+    args[1]="--observe-touch";CHECK(gp_broker_encode(11,args,buffer,&size));CHECK(!gp_broker_encode(10,args,buffer,&size));
     {char *capture[42]={"broker","--capture-window"};
      char *slots[]={"1","2","3","4"};
      for(i=0;i<4;i++){capture[2+i*10]=slots[i];for(int j=0;j<9;j++)capture[3+i*10+j]=args[2+j];}

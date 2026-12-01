@@ -525,3 +525,10 @@ in a scoped read-only Linux descriptor. No physical device testing yet.
 Legacy ARM headers lack INPUT_PROP_ACCELEROMETER; stable UAPI 0x06 fallback
 added (9f75ce2 verified ARM package). Next: passive auxiliary diagnostics,
 strict bounded protocol and UI with synthetic tests, no hardware writes.
+
+API 13 adds explicit broker-only input/motion and input/touch observation.
+Four poll/pump iterations (max 1024 records), same primary selection and
+scoped auxiliary reader; strict shared validator, no fallback, no
+background sampling. UI shows raw driver units, current active contacts
+and loss/resync counts, never kernel tracking IDs. Physical compatibility
+untested. Continue offline SDK examples and robustness checks.

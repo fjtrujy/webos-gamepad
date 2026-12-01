@@ -106,3 +106,16 @@ test("one-shot synthetic pilot has exact broker-only transport",async()=>{
   for(const req of [["--feedback-pilot-prepare","rumble","1"],["--feedback-pilot-fire",token,"false"],["--feedback-physical-fire",token,"confirmed"]])
     expect((await fixture(req,null)).calls).toEqual([]);
 });
+
+test("auxiliary windows are broker-only and reject additional arguments",async()=>{
+  for(const op of ["--observe-motion","--observe-touch"]){
+    const req=[op,...args.slice(1)];
+    for(const error of [null,failed(1),failed(3)]){
+      const f=await fixture(req,error);
+      expect(f.calls).toEqual([{name:"gamepad-broker-client",args:req}]);
+    }
+    const f=await fixture([...req,"event10"],null);
+    expect(f.calls).toHaveLength(0);
+    expect(f.result.error?.message).toBe("Invalid auxiliary observation");
+  }
+});

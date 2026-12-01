@@ -45,6 +45,11 @@ export function runNative(exec:NativeExec,args:string[],done:NativeDone):void {
     exec("gamepad-broker-client",request,done);
     return; // Never fall back for USB recovery, even when no listener exists.
   }
+  if(args[0]==="--observe-motion"||args[0]==="--observe-touch"){
+    if(args.length!==10){done(new Error("Invalid auxiliary observation"),"");return;}
+    exec("gamepad-broker-client",args,done);
+    return; // Scope verification and bounded capture belong to the authenticated broker.
+  }
   // Inventory and DS3 inspection retain the unprivileged local path.
   if(args.length!==10 || passive.indexOf(args[0])<0){
     exec("gamepad-inventory",args,done);

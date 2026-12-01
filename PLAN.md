@@ -1227,3 +1227,9 @@ Record progress here after each milestone, including failures and their causes, 
   pinned primary/child identity and periodic complete rediscovery.
   Injected partial-frame/loss/schema/failure tests. Legacy ARM header
   compatibility fixed and cross-package verification required for each build.
+
+- [x] Explicit broker-only motion and touch diagnostics (API 13):
+  bounded read-only windows, strict shared response parser, no local
+  fallback, raw axis and two-contact visualization, mock browser
+  coverage, inactive contact and tracking-ID redaction.
+  No sensor recording, automatic sampling or hardware writes.
