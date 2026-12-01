@@ -1393,3 +1393,17 @@ Record progress here after each milestone, including failures and their causes, 
 - Add a distinct capability-checked Bluetooth legacy mapping template
   for the observed 16-button/28-axis schema only after confirming control
   associations; do not assume the USB 27-axis signature applies.
+
+### Private DS3 Bluetooth recovery core (2026-12-01)
+
+- Added bounded read-only MTK UHID scan before evdev registration, strict
+  physical/reversed-unique address correlation, stable sysfs instance pin,
+  explicit model-scope consent and single-attempt injected recovery stages.
+- Added independent native 500 ms button-press proof based on loss-aware
+  capture counters, exact parent and input matching, and fresh inventory.
+  No arbitrary commands, HID output, LS2 or broker write exposure.
+- macOS 51/51; Linux ARM64 ASan/UBSan 60/60, including synthetic sysfs
+  directory/driver fixtures and recovery failure paths. No TV access.
+- Next: a manager-only read-only broker diagnostic, strict service parser,
+  actual jail/scanner acceptance, then an explicitly authorized privileged
+  bind/activation adapter with a per-instance attempt ledger. See docs/ds3.md.

@@ -96,3 +96,40 @@ RetroArch could not respond. Every post-command sample is revalidated against
 fresh inventory; a held button, release alone, axis centering, or sensor
 movement cannot establish readiness. A bounded snapshot check can miss brief
 presses, so the future live adapter should use a loss-aware event stream.
+
+## Private retail Bluetooth recovery core
+
+The December 1 recovery is represented by a private C transaction, not a
+production command. The Linux read-only scanner discovers the exact retail
+MTK UHID subtree before an evdev device exists, including an unbound driver.
+It accepts only the observed Bluetooth DS3 HID ID, MTK name, bounded instance
+name, valid physical/unique address pair (display order or byte-reversed),
+and stable sysfs device/inode and driver metadata. Any matching but malformed
+or inaccessible entry fails the complete scan; unrelated USB is not selected.
+The physical address is used for Bluetooth2 correlation; the raw unique field
+is preserved for kernel identity checks. This is not authentication.
+
+The initial conservative pilot accepts exactly one matching Bluetooth HID
+instance and requires a separately verified connected HID profile. A prepared
+transaction expires after 30 seconds; confirmation must also acknowledge that
+`hid-generic/new_id` applies to the whole Bluetooth model until reboot, not
+just the selected controller. Binding and F4 activation are injected callbacks,
+called at most once per transaction, with identity, cancellation, connection
+and deadline checks. Uncertain results are terminal. No rollback or retry is
+inferred from a failed response. A future live adapter must independently
+revalidate immediately before each mutation and enforce a per-instance attempt
+ledger across requests and broker lifetime. A concurrent new HID instance can
+still race a kernel-wide dynamic ID registration; no atomic per-device bind
+has been established on this kernel. Production mutation remains disabled.
+
+After a successful activation command, readiness still requires a genuine
+new button press within a bounded 30-second verification phase. A private
+Linux adapter resolves the exact MTK primary input beneath the pinned HID
+parent (including both raw addresses), opens a read-only 500 ms capture,
+uses the existing per-button press counters, and revalidates the input and
+HID inventories before publishing proof. A held button, release alone, axis
+noise, lost events, saturation, replacement or malformed schema cannot
+establish readiness. Brief presses within the capture window are retained;
+presses between separate windows can be missed. The callback has no public
+SDK, LS2 or broker wire exposure. Actual retail scanner/reader behaviour and
+privileged recovery transport remain pending physical acceptance.
