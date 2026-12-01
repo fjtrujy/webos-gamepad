@@ -41,7 +41,10 @@ for (const name of legacy) {
   check(!/Simulation mode|Pairing rejected or failed|02:00:00:00:00:0|Simulate unplug and PS|Simulated feature reports|ds3-reconnect|DS3 activation simulation|Simulated activation result uncertain|Simulate DS3 activation|ds3-inactive|Reconnect policy simulation|Simulate reconnect policy|Run reconnect simulation|Feedback simulation lab|Simulate controller feedback|Start simulated rumble|DS3 host transaction simulation|Simulate DS3 host transaction|Fixture XInput clone|xinput-inactive|Simulate XInput initialization/.test(code),
     "Mock data leaked into production");
 }
-const serviceFiles = ["index.js", "inventory-service.js", "native-transport.js", "auxiliary-observation.js", "package.json", "services.json"];
+const serviceFiles = ["index.js", "inventory-service.js", "native-transport.js", "auxiliary-observation.js", "capture-history.js", "package.json", "services.json"];
+const packagedServiceJs=files.filter(name=>name.startsWith(serviceDir)&&/^[^/]+\.js$/.test(name.slice(serviceDir.length))).map(name=>name.slice(serviceDir.length)).sort();
+check(JSON.stringify(packagedServiceJs)===JSON.stringify(serviceFiles.filter(name=>name.endsWith(".js")).sort()),
+  "Unexpected top-level service JavaScript module set");
 for (const name of serviceFiles.filter(name => name.endsWith(".js"))) {
   const code = extract(serviceDir + name).toString();
   parse(code, { ecmaVersion: 5 });
