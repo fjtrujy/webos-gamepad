@@ -66,3 +66,20 @@ bool gp_device_matches(const gp_device *a, const gp_device *b)
            strncmp(a->sysfs, b->sysfs, sizeof(a->sysfs)) == 0 &&
            strncmp(a->event, b->event, sizeof(a->event)) == 0;
 }
+
+bool gp_inventory_unique_match(const gp_device *wanted,const gp_device *devices,size_t count,gp_device *out)
+{
+    const gp_device *match=NULL;size_t i;
+    if(!wanted||!devices||count>GP_MAX_DEVICES||!wanted->event[0]||!wanted->sysfs[0]||
+       !memchr(wanted->event,0,sizeof wanted->event)||!memchr(wanted->sysfs,0,sizeof wanted->sysfs))return false;
+    for(i=0;i<count;i++){
+        const gp_device *d=&devices[i];
+        if(!strncmp(wanted->event,d->event,sizeof d->event)||!strncmp(wanted->sysfs,d->sysfs,sizeof d->sysfs)){
+            if(match||!gp_device_matches(wanted,d))return false;
+            match=d;
+        }
+    }
+    if(!match)return false;
+    if(out)*out=*match;
+    return true;
+}

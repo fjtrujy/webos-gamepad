@@ -1197,3 +1197,8 @@ Record progress here after each milestone, including failures and their causes, 
   recovery coalescing), canonical native inventory/snapshot/observation
   response validation and redaction. Tests cover saturation, cancellation,
   stale callback rejection, malformed fields and unrelated busy requests.
+
+- [x] Native exact-selection hardening: unique inventory row and no
+  event/sysfs alias, pinned sysfs and device-node inode/rdev checks in
+  readers and direct snapshots. Synthetic Linux identity benchmark
+  about half CPU cost; 41 Linux sanitizer tests. Real TV validation pending.

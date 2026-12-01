@@ -46,6 +46,18 @@ int main(void)
     second = first;
     strcpy(second.event, "event8");
     CHECK(!gp_device_matches(&first, &second));
+    {
+        gp_device rows[2],out;
+        rows[0]=first;rows[1]=second;
+        CHECK(!gp_inventory_unique_match(&first,rows,2,NULL)); /* same sysfs, another event */
+        rows[1]=first;CHECK(!gp_inventory_unique_match(&first,rows,2,NULL)); /* duplicate */
+        strcpy(rows[1].sysfs,"/devices/reused/input/input8");
+        CHECK(!gp_inventory_unique_match(&first,rows,2,NULL)); /* same event */
+        strcpy(rows[1].event,"event8");
+        CHECK(gp_inventory_unique_match(&first,rows,2,&out)&&gp_device_matches(&out,&first));
+        CHECK(!gp_inventory_unique_match(&first,rows+1,1,&out)&&gp_device_matches(&out,&first));
+        CHECK(!gp_inventory_unique_match(&first,rows,GP_MAX_DEVICES+1,NULL));
+    }
     puts("Snapshot tests passed");
     return 0;
 }

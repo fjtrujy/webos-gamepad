@@ -65,7 +65,7 @@ static gp_result load_inventory(gp_device *devices, size_t *count)
 gp_snapshot_result gp_inventory_select(int argc,char **argv,gp_device *selected)
 {
     gp_device devices[GP_MAX_DEVICES],wanted={0};
-    size_t count,i,matches=0;
+    size_t count;
     if(argc<11||!argv||!selected||
         !string_arg(wanted.event,sizeof wanted.event,argv[2])||
         !u16_arg(argv[3],&wanted.bus)||!u16_arg(argv[4],&wanted.vendor)||
@@ -75,10 +75,7 @@ gp_snapshot_result gp_inventory_select(int argc,char **argv,gp_device *selected)
         !string_arg(wanted.physical,sizeof wanted.physical,argv[9])||
         !string_arg(wanted.sysfs,sizeof wanted.sysfs,argv[10])||!wanted.sysfs[0])return GP_SNAPSHOT_INVALID;
     if(load_inventory(devices,&count)!=GP_OK)return GP_SNAPSHOT_IO;
-    for(i=0;i<count;i++)if(gp_device_matches(&wanted,&devices[i])){
-        *selected=devices[i];++matches;
-    }
-    return matches==1?GP_SNAPSHOT_OK:GP_SNAPSHOT_GONE;
+    return gp_inventory_unique_match(&wanted,devices,count,selected)?GP_SNAPSHOT_OK:GP_SNAPSHOT_GONE;
 }
 
 int gp_inventory_dispatch(FILE *out, int argc, char **argv)
@@ -86,7 +83,7 @@ int gp_inventory_dispatch(FILE *out, int argc, char **argv)
     gp_device devices[GP_MAX_DEVICES];
     gp_device selected = {0};
     size_t count;
-    size_t i;
+    gp_device matched;
     gp_result result;
     bool inspect_ds3 = argc > 1 && strcmp(argv[1], "--ds3-inspect") == 0;
     bool capabilities = argc > 1 && strcmp(argv[1], "--capabilities") == 0;
@@ -110,37 +107,37 @@ int gp_inventory_dispatch(FILE *out, int argc, char **argv)
     }
     if (argc == 1)
         return gp_inventory_json(out, devices, count) == GP_OK ? 0 : 1;
-    for (i = 0; i < count; ++i) {
+    if (!gp_inventory_unique_match(&selected,devices,count,&matched))
+        return report_error(out,GP_SNAPSHOT_GONE);
+    {
         gp_snapshot state;
         gp_ds3_usb_info usb_info;
         gp_capabilities caps;
         gp_observation observation;
         gp_snapshot_result sampled;
-        if (!gp_device_matches(&selected, &devices[i]))
-            continue;
         if (xinput_inspect) {
             gp_xinput_session_info info;
-            sampled = gp_linux_xinput_inspect(&devices[i], &info);
+            sampled = gp_linux_xinput_inspect(&matched, &info);
             if (sampled != GP_SNAPSHOT_OK) return report_error(out, sampled);
             fprintf(out, "{\"returnValue\":true,\"instance\":\"%s\",\"attempted\":%s}\n",info.instance,info.attempted?"true":"false");
             return 0;
         }
         if (xinput_activate) {
             gp_xinput_init_result activation;
-            sampled = gp_linux_xinput_activate(&devices[i],argv[11],&activation);
+            sampled = gp_linux_xinput_activate(&matched,argv[11],&activation);
             if (sampled != GP_SNAPSHOT_OK) return report_error(out, sampled);
             fprintf(out, "{\"returnValue\":true,\"status\":\"%s\"}\n",
                 activation==GP_XINPUT_INIT_OK?"transferred":activation==GP_XINPUT_INIT_ALREADY_ATTEMPTED?"already-attempted":"uncertain");
             return 0;
         }
-        sampled = observe ? gp_linux_observe(&devices[i], &observation) :
-            capabilities ? gp_read_capabilities("/sys", &devices[i], &caps) :
-            inspect_ds3 ? gp_linux_ds3_inspect(&devices[i], &usb_info) :
-            gp_linux_snapshot(&devices[i], &state);
+        sampled = observe ? gp_linux_observe(&matched, &observation) :
+            capabilities ? gp_read_capabilities("/sys", &matched, &caps) :
+            inspect_ds3 ? gp_linux_ds3_inspect(&matched, &usb_info) :
+            gp_linux_snapshot(&matched, &state);
         if (sampled != GP_SNAPSHOT_OK)
             return report_error(out, sampled);
         if (capabilities) {
-            gp_snapshot_result feedback = gp_linux_feedback(&devices[i], &caps.feedback);
+            gp_snapshot_result feedback = gp_linux_feedback(&matched, &caps.feedback);
             if (feedback == GP_SNAPSHOT_GONE) return report_error(out, feedback);
             /* Preserve independently verified battery/LED data if evdev
              * capability inspection is unsupported or inaccessible. */
@@ -149,13 +146,11 @@ int gp_inventory_dispatch(FILE *out, int argc, char **argv)
          * Never interpret the sysfs string as a caller-controlled pathname. */
         if (load_inventory(devices, &count) != GP_OK)
             return report_error(out, GP_SNAPSHOT_IO);
-        for (i = 0; i < count; ++i)
-            if (gp_device_matches(&selected, &devices[i]))
-                return (observe ? gp_observation_json(out, &observation) :
+        if (gp_inventory_unique_match(&selected,devices,count,NULL))
+            return (observe ? gp_observation_json(out, &observation) :
                     capabilities ? gp_capabilities_json(out, &caps) :
                     inspect_ds3 ? gp_ds3_usb_json(out, &usb_info) :
                     gp_snapshot_json(out, &state)) ? 0 : 1;
         return report_error(out, GP_SNAPSHOT_GONE);
     }
-    return report_error(out, GP_SNAPSHOT_GONE);
 }

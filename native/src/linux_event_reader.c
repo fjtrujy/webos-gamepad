@@ -11,6 +11,7 @@
 
 #ifdef GAMEPAD_HAVE_EVDEV
 #include "linux_snapshot_internal.h"
+#include "linux_identity.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -25,24 +26,8 @@ struct gp_linux_event_reader {
     int fd;
     gp_device device;
     gp_event_stream stream;
+    gp_linux_identity identity;
 };
-
-static bool fresh_candidate(const gp_device *selected)
-{
-    gp_device *devices = calloc(GP_MAX_DEVICES, sizeof(*devices));
-    FILE *file;
-    size_t count = 0, i, matches = 0;
-    if (!devices) return false;
-    file = fopen("/proc/bus/input/devices", "r");
-    if (file) {
-        if (gp_inventory_read(file, sizeof(unsigned long) * CHAR_BIT, devices, GP_MAX_DEVICES, &count) == GP_OK)
-            for (i = 0; i < count; ++i)
-                if (gp_device_matches(selected, &devices[i])) ++matches;
-        fclose(file);
-    }
-    free(devices);
-    return matches == 1;
-}
 
 static bool valid_event(const char *event)
 {
@@ -56,23 +41,7 @@ static bool valid_event(const char *event)
 }
 
 static bool same_node(const gp_linux_event_reader *r)
-{
-    char path[128], expected[GP_SYSFS_SIZE + 5], resolved[PATH_MAX], extra;
-    struct stat status;
-    unsigned maj, min;
-    int fields;
-    FILE *file;
-    if (fstat(r->fd, &status) < 0 || !S_ISCHR(status.st_mode)) return false;
-    snprintf(path, sizeof(path), "/sys/class/input/%s/device", r->device.event);
-    snprintf(expected, sizeof(expected), "/sys%s", r->device.sysfs);
-    if (!realpath(path, resolved) || strcmp(resolved, expected)) return false;
-    snprintf(path, sizeof(path), "/sys/class/input/%s/dev", r->device.event);
-    file = fopen(path, "r");
-    if (!file) return false;
-    fields = fscanf(file, "%u:%u %c", &maj, &min, &extra);
-    fclose(file);
-    return fields == 2 && maj == major(status.st_rdev) && min == minor(status.st_rdev);
-}
+{return gp_linux_identity_current(&r->device,r->fd,&r->identity);}
 
 static int control(void *context, unsigned long request, void *argument)
 {
@@ -125,7 +94,7 @@ static gp_snapshot_result event_open(const gp_device *selected, gp_linux_event_r
         !memchr(selected->name, 0, sizeof(selected->name)) ||
         !memchr(selected->unique, 0, sizeof(selected->unique)) ||
         !memchr(selected->physical, 0, sizeof(selected->physical))) return GP_SNAPSHOT_INVALID;
-    if (!fresh_candidate(selected)) return GP_SNAPSHOT_GONE;
+    if (!gp_linux_fresh_candidate(selected)) return GP_SNAPSHOT_GONE;
     r = calloc(1, sizeof(*r));
     if (!r) return GP_SNAPSHOT_IO;
     r->device = *selected;
@@ -135,6 +104,7 @@ static gp_snapshot_result event_open(const gp_device *selected, gp_linux_event_r
         result = errno == EACCES || errno == EPERM ? GP_SNAPSHOT_PERMISSION : GP_SNAPSHOT_GONE;
         goto failed;
     }
+    if(!gp_linux_identity_pin(selected,r->fd,&r->identity)){result=GP_SNAPSHOT_GONE;goto failed;}
     result = resnapshot(r, &initial);
     if (result != GP_SNAPSHOT_OK) goto failed;
     /* Establish a fresh baseline rather than replaying pre-baseline events.
@@ -144,7 +114,7 @@ static gp_snapshot_result event_open(const gp_device *selected, gp_linux_event_r
     if (n != 0) { result = GP_SNAPSHOT_IO; goto failed; }
     result = resnapshot(r, &initial);
     if (result != GP_SNAPSHOT_OK) goto failed;
-    if (!fresh_candidate(selected)) { result = GP_SNAPSHOT_GONE; goto failed; }
+    if (!same_node(r)||!gp_linux_fresh_candidate(selected)) { result = GP_SNAPSHOT_GONE; goto failed; }
     if (!gp_event_stream_init(&r->stream, &initial)) { result = GP_SNAPSHOT_IO; goto failed; }
     *out = r;
     return GP_SNAPSHOT_OK;
@@ -190,7 +160,7 @@ gp_snapshot_result gp_linux_feedback_inspect(void *context,const gp_device *devi
     if(gp_linux_read_feedback(control,r,&caps)==GP_SNAPSHOT_OK&&caps.rumble==GP_RUMBLE_SUPPORTED&&caps.effects>0&&caps.effects<=FF_GAIN)
         features|=GP_FEATURE_RUMBLE;
     if(gp_read_ds3_leds("/sys",device,&leds)==GP_SNAPSHOT_OK&&leds.mapped)features|=GP_FEATURE_LEDS;
-    if(!feedback_identity(r,&input,&node)||!fresh_candidate(device)){rc=GP_SNAPSHOT_GONE;goto done;}
+    if(!feedback_identity(r,&input,&node)||!gp_linux_fresh_candidate(device)){rc=GP_SNAPSHOT_GONE;goto done;}
     out->instance=(gp_feedback_instance){(uint64_t)input.st_dev,(uint64_t)input.st_ino,(uint64_t)node.st_dev,(uint64_t)node.st_ino};
     out->features=features;rc=GP_SNAPSHOT_OK;
 done:
@@ -350,7 +320,7 @@ gp_snapshot_result gp_linux_feedback(const gp_device *device, gp_feedback *out)
     if (result != GP_SNAPSHOT_OK) return result;
     if (!same_node(r)) result = GP_SNAPSHOT_GONE;
     else result = gp_linux_read_feedback(control, r, &fresh);
-    if (!same_node(r) || !fresh_candidate(device)) result = GP_SNAPSHOT_GONE;
+    if (!same_node(r) || !gp_linux_fresh_candidate(device)) result = GP_SNAPSHOT_GONE;
     gp_linux_event_close(r);
     if (result == GP_SNAPSHOT_OK) *out = fresh;
     return result;

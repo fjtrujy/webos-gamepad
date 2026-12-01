@@ -71,15 +71,15 @@ static bool read_descriptor(const char *parent,uint8_t *out,size_t capacity)
 static bool fresh(const gp_device *wanted)
 {
     gp_device *items=calloc(GP_MAX_DEVICES,sizeof *items); FILE *f;
-    size_t count=0,i,matches=0;
+    size_t count=0;bool matches=false;
     if(!items)return false;
     f=fopen("/proc/bus/input/devices","r");
     if(f){
         if(gp_inventory_read(f,sizeof(unsigned long)*CHAR_BIT,items,GP_MAX_DEVICES,&count)==GP_OK)
-            for(i=0;i<count;i++)if(gp_device_matches(wanted,&items[i]))++matches;
+            matches=gp_inventory_unique_match(wanted,items,count,NULL);
         fclose(f);
     }
-    free(items); return matches==1;
+    free(items); return matches;
 }
 
 static bool fingerprint(selection *s)

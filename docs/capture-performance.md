@@ -131,3 +131,22 @@ for the diagnostic, not a game-input latency target. No more than 800 ms
 is deliberately waited between completed reads; the broker's existing
 5s lease still fails closed on slow transport. A service restart invalidates
 the token. All performance measurements on real webOS remain pending.
+
+## Pinned device identity
+
+The reader now establishes canonical sysfs path and major/minor agreement
+at open, pins the input-directory and event-device inode and filesystem
+identity, and rechecks the fd, current node, exact input directory and
+class target before pumping. This catches event-number reuse and node
+replacement while avoiding per-pump realpath and dev-attribute parsing.
+Kernel device-number metadata is immutable for a live input instance;
+this is not a guarantee against a malicious privileged host or arbitrary
+changes between checks. Direct snapshot reads also verify inventory and
+pinned identity before/after. No new privileges or hardware writes.
+
+The opt-in Linux gamepad-identity-benchmark models both syscall
+sequences using a private regular-filesystem fixture and /dev/null
+opened read-only. Three runs (100,000 checks each, Linux ARM64 container,
+release build): old 5.969/6.740/5.960 CPU us/check, pinned
+2.950/3.382/2.933 us/check. Approximately 50% lower in this fixture;
+not a measurement of sysfs, evdev, whole broker or target ARMv7.

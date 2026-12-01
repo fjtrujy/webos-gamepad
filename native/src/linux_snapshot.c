@@ -4,6 +4,7 @@
 
 #ifdef GAMEPAD_HAVE_EVDEV
 #include "linux_snapshot_internal.h"
+#include "linux_identity.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/input.h>
@@ -144,20 +145,24 @@ gp_snapshot_result gp_linux_snapshot(const gp_device *device, gp_snapshot *state
 {
     char path[sizeof("/dev/input/") + GP_HANDLER_SIZE];
     gp_snapshot_result result;
-    struct stat status;
+    gp_linux_identity identity;
+    gp_device selected;
     int fd;
     if (!device || !state || !event_name_valid(device->event) ||
         (device->bus != 3 && device->bus != 5) || !device->sysfs[0])
         return GP_SNAPSHOT_INVALID;
     memset(state, 0, sizeof(*state));
+    selected=*device;
+    if(!gp_linux_fresh_candidate(&selected))return GP_SNAPSHOT_GONE;
     snprintf(path, sizeof(path), "/dev/input/%s", device->event);
     fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0)
         return open_error();
-    if (fstat(fd, &status) < 0 || !S_ISCHR(status.st_mode))
+    if (!gp_linux_identity_pin(&selected,fd,&identity))
         result = GP_SNAPSHOT_GONE;
     else
-        result = gp_linux_read_state(real_ioctl, &fd, device, state);
+        result = gp_linux_read_state(real_ioctl, &fd, &selected, state);
+    if(result==GP_SNAPSHOT_OK&&(!gp_linux_identity_current(&selected,fd,&identity)||!gp_linux_fresh_candidate(&selected)))result=GP_SNAPSHOT_GONE;
     close(fd);
     if (result != GP_SNAPSHOT_OK)
         memset(state, 0, sizeof(*state));

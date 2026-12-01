@@ -496,3 +496,8 @@ LS2 inventory shares up to eight identical authorized in-flight calls;
 no cache, observation/recovery or other command coalescing. Canonical
 inventory and cleanState validators redact unsolicited native data and
 reject invalid button/axis shapes before consent or UI use.
+
+Native identity uses gp_inventory_unique_match and pinned sysfs/input
+node inode/rdev. Faster stat/fstat checks replace repeated realpath/dev
+attribute reads on the capture hot path. Synthetic Linux identity benchmark
+roughly 50% lower cost; no TV access. Next stress capture session lifecycle.

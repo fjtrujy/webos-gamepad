@@ -43,5 +43,8 @@ bool gp_snapshot_json(FILE *out, const gp_snapshot *state);
  * grab, write, permission change, or device configuration. */
 gp_snapshot_result gp_linux_snapshot(const gp_device *device, gp_snapshot *state);
 bool gp_device_matches(const gp_device *a, const gp_device *b);
+/* Exactly one matching inventory row and no conflicting event/sysfs alias.
+ * Output is unchanged on failure. */
+bool gp_inventory_unique_match(const gp_device *,const gp_device *,size_t,gp_device *);
 
 #endif
