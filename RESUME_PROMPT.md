@@ -481,3 +481,8 @@ allocation-free logical edge accumulator. Feed every mapped frame or NULL
 on loss, take counts/state each tick. Lost/changed capabilities invalidate
 pending edges; initial/resync baselines do not create presses. Four-player
 example now counts short delivered pulses between game ticks. Offline.
+
+Modern PlayStation capabilities now optionally include playstationVersions
+(firmware/hardware hexadecimal u32 cached by hid-playstation). Exact
+driver, parent/input directory identity and attribute ownership checked;
+no HID requests. Recompile clients with the updated gp_capabilities ABI.

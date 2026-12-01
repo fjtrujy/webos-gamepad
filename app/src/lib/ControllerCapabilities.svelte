@@ -70,6 +70,10 @@
       <p>{$t("Driver-reported lightbar (not physical verification)")}</p>
       <p>RGB: {caps.lightbar.red}, {caps.lightbar.green}, {caps.lightbar.blue} · {$t(caps.lightbar.enabled?"On":"Off")}</p>
     {/if}
+    {#if caps.playstationVersions}
+      {#if caps.playstationVersions.firmware!==undefined}<p>{$t("Firmware version")}: {caps.playstationVersions.firmware}</p>{/if}
+      {#if caps.playstationVersions.hardware!==undefined}<p>{$t("Hardware version")}: {caps.playstationVersions.hardware}</p>{/if}
+    {/if}
     {#if caps.dualsenseLeds?.lightbar}
       <p>{$t("DualSense driver-reported RGB intensities")}</p>
       <p>RGB: {caps.dualsenseLeds.lightbar.red}, {caps.dualsenseLeds.lightbar.green}, {caps.dualsenseLeds.lightbar.blue} · {$t("Global brightness")}: {caps.dualsenseLeds.lightbar.brightness}/255</p>

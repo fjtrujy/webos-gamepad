@@ -310,6 +310,8 @@ test("read-only capability screen reports battery and LEDs or unavailable metada
   await expect(screen.getByText("RGB: 32, 64, 128 · On")).toBeVisible();
   await screen.getByRole("button",{name:"Back to devices"}).click();
   await page.getByRole("group",{name:"Native Fixture DualSense"}).getByRole("button",{name:"Capabilities"}).click();
+  await expect(screen.getByText("Firmware version: 0x00010203")).toBeVisible();
+  await expect(screen.getByText("Hardware version: 0x00000004")).toBeVisible();
   await expect(screen.getByText("DualSense driver-reported RGB intensities")).toBeVisible();
   await expect(screen.getByText("RGB: 16, 32, 128 · Global brightness: 192/255")).toBeVisible();
   await expect(screen.getByText("DualSense white LED pattern (not player assignment)")).toBeVisible();

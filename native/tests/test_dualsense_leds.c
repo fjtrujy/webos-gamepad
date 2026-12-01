@@ -26,6 +26,8 @@ int main(void)
     dir("/devices/0005:054C:0CE6.0002/input");dir(d.sysfs);
     dir("/class");dir("/class/leds");dir("/bus");dir("/bus/hid");dir("/bus/hid/drivers");dir("/bus/hid/drivers/playstation");dir("/bus/hid/drivers/generic");
     link_to("/devices/0005:054C:0CE6.0002/driver","/bus/hid/drivers/playstation");
+    file("/devices/0005:054C:0CE6.0002/firmware_version","0x00010203\n");
+    file("/devices/0005:054C:0CE6.0002/hardware_version","0xffffffff\n");
     for(i=0;i<6;i++){
         led_path(a,i,"");dir(a);class_path(b,i);link_to(b,a);
         led_path(a,i,"/max_brightness");file(a,i?"1\n":"255\n");
@@ -37,8 +39,17 @@ int main(void)
     CHECK(result.red==16&&result.green==32&&result.blue==128&&result.brightness==192&&result.player_mask==4);
     {gp_capabilities caps;char json[1024];FILE *out=tmpfile();CHECK(out);
      CHECK(gp_read_capabilities(root,&d,&caps)==GP_SNAPSHOT_OK&&caps.leds==6&&caps.dualsense_leds.rgb_mapped&&caps.dualsense_leds.players_mapped);
+     CHECK(caps.playstation_versions.firmware_known&&caps.playstation_versions.firmware==0x10203&&caps.playstation_versions.hardware_known&&caps.playstation_versions.hardware==UINT32_MAX);
      CHECK(gp_capabilities_json(out,&caps));rewind(out);CHECK(fgets(json,sizeof json,out));fclose(out);
-     CHECK(strstr(json,"\"dualsenseLeds\":{\"lightbar\":{\"red\":16,\"green\":32,\"blue\":128,\"brightness\":192},\"playerMask\":4}")&&strstr(json,"\"writeEnabled\":false"));}
+     CHECK(strstr(json,"\"dualsenseLeds\":{\"lightbar\":{\"red\":16,\"green\":32,\"blue\":128,\"brightness\":192},\"playerMask\":4}")&&strstr(json,"\"writeEnabled\":false")&&strstr(json,"\"playstationVersions\":{\"firmware\":\"0x00010203\",\"hardware\":\"0xffffffff\"}"));}
+    {gp_capabilities caps;
+     file("/devices/0005:054C:0CE6.0002/firmware_version","0x0001020G\n");
+     CHECK(gp_read_capabilities(root,&d,&caps)==GP_SNAPSHOT_OK&&!caps.playstation_versions.firmware_known&&caps.playstation_versions.hardware_known);
+     remove_file("/devices/0005:054C:0CE6.0002/firmware_version");
+     link_to("/devices/0005:054C:0CE6.0002/firmware_version","/devices/0005:054C:0CE6.0002/hardware_version");
+     CHECK(gp_read_capabilities(root,&d,&caps)==GP_SNAPSHOT_OK&&!caps.playstation_versions.firmware_known&&caps.playstation_versions.hardware_known);
+     remove_file("/devices/0005:054C:0CE6.0002/firmware_version");
+     file("/devices/0005:054C:0CE6.0002/firmware_version","0x00000000\n");}
     led_path(a,0,"/multi_index");file(a,"red red blue\n");
     CHECK(gp_read_dualsense_leds(root,&d,&result)==GP_SNAPSHOT_OK&&!result.rgb_mapped&&result.players_mapped);
     file(a,"red green blue white\n");CHECK(gp_read_dualsense_leds(root,&d,&result)==GP_SNAPSHOT_OK&&!result.rgb_mapped);
@@ -56,9 +67,11 @@ int main(void)
     d.product=0x0268;CHECK(gp_read_dualsense_leds(root,&d,&result)==GP_SNAPSHOT_UNSUPPORTED);d.product=0x0ce6;
     remove_file("/devices/0005:054C:0CE6.0002/driver");link_to("/devices/0005:054C:0CE6.0002/driver","/bus/hid/drivers/generic");
     CHECK(gp_read_dualsense_leds(root,&d,&result)==GP_SNAPSHOT_UNSUPPORTED);
+    {gp_capabilities caps;CHECK(gp_read_capabilities(root,&d,&caps)==GP_SNAPSHOT_OK&&!caps.playstation_versions.firmware_known&&!caps.playstation_versions.hardware_known);}
     remove_file("/devices/0005:054C:0CE6.0002/driver");
     led_path(a,0,"/multi_index");remove_file(a);led_path(a,0,"/multi_intensity");remove_file(a);
     for(i=0;i<6;i++){class_path(b,i);remove_file(b);led_path(a,i,"/brightness");remove_file(a);led_path(a,i,"/max_brightness");remove_file(a);led_path(a,i,"");remove_dir(a);}
+    remove_file("/devices/0005:054C:0CE6.0002/firmware_version");remove_file("/devices/0005:054C:0CE6.0002/hardware_version");
     remove_dir(d.sysfs);remove_dir("/devices/0005:054C:0CE6.0002/input");
     remove_dir("/devices/0005:054C:0CE6.0002/leds");remove_dir(parent);remove_dir("/devices");remove_dir("/class/leds");remove_dir("/class");
     remove_dir("/bus/hid/drivers/generic");remove_dir("/bus/hid/drivers/playstation");remove_dir("/bus/hid/drivers");remove_dir("/bus/hid");remove_dir("/bus");CHECK(rmdir(root)==0);

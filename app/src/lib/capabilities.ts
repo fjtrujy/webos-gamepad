@@ -6,6 +6,7 @@ export interface Capabilities {
   playerLedMask?: number;
   lightbar?: {red:number;green:number;blue:number;enabled:boolean};
   dualsenseLeds?: {lightbar?:{red:number;green:number;blue:number;brightness:number};playerMask?:number};
+  playstationVersions?: {firmware?:string;hardware?:string};
   rumble: "unknown" | "not-reported" | "advertised";
   effectSlots: number | null;
   writeEnabled: false;
@@ -22,6 +23,11 @@ function validDualsenseLeds(value:NonNullable<Capabilities["dualsenseLeds"]>,cou
   return required>0&&count>=required;
 }
 
+function validVersions(value:unknown):boolean {
+  if(!value||typeof value!=="object"||Array.isArray(value))return false;
+  const c=value as Record<string,unknown>,keys=Object.keys(c);
+  return keys.length>0&&keys.every(k=>(k==="firmware"||k==="hardware")&&typeof c[k]==="string"&&/^0x[0-9a-f]{8}$/.test(c[k] as string));
+}
 export function validCapabilities(value: Capabilities): boolean {
   return !!value && typeof value.batteryPresent === "boolean" &&
     (value.capacity === null || (Number.isInteger(value.capacity) && value.capacity >= 0 && value.capacity <= 100)) &&
@@ -31,6 +37,7 @@ export function validCapabilities(value: Capabilities): boolean {
     (value.playerLedMask===undefined||(Number.isInteger(value.playerLedMask)&&value.playerLedMask>=0&&value.playerLedMask<=15&&value.ledCount>=4)) &&
     (value.lightbar===undefined||(!!value.lightbar&&typeof value.lightbar==="object"&&!Array.isArray(value.lightbar)&&Object.keys(value.lightbar).length===4&&[value.lightbar.red,value.lightbar.green,value.lightbar.blue].every(n=>Number.isInteger(n)&&n>=0&&n<=255)&&typeof value.lightbar.enabled==="boolean"&&value.ledCount>=4&&value.playerLedMask===undefined)) &&
     (value.dualsenseLeds===undefined||(value.lightbar===undefined&&value.playerLedMask===undefined&&validDualsenseLeds(value.dualsenseLeds,value.ledCount))) &&
+    (value.playstationVersions===undefined||validVersions(value.playstationVersions)) &&
     ["unknown", "not-reported", "advertised"].includes(value.rumble) &&
     (value.effectSlots === null || (Number.isInteger(value.effectSlots) && value.effectSlots >= 0 && value.effectSlots <= 2147483647)) &&
     (value.rumble !== "unknown" || value.effectSlots === null) &&

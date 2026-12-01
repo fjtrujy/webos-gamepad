@@ -307,6 +307,8 @@ const spanish={
   "Driver-reported player LEDs (not physical verification)":"LED de jugador informados por el driver (sin verificación física)",
   "Driver-reported lightbar (not physical verification)":"Barra luminosa informada por el driver (sin verificación física)",
   "DualSense driver-reported RGB intensities":"Intensidades RGB de DualSense informadas por el driver",
+  "Firmware version":"Versión de firmware",
+  "Hardware version":"Versión de hardware",
   "Global brightness":"Brillo global",
   "DualSense white LED pattern (not player assignment)":"Patrón de LED blancos de DualSense (no asignación de jugador)",
   "On":"Encendido",

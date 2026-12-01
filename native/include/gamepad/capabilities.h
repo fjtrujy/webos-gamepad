@@ -11,6 +11,10 @@ typedef enum {
     GP_CHARGE_FULL, GP_CHARGE_NOT_CHARGING
 } gp_charge_status;
 typedef struct {
+    uint32_t firmware, hardware;
+    bool firmware_known, hardware_known;
+} gp_playstation_versions;
+typedef struct {
     int capacity; /* -1: unknown, never substitute 0 */
     gp_charge_status charge;
     unsigned leds; /* count of readable, instance-owned LED class entries */
@@ -19,6 +23,7 @@ typedef struct {
     gp_ds3_leds player_leds;
     gp_ds4_lightbar lightbar;
     gp_dualsense_leds dualsense_leds;
+    gp_playstation_versions playstation_versions;
 } gp_capabilities;
 
 /* Root parameter is for host fixtures only. CLI always uses /sys and a

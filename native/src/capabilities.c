@@ -5,6 +5,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <limits.h>
+#include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -141,10 +142,12 @@ static bool scan(const char *root, const char *parent, const char *kind, gp_capa
     return ok;
 }
 
+static gp_snapshot_result read_playstation_versions(const char *,const gp_device *,gp_playstation_versions *);
+
 gp_snapshot_result gp_read_capabilities(const char *root, const gp_device *device, gp_capabilities *out)
 {
     char relative[GP_SYSFS_SIZE], expected[PATH_MAX], parent[PATH_MAX], canonical[PATH_MAX];
-    gp_capabilities caps = {-1, GP_CHARGE_UNKNOWN, 0, false, {GP_RUMBLE_UNKNOWN, -1}, {0,false}, {0}, {0}};
+    gp_capabilities caps = {.capacity=-1,.charge=GP_CHARGE_UNKNOWN,.feedback={GP_RUMBLE_UNKNOWN,-1}};
     if (!root || !out || !parent_path(device, relative, sizeof(relative)))
         return GP_SNAPSHOT_UNSUPPORTED;
     if (!realpath(root, canonical) ||
@@ -161,6 +164,7 @@ gp_snapshot_result gp_read_capabilities(const char *root, const gp_device *devic
         (void)gp_read_ds4_lightbar(root,device,&caps.lightbar);
     }
     if(caps.leds)(void)gp_read_dualsense_leds(root,device,&caps.dualsense_leds);
+    (void)read_playstation_versions(root,device,&caps.playstation_versions);
     *out = caps;
     return GP_SNAPSHOT_OK;
 }
@@ -194,6 +198,13 @@ bool gp_capabilities_json(FILE *out, const gp_capabilities *caps)
         if(d->rgb_mapped)fprintf(out,"\"lightbar\":{\"red\":%u,\"green\":%u,\"blue\":%u,\"brightness\":%u}",
             (unsigned)d->red,(unsigned)d->green,(unsigned)d->blue,(unsigned)d->brightness);
         if(d->players_mapped)fprintf(out,"%s\"playerMask\":%u",d->rgb_mapped?",":"",(unsigned)d->player_mask);
+        fputs("}",out);
+    }
+    if(caps->playstation_versions.firmware_known||caps->playstation_versions.hardware_known){
+        const gp_playstation_versions *v=&caps->playstation_versions;
+        fputs(",\"playstationVersions\":{",out);
+        if(v->firmware_known)fprintf(out,"\"firmware\":\"0x%08" PRIx32 "\"",v->firmware);
+        if(v->hardware_known)fprintf(out,"%s\"hardware\":\"0x%08" PRIx32 "\"",v->firmware_known?",":"",v->hardware);
         fputs("}",out);
     }
     fputs(",\"writeEnabled\":false}\n", out);
@@ -332,5 +343,39 @@ gp_snapshot_result gp_read_dualsense_leds(const char *root,const gp_device *devi
     if(!same_directory(parent,&parent_before)||!same_directory(input,&input_before)||
        sony_parent(root,device,"playstation",canonical,parent,base)!=GP_SNAPSHOT_OK)return GP_SNAPSHOT_GONE;
     if(!result.rgb_mapped&&!result.players_mapped)return GP_SNAPSHOT_UNSUPPORTED;
+    *out=result;return GP_SNAPSHOT_OK;
+}
+
+/* hid-playstation exposes these cached u32 attributes using 0x%08x.
+ * No feature reports, firmware updates or raw HID reads are involved. */
+static bool version_attribute(const char *parent,const char *name,uint32_t *value)
+{
+    char buf[64];uint32_t n=0;size_t i;
+    if(!attribute(parent,name,buf,sizeof(buf))||strlen(buf)!=10||strncmp(buf,"0x",2))return false;
+    for(i=2;i<10;i++){
+        unsigned digit;
+        if(buf[i]>='0'&&buf[i]<='9')digit=(unsigned)(buf[i]-'0');
+        else if(buf[i]>='a'&&buf[i]<='f')digit=(unsigned)(buf[i]-'a'+10);
+        else return false;
+        n=(n<<4)|digit;
+    }
+    *value=n;return true;
+}
+static gp_snapshot_result read_playstation_versions(const char *root,const gp_device *device,gp_playstation_versions *out)
+{
+    char canonical[PATH_MAX],parent[PATH_MAX],base[32],input[PATH_MAX];
+    struct stat parent_before,input_before;
+    gp_playstation_versions result={0};gp_snapshot_result rc;
+    *out=result;
+    if(!device||(device->product!=0x05c4&&device->product!=0x09cc&&device->product!=0x0ce6&&device->product!=0x0df2))return GP_SNAPSHOT_UNSUPPORTED;
+    rc=sony_parent(root,device,"playstation",canonical,parent,base);if(rc!=GP_SNAPSHOT_OK)return rc;
+    if(snprintf(input,sizeof input,"%s%s",canonical,device->sysfs)>=(int)sizeof input||
+       lstat(parent,&parent_before)||!S_ISDIR(parent_before.st_mode)||
+       lstat(input,&input_before)||!S_ISDIR(input_before.st_mode)||!same_directory(input,&input_before))return GP_SNAPSHOT_GONE;
+    result.firmware_known=version_attribute(parent,"firmware_version",&result.firmware);
+    result.hardware_known=version_attribute(parent,"hardware_version",&result.hardware);
+    if(!same_directory(parent,&parent_before)||!same_directory(input,&input_before)||
+       sony_parent(root,device,"playstation",canonical,parent,base)!=GP_SNAPSHOT_OK)return GP_SNAPSHOT_GONE;
+    if(!result.firmware_known&&!result.hardware_known)return GP_SNAPSHOT_UNSUPPORTED;
     *out=result;return GP_SNAPSHOT_OK;
 }

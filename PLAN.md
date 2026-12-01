@@ -1180,3 +1180,9 @@ Record progress here after each milestone, including failures and their causes, 
   invalidation, availability changes and saturation. Updated four-player
   SDK example consumes frame callbacks instead of only final snapshots.
   Tests cover brief complete pulses, isolation, lost input and overflow.
+
+- [x] Optional modern PlayStation firmware/hardware metadata: read only
+  exact driver-owned cached attributes, strict 32-bit hexadecimal values,
+  independent availability, model-scoped LS2 validation and bilingual
+  capability UI. No update, feature report or write operations. Host tests
+  cover malformed/aliased metadata; real TV support remains unverified.

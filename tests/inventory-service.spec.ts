@@ -414,3 +414,20 @@ test("DualSense LED metadata separates RGB intensity, brightness and five white 
     expect(await request("input/capabilities",input)).toEqual(reply);
   }
 });
+
+
+test("PlayStation firmware and hardware metadata is canonical, optional and model scoped",async()=>{
+  const input={event:"event7",bus:5,vendor:0x054c,product:0x0ce6,version:1,name:"Controller",unique:"",physical:"",sysfs:"/devices/fixture/input/input7"};
+  const base={returnValue:true,batteryPresent:false,capacity:null,charge:"unknown",ledCount:0,rumble:"unknown",effectSlots:null,writeEnabled:false};
+  const versions={firmware:"0x00010203",hardware:"0xffffffff"};
+  let reply:Record<string,unknown>={...base,playstationVersions:versions};
+  const {request}=setup(()=>{},(_args,done)=>done(null,JSON.stringify(reply)));
+  for(const product of [0x05c4,0x09cc,0x0ce6,0x0df2])expect(await request("input/capabilities",{...input,product})).toEqual(reply);
+  expect(await request("input/capabilities",{...input,product:0x0268})).toMatchObject({errorCode:4});
+  expect(await request("input/capabilities",{...input,vendor:0x045e})).toMatchObject({errorCode:4});
+  for(const bad of [{},{firmware:"0x1234"},{hardware:"0xFFFFFFFF"},{firmware:1},{...versions,path:"/sys/private"},null,[]]){
+    reply={...base,playstationVersions:bad};expect(await request("input/capabilities",input)).toMatchObject({errorCode:4});
+  }
+  reply={...base,playstationVersions:{hardware:"0x00000000"}};
+  expect(await request("input/capabilities",input)).toEqual(reply);
+});

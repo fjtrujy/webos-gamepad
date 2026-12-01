@@ -310,3 +310,19 @@ may not expose these entries at all; missing entries remain unknown.
 No driver installation, write operation, or native feedback IPC is added.
 The public gp_capabilities struct grew again: rebuild clients using the
 matching SDK headers/library.
+
+### Modern PlayStation firmware/hardware versions
+
+For exact DS4, DualSense and DualSense Edge HID instances bound to
+`hid-playstation` (driver name `playstation`), capability reads may
+include `playstationVersions.firmware` and/or `hardware` as canonical
+eight-digit hexadecimal strings. The source is the driver's cached
+read-only sysfs attributes `firmware_version` and `hardware_version`;
+the manager does not issue HID requests or perform updates. Both values
+are optional and independent. The helper requires direct instance-owned
+attributes and checks the parent/input directory identity and driver
+again after reading. See Linux v6.6 `drivers/hid/hid-playstation.c`,
+`firmware_version_show` and `hardware_version_show`. These numbers
+are reported verbatim, not interpreted as marketing firmware versions.
+Legacy drivers may expose neither. Recompile SDK consumers because
+`gp_capabilities` now includes the optional metadata.
