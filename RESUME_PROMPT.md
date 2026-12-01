@@ -670,3 +670,12 @@ unknown response byte must not be replayed. User should test RA with same
 USB connection after pressing PS. Exact LG vendor driver source still
 needed; app jail error fix committed but not installed. No retry of blocked
 capture or privileged Bluetooth broker.
+
+Latest user priority (2026-12-01): reliable Sony DS3 and compatible Bluetooth
+gameplay, manual recovery each TV boot acceptable. Follow
+`docs/bluetooth-acceptance.md`: original first, reconnect and three boot
+cycles, compatible controller separately, then two simultaneous pads in
+RetroArch/MM2. USB gameplay and permanent recovery deferred. Existing
+API 16 pilot is offline-tested but remote startup blocked; do not bypass.
+Begin with current Bluetooth connection/driver state, not further USB
+feature-report experiments. Do not assume same VID/PID means same quirks.

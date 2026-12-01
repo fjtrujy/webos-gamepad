@@ -1527,3 +1527,16 @@ Record progress here after each milestone, including failures and their causes, 
   2025-04-29. /proc/config.gz absent. Official LG TV catalogue located;
   exact GPL archive not retrieved. Community UK6300 same-build lead
   documented. Prioritize source comparison over further report replay.
+
+### Active priority override — Bluetooth-first gameplay (2026-12-01)
+
+The user explicitly accepts manual recovery after a TV restart. Reliable
+Bluetooth gameplay for original Sony PS3 controllers and compatibles takes
+priority over USB gameplay and persistence. See
+[Bluetooth acceptance](docs/bluetooth-acceptance.md) for the ordered
+physical gates: original, reconnect, three independent boots, compatible
+pad, then two simultaneous Bluetooth players in RetroArch/MM2. The existing
+single-candidate, model-wide pilot has not passed physical acceptance and
+its remote startup remains blocked. Do not bypass that restriction or
+broaden the recovery scope. Defer USB F2/F5 and kernel-source research unless
+needed for initial Bluetooth host assignment or Bluetooth-specific evidence.
