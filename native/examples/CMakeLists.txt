@@ -7,3 +7,6 @@ add_executable(gamepad-client-smoke client-smoke.c)
 target_link_libraries(gamepad-client-smoke PRIVATE WebOSGamepad::core)
 add_executable(gamepad-four-player four-player-game.c)
 target_link_libraries(gamepad-four-player PRIVATE WebOSGamepad::core)
+
+add_executable(gamepad-aux-monitor auxiliary-monitor.c)
+target_link_libraries(gamepad-aux-monitor PRIVATE WebOSGamepad::core)

@@ -532,3 +532,7 @@ scoped auxiliary reader; strict shared validator, no fallback, no
 background sampling. UI shows raw driver units, current active contacts
 and loss/resync counts, never kernel tracking IDs. Physical compatibility
 untested. Continue offline SDK examples and robustness checks.
+
+Opt-in gamepad-aux-monitor example selects motion/touch/both from a
+primary event name (1–60s), rotating read-only pumps and close-all on
+failure. Installed SDK builds and ARM ELF verifies it; not in the IPK.

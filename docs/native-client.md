@@ -409,3 +409,14 @@ two identical observations. A concurrent input transition may prevent
 a consistent baseline; the reader fails closed rather than fabricating one.
 No integrated legacy touchpad, force feedback, or device configuration
 is enabled by these APIs. Physical support on the target TV is unverified.
+
+The opt-in examples now include `gamepad-aux-monitor eventN motion|touch|both
+[seconds]` (1–60 seconds). The installed SDK consumer builds it too.
+It takes a primary inventory event name, opens only the requested
+verified auxiliary interfaces, polls with rotating bounded pumps, and
+prints raw motion/active contacts plus loss and resync notifications.
+For `both`, both handles must open before any input is displayed.
+A removal or read error closes all handles; there is no automatic
+reconnection. It is not a latency benchmark (stdout may block), not
+included in the manager IPK, and must not be run on the TV until
+hardware validation is authorized.
