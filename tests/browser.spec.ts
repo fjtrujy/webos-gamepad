@@ -269,6 +269,29 @@ test("axis calibration previews and saves only the selected identified controlle
   await expect(preview.getByRole("button", { name: "Save calibration" })).toHaveCount(0);
 });
 
+test("rest measurement uses fresh snapshots and changes only the preview on confirmation",async({page})=>{
+  await page.goto("/?scenario=four");
+  const card=page.getByRole("group",{name:"DualShock 3 02:00:00:00:00:01"});
+  await card.click();await card.getByRole("button",{name:"Test input"}).click();
+  const tester=page.getByRole("region",{name:"Controller input tester"});
+  await tester.getByRole("button",{name:"Calibrate RX",exact:true}).click();
+  const preview=tester.getByRole("region",{name:"Axis calibration preview"});
+  await preview.getByRole("button",{name:"Measure resting axis"}).click();
+  const measurement=preview.getByLabel("Rest measurement");
+  await expect(measurement).toContainText("Measured resting range: 128–128",{timeout:10000});
+  await expect(preview.getByText(/Normalized value.*Deadzone: 0%/)).toBeVisible();
+  await measurement.getByRole("button",{name:"Apply measured calibration to preview"}).click();
+  await expect(preview.getByText(/Normalized value.*Deadzone: 2%/)).toBeVisible();
+  await expect(preview.getByText("Unsaved preview")).toBeVisible();
+  expect(await page.evaluate(()=>localStorage.getItem("webos-gamepad.calibration.v1"))).toBeNull();
+  await preview.getByRole("button",{name:"Measure resting axis"}).click();
+  await measurement.getByRole("button",{name:"Cancel rest measurement"}).click();
+  await expect(measurement).toHaveCount(0);
+  await tester.getByRole("button",{name:"Observe event windows"}).click();
+  await tester.getByRole("button",{name:"Calibrate RX",exact:true}).click();
+  await expect(preview.getByRole("button",{name:"Measure resting axis"})).toBeDisabled();
+});
+
 test("mixed native controller families are visible and independently testable", async ({ page }) => {
   await page.goto("/?scenario=mixed");
   await expect(page.getByRole("group", { name: /^Native Fixture/ })).toHaveCount(4);

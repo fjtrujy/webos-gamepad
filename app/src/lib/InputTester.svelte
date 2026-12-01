@@ -6,7 +6,9 @@
   import { errorMessage, isUsbDs3, type NativeInput } from "./management";
   import { axisName, axisPercent, stateChanged, type InputSnapshot, type InputAxis } from "./input-state";
   import { calibratedValue, calibrationKey, compatibleCalibration, defaultCalibration, loadCalibrations,
-    saveCalibration, validCalibration, type AxisCalibration } from "./calibration";
+    saveCalibration, validCalibration, estimateRestCalibration,REST_SAMPLE_COUNT,type RestCalibration,type AxisCalibration } from "./calibration";
+  import {buttonSignature} from "./button-mapping";
+  import {axisCapabilitySignature} from "./axis-profiles";
   import { controllerFamily } from "./controller-family";
   import ButtonMapping from "./ButtonMapping.svelte";
 
@@ -17,6 +19,7 @@
   let calibration: AxisCalibration | undefined;
   let calibrationMessage = "";
   let calibrationError = "";
+  let rest:{code:number;schema:string;samples:InputAxis[];proposal?:RestCalibration}|undefined;
   let showMapping = false;
   let eventMode = false;
   let frames = 0, transitions = 0, losses = 0;
@@ -25,6 +28,7 @@
   $: preview = selectedAxis && calibration && compatibleCalibration(selectedAxis, calibration) ?
     calibratedValue(selectedAxis, calibration) : undefined;
   function chooseAxis(axis: InputAxis) {
+    rest=undefined;
     selectedCode = axis.code;
     calibration = defaultCalibration(axis);
     calibrationMessage = "";
@@ -45,6 +49,7 @@
     const next = { ...calibration, ...change };
     if (!validCalibration(next)) { calibrationError = "Center must be strictly inside the axis range."; return; }
     calibration = next;
+    rest=undefined;
     calibrationError = "";
     calibrationMessage = "Unsaved preview";
   }
@@ -52,10 +57,30 @@
     if (!key || !calibration || !selectedAxis || !compatibleCalibration(selectedAxis, calibration)) return;
     try {
       saveCalibration(window.localStorage, key, remove ? undefined : calibration);
+      rest=undefined;
       if (remove) calibration = defaultCalibration(selectedAxis);
       calibrationMessage = remove ? "Saved calibration removed" : "Calibration saved";
       calibrationError = "";
     } catch (failure) { calibrationError = errorMessage(failure); }
+  }
+  function restSchema(s:InputSnapshot):string{return buttonSignature(s)+"/"+axisCapabilitySignature(s);}
+  function startRest(){
+    if(eventMode||!selectedAxis||!calibration||!state||!compatibleCalibration(selectedAxis,calibration))return;
+    rest={code:selectedAxis.code,schema:restSchema(state),samples:[]};calibrationError="";
+  }
+  function observeRest(next:InputSnapshot){
+    if(!rest)return;
+    const axis=next.axes.find(a=>a.code===rest!.code);
+    if(!axis||restSchema(next)!==rest.schema){rest=undefined;calibrationError="Axis changed during rest measurement";return;}
+    if(rest.proposal)return;
+    const measured=[...rest.samples,{...axis}];
+    if(measured.length<REST_SAMPLE_COUNT){rest={...rest,samples:measured};return;}
+    try {rest={...rest,samples:measured,proposal:estimateRestCalibration(measured,calibration?.inverted||false)};}
+    catch(failure){rest=undefined;calibrationError=errorMessage(failure);}
+  }
+  function applyRest(){
+    if(!rest?.proposal||!state||restSchema(state)!==rest.schema||selectedCode!==rest.code)return;
+    changeCalibration(rest.proposal.settings);
   }
   let state: InputSnapshot;
   let error = "";
@@ -68,6 +93,7 @@
   function reset() {
     state = undefined; changed = false; samples = 0; error = "";
     selectedCode = undefined; calibration = undefined; calibrationMessage = ""; calibrationError = "";
+    rest=undefined;
     showMapping = false;
     frames = transitions = losses = 0;
   }
@@ -88,6 +114,7 @@
           if (observed.changedFrames) changed = true;
         }
         if(different)state=next;
+        observeRest(next);
         error = "";
         samples++;
       }
@@ -196,15 +223,25 @@
           <p>{$t("Normalized value")}: {preview.toFixed(3)} · {$t("Center")}: {calibration.center} · {$t("Deadzone")}: {calibration.deadzone}%</p>
           <div class="buttons">
             <button class="focusable" on:click={() => changeCalibration({ center: selectedAxis.value })}>{$t("Capture center")}</button>
+            <button class="focusable" disabled={eventMode||!!rest} on:click={startRest}>{$t("Measure resting axis")}</button>
             <button class="focusable" on:click={() => changeCalibration({ deadzone: Math.max(0, calibration.deadzone - 5) })}>{$t("Decrease deadzone")}</button>
             <button class="focusable" on:click={() => changeCalibration({ deadzone: Math.min(50, calibration.deadzone + 5) })}>{$t("Increase deadzone")}</button>
             <button class="focusable" aria-pressed={calibration.inverted} on:click={() => changeCalibration({ inverted: !calibration.inverted })}>{$t("Invert axis")}</button>
-            <button class="focusable" on:click={() => { calibration = defaultCalibration(selectedAxis); calibrationMessage = "Unsaved preview"; calibrationError = ""; }}>{$t("Reset preview")}</button>
+            <button class="focusable" on:click={() => { rest=undefined;calibration = defaultCalibration(selectedAxis); calibrationMessage = "Unsaved preview"; calibrationError = ""; }}>{$t("Reset preview")}</button>
             {#if key}
               <button class="focusable" on:click={() => persistCalibration()}>{$t("Save calibration")}</button>
               <button class="focusable" on:click={() => persistCalibration(true)}>{$t("Remove saved calibration")}</button>
             {/if}
           </div>
+          {#if rest}
+            <div aria-label={$t("Rest measurement")}>
+              {#if rest.proposal}
+                <p>{$t("Measured resting range")}: {rest.proposal.low}–{rest.proposal.high} · {$t("Center")}: {rest.proposal.settings.center} · {$t("Deadzone")}: {rest.proposal.settings.deadzone}%</p>
+                <button class="focusable" on:click={applyRest}>{$t("Apply measured calibration to preview")}</button>
+              {:else}<p>{$t("Release the centered stick and keep it still.")} {rest.samples.length}/{REST_SAMPLE_COUNT}</p>{/if}
+              <button class="focusable" on:click={()=>rest=undefined}>{$t("Cancel rest measurement")}</button>
+            </div>
+          {/if}
           {#if !key}<p>{$t("Session preview only: no reliable persistent identity for this interface.")}</p>{/if}
         {:else}
           <p role="alert">{$t("Axis range changed. Select the axis again before calibrating.")}</p>

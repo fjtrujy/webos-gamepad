@@ -37,6 +37,25 @@ export function compatibleCalibration(axis: InputAxis, c: AxisCalibration): bool
   return validCalibration(c) && c.minimum === axis.minimum && c.maximum === axis.maximum;
 }
 
+export const REST_SAMPLE_COUNT=12;
+export interface RestCalibration {settings:AxisCalibration;low:number;high:number;count:number;}
+/* Explicit centered-axis rest measurement. The driver range is retained;
+ * only center and deadzone are proposed. A moving or near-endpoint axis
+ * cannot be mistaken for a reliable resting stick. */
+export function estimateRestCalibration(samples:InputAxis[],inverted=false):RestCalibration {
+  if(!Array.isArray(samples)||samples.length!==REST_SAMPLE_COUNT||typeof inverted!=="boolean")throw Error("Incomplete rest measurement");
+  const first=samples[0];
+  if(!first||!defaultCalibration(first)||samples.some(a=>!a||a.code!==first.code||a.minimum!==first.minimum||a.maximum!==first.maximum||a.flat!==first.flat||
+    !integer(a.value,first.minimum,first.maximum)))throw Error("Axis changed during rest measurement");
+  const values=samples.map(a=>a.value).sort((a,b)=>a-b),low=values[0],high=values[values.length-1];
+  const center=Math.round((values[5]+values[6])/2)||0,span=first.maximum-first.minimum;
+  if(high-low>span/10||center-first.minimum<span/10||first.maximum-center<span/10)throw Error("Axis did not remain near a stable resting position");
+  const peak=Math.max((center-low)/(center-first.minimum),(high-center)/(first.maximum-center));
+  const settings={minimum:first.minimum,maximum:first.maximum,center,deadzone:Math.ceil(peak*100)+2,inverted};
+  if(!validCalibration(settings))throw Error("Axis did not remain near a stable resting position");
+  return {settings,low,high,count:samples.length};
+}
+
 // Separate positive and negative spans keep an asymmetric centered stick
 // symmetric in normalized space. Deadzone is rescaled, not merely clipped.
 export function calibratedValue(axis: InputAxis, c: AxisCalibration): number {

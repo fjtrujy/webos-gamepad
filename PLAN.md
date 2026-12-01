@@ -1359,3 +1359,9 @@ Record progress here after each milestone, including failures and their causes, 
   readiness between absolute 60 Hz ticks, checks inventory periodically
   and retries lost channels; no relative sleep drift or catch-up burst.
   50/50 macOS native tests pass; TV timing remains unmeasured.
+
+- [x] Centered-axis rest measurement in snapshot tester: 12 fresh samples,
+  median center, observed normalized noise plus 2 percentage points,
+  reject unstable or endpoint-adjacent samples and full schema changes.
+  Explicit preview confirmation, cancellation and separate persistence.
+  132 contracts and focused browser test passed; no physical calibration.

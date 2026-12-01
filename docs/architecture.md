@@ -175,3 +175,12 @@ requires confirmation or skip for each logical action. Multiple or already
 assigned buttons are rejected. Loss, identity or capability changes invalidate
 the wizard. Completion does not alter the previous preview until the user
 explicitly replaces it; ordinary profile saving remains separate.
+
+Centered-axis calibration also offers an explicit rest measurement in
+snapshot mode. Twelve fresh reads (including unchanged values) establish
+a median center and observed noise envelope. A proposed deadzone covers
+that envelope with two additional percentage points; the driver's range
+and selected inversion remain unchanged. Unstable samples, extreme
+resting positions or schema changes invalidate the proposal. This is a
+short sampled observation, not a drift guarantee or hardware calibration.
+The user confirms the preview and separately saves it if desired.
