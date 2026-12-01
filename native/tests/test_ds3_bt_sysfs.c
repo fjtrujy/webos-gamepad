@@ -38,7 +38,7 @@ static void remove_candidate(const char *name)
 int main(void)
 {
     gp_ds3_bt_candidate rows[GP_DS3_BT_MAX],original;size_t n;
-    char p[512],driver[512],link[512];
+    char p[512],driver[512],link[512],attribute[512],request[32];FILE *f;
     CHECK(mkdtemp(root));
     directory("/bus");directory("/bus/hid");directory("/bus/hid/devices");
     directory("/bus/hid/drivers");directory("/bus/hid/drivers/hid-generic");
@@ -48,9 +48,18 @@ int main(void)
     CHECK(gp_linux_ds3_bt_scan_at(root,rows,GP_DS3_BT_MAX,&n)==GP_OK&&n==1&&rows[0].driver==GP_DS3_BT_UNBOUND);
     original=rows[0];
     path(driver,"/bus/hid/drivers/","hid-generic");
+    path(attribute,"/bus/hid/drivers/hid-generic/","new_id");
+    CHECK(!gp_linux_ds3_bt_bind_at(root,&original)); /* No attribute. */
+    CHECK(!symlink("/dev/null",attribute));CHECK(!gp_linux_ds3_bt_bind_at(root,&original));CHECK(!unlink(attribute));
+    f=fopen(attribute,"w");CHECK(f&&!fclose(f));CHECK(!chmod(attribute,0600));
+    add(second);CHECK(!gp_linux_ds3_bt_bind_at(root,&original));remove_candidate(second);
+    {gp_ds3_bt_candidate stale=original;stale.inode++;CHECK(!gp_linux_ds3_bt_bind_at(root,&stale));}
+    f=fopen(attribute,"r");CHECK(f&&fgetc(f)==EOF&&!fclose(f));
+    CHECK(gp_linux_ds3_bt_bind_at(root,&original));
+    f=fopen(attribute,"r");CHECK(f&&fgets(request,sizeof request,f)&&!strcmp(request,"0005 054c 0268\n")&&fgetc(f)==EOF&&!fclose(f));
     path(p,"/devices/virtual/misc/uhid/",first);strcat(p,"/driver");CHECK(!symlink(driver,p));
     CHECK(gp_linux_ds3_bt_scan_at(root,rows,GP_DS3_BT_MAX,&n)==GP_OK&&n==1&&rows[0].driver==GP_DS3_BT_GENERIC);
-    CHECK(gp_ds3_bt_same(&original,&rows[0]));CHECK(!unlink(p));
+    CHECK(gp_ds3_bt_same(&original,&rows[0]));CHECK(!gp_linux_ds3_bt_bind_at(root,&original));CHECK(!unlink(p));
     path(link,"/bus/hid/devices/","0003:054C:0268.0003");CHECK(!symlink("/nonexistent",link));
     CHECK(gp_linux_ds3_bt_scan_at(root,rows,GP_DS3_BT_MAX,&n)==GP_OK&&n==1);CHECK(!unlink(link));
     add(second);
@@ -67,7 +76,7 @@ int main(void)
     CHECK(gp_linux_ds3_bt_scan_at(root,rows,GP_DS3_BT_MAX,&n)==GP_OK&&!n);
     remove_directory("/devices/virtual/misc/uhid");remove_directory("/devices/virtual/misc");
     remove_directory("/devices/virtual");remove_directory("/devices");
-    remove_directory("/bus/hid/drivers/hid-generic");remove_directory("/bus/hid/drivers");
+    CHECK(!unlink(attribute));remove_directory("/bus/hid/drivers/hid-generic");remove_directory("/bus/hid/drivers");
     remove_directory("/bus/hid/devices");remove_directory("/bus/hid");remove_directory("/bus");CHECK(!rmdir(root));
     puts("DS3 Bluetooth sysfs: unbound detection, driver transition, complete inventory and fail-closed fixtures verified");
     return 0;

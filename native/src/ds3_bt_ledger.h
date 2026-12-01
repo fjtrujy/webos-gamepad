@@ -1,0 +1,15 @@
+#ifndef GP_DS3_BT_LEDGER_H
+#define GP_DS3_BT_LEDGER_H
+
+#include <stdbool.h>
+
+/* One model-wide driver registration attempt per boot, irrespective of
+ * controller address, HID instance or broker restart. False means denied
+ * or uncertain; no attempt marker is ever removed by this code. */
+bool gp_linux_ds3_bt_reserve_attempt(void);
+
+/* Private Linux fixture seam; live wrapper uses only /tmp. The caller must
+ * supply a root-owned sticky tmpfs directory FD. No IPC-supplied path. */
+bool gp_ds3_bt_reserve_at(int parent);
+
+#endif

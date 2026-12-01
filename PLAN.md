@@ -1456,3 +1456,21 @@ Record progress here after each milestone, including failures and their causes, 
   The full app/LS2/broker/kernel diagnostic path works on retail webOS.
 - [ ] Next: design the separately authorized one-shot recovery adapter and
   attempt ledger; retain explicit consent and verify physical input.
+
+### Operator-armed recovery implementation (API 16, 2026-12-01)
+
+- [x] Implement fixed native bind and F4 activation adapters, atomic model-wide
+  once-per-boot ledger, exact operator pin, token-bound confirmation and
+  bounded input verification; separate optional DS3-only broker.
+- [x] Confirm retail read-only preparation using the explicit root operator
+  Luna transport; direct native Luna registration fails with -1027. No
+  policy changes, driver writes or attempt reservation on the TV.
+- [x] Manager API 16 recovery UI, Spanish labels, explicit model-wide warning,
+  terminal failures, cancellation and refreshed input inventory after proof.
+- [x] macOS native 51/51, Linux ARM64 ASan/UBSan 61/61, contracts 139/139,
+  mock browser 49/49; native broker jail/authentication suite, optional ARM
+  pilot ABI and checksum checks pass.
+- [ ] With explicit approval, install verified API 16 IPK and temporarily arm
+  the DS3-only pilot for the exact currently unbound instance. Confirm via
+  real manager and independently verify button press and working RetroArch.
+  Stop temporary broker afterward; no permanent driver policy or autostart.

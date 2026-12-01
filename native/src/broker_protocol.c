@@ -8,6 +8,19 @@ static bool allowed(int argc,char **argv)
 {
     if(argc==1)return true;
     if(argc==2)return !strcmp(argv[1],"--status")||!strcmp(argv[1],"--feedback-start")||!strcmp(argv[1],"--ds3-bt-scan");
+    if(argc>=3&&!strncmp(argv[1],"--ds3-bt-",9)){
+        if(!strcmp(argv[1],"--ds3-bt-prepare")){
+            size_t i,n;
+            if(argc!=4||strlen(argv[2])!=17)return false;
+            for(i=0;i<17;i++)if(i%3==2?argv[2][i]!=':':!((argv[2][i]>='0'&&argv[2][i]<='9')||(argv[2][i]>='A'&&argv[2][i]<='F')))return false;
+            n=strlen(argv[3]);if(n<19||n>23||strncmp(argv[3],"0005:054C:0268.",15))return false;
+            for(i=15;i<n;i++)if(!((argv[3][i]>='0'&&argv[3][i]<='9')||(argv[3][i]>='a'&&argv[3][i]<='f')||(argv[3][i]>='A'&&argv[3][i]<='F')))return false;
+            return true;
+        }
+        if(!token(argv[2]))return false;
+        if(argc==3)return !strcmp(argv[1],"--ds3-bt-verify")||!strcmp(argv[1],"--ds3-bt-cancel");
+        return argc==5&&!strcmp(argv[1],"--ds3-bt-confirm")&&!strcmp(argv[3],"confirmed")&&!strcmp(argv[4],"scope-acknowledged");
+    }
     if(argc>=3&&!strncmp(argv[1],"--feedback-pilot-",17)){
         if(argc==4&&!strcmp(argv[1],"--feedback-pilot-prepare"))return
             (!strcmp(argv[2],"rumble")&&!strcmp(argv[3],"0"))||

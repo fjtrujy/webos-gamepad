@@ -8,10 +8,10 @@ static int hex(unsigned char c)
     if(c>='a'&&c<='f')return c-'a'+10;
     return -1;
 }
-static bool address(const char *s,gp_bt_address *out)
+bool gp_ds3_bt_address_parse(const char *s,gp_bt_address *out)
 {
     size_t i;
-    if(strlen(s)!=17)return false;
+    if(!s||!out||strlen(s)!=17)return false;
     for(i=0;i<6;i++){
         int hi=hex((unsigned char)s[i*3]),lo=hex((unsigned char)s[i*3+1]);
         if(hi<0||lo<0||(i<5&&s[i*3+2]!=':'))return false;
@@ -48,9 +48,9 @@ bool gp_ds3_bt_parse(FILE *f,const char *instance,gp_ds3_bt_driver driver,
         }else if(!strncmp(line,"HID_NAME=",9)){
             bit=2;if(strcmp(line+9,"MTK HID"))return false;
         }else if(!strncmp(line,"HID_PHYS=",9)){
-            bit=4;if(!address(line+9,&c.physical))return false;
+            bit=4;if(!gp_ds3_bt_address_parse(line+9,&c.physical))return false;
         }else if(!strncmp(line,"HID_UNIQ=",9)){
-            bit=8;if(!address(line+9,&c.unique))return false;
+            bit=8;if(!gp_ds3_bt_address_parse(line+9,&c.unique))return false;
         }
         if(seen&bit)return false;
         seen|=bit;
@@ -81,7 +81,7 @@ bool gp_ds3_bt_same(const gp_ds3_bt_candidate *a,const gp_ds3_bt_candidate *b)
         !strcmp(a->instance,b->instance)&&equal_address(&a->physical,&b->physical)&&equal_address(&a->unique,&b->unique);
 }
 
-bool gp_ds3_bt_status_json(FILE *out,const gp_ds3_bt_candidate *c,size_t count)
+bool gp_ds3_bt_status_json_ex(FILE *out,const gp_ds3_bt_candidate *c,size_t count,bool recovery_available)
 {
     static const char *const drivers[]={"unbound","generic","sony","other"};size_t i,j;
     if(!out||count>GP_DS3_BT_MAX||(count&&!c))return false;
@@ -89,7 +89,10 @@ bool gp_ds3_bt_status_json(FILE *out,const gp_ds3_bt_candidate *c,size_t count)
         if(!valid(&c[i]))return false;
         for(j=0;j<i;j++)if(!strcmp(c[i].instance,c[j].instance))return false;
     }
-    fputs("{\"returnValue\":true,\"writeEnabled\":false,\"candidates\":[",out);
+    if(recovery_available&&(count!=1||c[0].driver!=GP_DS3_BT_UNBOUND))return false;
+    fputs("{\"returnValue\":true,\"writeEnabled\":false,",out);
+    if(recovery_available)fputs("\"recoveryAvailable\":true,",out);
+    fputs("\"candidates\":[",out);
     for(i=0;i<count;i++){
         fprintf(out,"%s{\"instance\":\"%s\",\"address\":\"",i?",":"",c[i].instance);
         for(j=0;j<6;j++)fprintf(out,"%s%02X",j?":":"",(unsigned)c[i].physical.bytes[j]);
@@ -97,6 +100,8 @@ bool gp_ds3_bt_status_json(FILE *out,const gp_ds3_bt_candidate *c,size_t count)
     }
     fputs("]}\n",out);return !ferror(out);
 }
+bool gp_ds3_bt_status_json(FILE *out,const gp_ds3_bt_candidate *c,size_t count)
+{return gp_ds3_bt_status_json_ex(out,c,count,false);}
 
 static bool numbered(const char *value,const char *prefix)
 {
@@ -122,8 +127,8 @@ bool gp_ds3_bt_match_input(const gp_ds3_bt_candidate *c,const gp_device *devices
            !memchr(d->unique,0,sizeof d->unique)||!memchr(d->name,0,sizeof d->name)||
            !memchr(d->event,0,sizeof d->event)||!memchr(d->joystick,0,sizeof d->joystick))return false;
         under=!strncmp(d->sysfs,parent,strlen(parent));
-        physical=address(d->physical,&phys)&&equal_address(&phys,&c->physical);
-        unique=address(d->unique,&uniq)&&equal_address(&uniq,&c->unique);
+        physical=gp_ds3_bt_address_parse(d->physical,&phys)&&equal_address(&phys,&c->physical);
+        unique=gp_ds3_bt_address_parse(d->unique,&uniq)&&equal_address(&uniq,&c->unique);
         if(!under&&!(d->bus==5&&(physical||unique)))continue;
         if(!under||!physical||!unique||d->bus!=5||d->vendor!=0x054c||d->product!=0x0268||
            d->version!=0x0100||strcmp(d->name,"MTK HID")||!numbered(d->sysfs,prefix)||
@@ -148,7 +153,7 @@ bool gp_ds3_bt_press_evidence(const gp_capture_player *p,bool *pressed)
     *pressed=seen;return true;
 }
 static bool io_valid(const gp_ds3_bt_io *io)
-{return io&&io->scan&&io->connected&&io->active&&io->clock_ms&&io->bind_generic&&io->activate&&io->verify_press;}
+{return io&&io->scan&&io->connected&&io->active&&io->clock_ms&&io->reserve_attempt&&io->bind_generic&&io->activate&&io->verify_press;}
 static gp_ds3_bt_stage stage(gp_ds3_bt_recovery *r,gp_ds3_bt_stage s)
 {if(r)r->stage=s;return s;}
 static bool fresh(const gp_ds3_bt_io *io,const gp_bt_address *selected,gp_ds3_bt_candidate *out)
@@ -188,6 +193,13 @@ gp_ds3_bt_stage gp_ds3_bt_confirm(gp_ds3_bt_recovery *r,const gp_ds3_bt_io *io,b
     if(r->stage!=GP_DS3_BT_PREPARED)return r->stage;
     if(!io_valid(io))return stage(r,GP_DS3_BT_CHANGED);
     if(!confirmed||!scope_acknowledged||!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
+    if(!within(r->prepared_ms,io->clock_ms(io->context))||!current(r,io,GP_DS3_BT_UNBOUND))return stage(r,GP_DS3_BT_CHANGED);
+    if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
+    if(!within(r->prepared_ms,io->clock_ms(io->context)))return stage(r,GP_DS3_BT_CHANGED);
+    if(!io->reserve_attempt(io->context,&r->selected))return stage(r,GP_DS3_BT_ATTEMPT_DENIED);
+    /* Reservation can block or observe a device transition. Recheck before
+     * proceeding; a consumed reservation is intentionally never refunded. */
+    if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
     if(!within(r->prepared_ms,io->clock_ms(io->context))||!current(r,io,GP_DS3_BT_UNBOUND))return stage(r,GP_DS3_BT_CHANGED);
     if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
     if(!within(r->prepared_ms,io->clock_ms(io->context)))return stage(r,GP_DS3_BT_CHANGED);

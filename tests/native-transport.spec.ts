@@ -127,3 +127,13 @@ test("auxiliary windows are broker-only and reject additional arguments",async()
     expect(f.result.error?.message).toBe("Invalid auxiliary observation");
   }
 });
+
+test("DS3 recovery commands are broker-only and reject unsupported arguments",async()=>{
+  const token="0123456789abcdef0123456789abcdef";
+  for(const args of [["--ds3-bt-prepare","02:11:22:33:44:55","0005:054C:0268.0002"],["--ds3-bt-confirm",token,"confirmed","scope-acknowledged"],["--ds3-bt-verify",token],["--ds3-bt-cancel",token]]){
+    for(const error of [null,failed(3),failed(1)]){
+      const f=await fixture(args,error);expect(f.calls).toEqual([{name:"gamepad-broker-client",args}]);expect(f.result.error).toEqual(error);
+    }
+  }
+  for(const args of [["--ds3-bt-confirm",token,"confirmed"],["--ds3-bt-verify","bad"],["--ds3-bt-bind","/sys"]])expect((await fixture(args,null)).calls).toEqual([]);
+});

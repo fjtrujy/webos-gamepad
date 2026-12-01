@@ -1074,3 +1074,20 @@ test("digital cruceta and modern trigger profile is previewed, saved and exporte
   await tester.getByRole("button",{name:"Map buttons"}).click();
   await expect(mapping.getByTestId("logical-button-Left")).toHaveAttribute("data-state","pressed");
 });
+
+test("DS3 recovery pilot requires confirmation and independently verifies input before refreshing",async({page})=>{
+  await page.goto("/?scenario=ds3-recovery-pilot");
+  await page.getByRole("button",{name:"Native input inventory"}).click();
+  const inventory=page.getByRole("region",{name:"Native input inventory"});
+  await inventory.getByRole("button",{name:"Inspect Bluetooth DS3"}).click();
+  const diagnostic=inventory.getByRole("region",{name:"Bluetooth DS3 diagnostic"});
+  await diagnostic.getByRole("button",{name:"Prepare controller recovery"}).click();
+  await expect(diagnostic.getByText("It is not a per-controller change.",{exact:false})).toBeVisible();
+  await expect(inventory.getByText("No native gamepad candidates found.")).toBeVisible();
+  await diagnostic.getByRole("button",{name:"Confirm recovery until TV restart"}).click();
+  await expect(diagnostic.getByRole("status")).toContainText("Activation completed");
+  await diagnostic.getByRole("button",{name:"Verify controller input"}).click();
+  await expect(diagnostic.getByRole("status")).toContainText("Recovery verified by physical button input");
+  await expect(inventory.getByText("MTK HID",{exact:true})).toBeVisible();
+  await expect(diagnostic.getByRole("button",{name:"Prepare controller recovery"})).toHaveCount(0);
+});

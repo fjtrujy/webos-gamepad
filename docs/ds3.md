@@ -133,3 +133,39 @@ establish readiness. Brief presses within the capture window are retained;
 presses between separate windows can be missed. The callback has no public
 SDK, LS2 or broker wire exposure. Actual retail scanner/reader behaviour and
 privileged recovery transport remain pending physical acceptance.
+
+## Operator-armed retail recovery pilot (API 16, 2026-12-01)
+
+The manager now supports a separately built, explicitly root-armed DS3-only
+broker. The ordinary passive broker rejects all recovery requests. The
+operator selects the exact connected unbound MTK instance at startup; only
+that pinned identity can be prepared in the manager. Preparation issues a
+single-use nonce and confirmation acknowledges the model-wide scope. The
+broker permits a maximum 180-second lifetime, with 30-second consent and
+input-verification phases. A root-owned, sticky tmpfs parent and private
+0700 directory hold an atomic once-per-boot attempt marker; a failed or
+uncertain operation never refunds the attempt. This is intentionally more
+conservative than a per-instance ledger because the kernel registration is
+model-wide. A concurrent arrival can still race the final kernel write.
+
+The fixed native binding adapter checks the sysfs attribute and candidate
+identity before a single registration write. The activation adapter verifies
+the Bluetooth2 connected HID profile and selected physical address and sends
+only the fixed DS3 activation report. Direct anonymous LS2 registration failed
+on the retail TV (-1027); a separately selected root-operator transport using
+the existing system Luna utility passed a read-only eligibility probe. It
+uses fixed argument vectors, bounded output and deadlines, no shell, and no
+automatic fallback or changes to LS2 security policy. The probe exposed only
+inspection. The full privileged broker's physical writes have not been tested.
+
+Build the opt-in executables using `sh scripts/build-webos-ds3-pilot.sh`.
+The script verifies ARM EABI5, retail library dependencies, glibc <= 2.24,
+and checksums in `build/ds3-bt-pilot`. Neither privileged executable is
+installed by the standard IPK. API 16 adds the manager-only `ds3/recovery`
+method with prepare/confirm/verify/cancel actions. Only an armed broker can
+advertise recovery availability; confirmation is never automatically retried.
+A fresh button-press event after activation is required for readiness and the
+manager reloads the actual inventory after proof. Cancelling stops the session,
+not changes already made. Real TV activation and genuine UI physical proof
+remain an explicitly authorized acceptance step; no persistent startup,
+permission changes, pairing writes or multi-controller recovery are enabled.

@@ -1,5 +1,5 @@
 import {parseAuxiliaryObservation} from "./auxiliary-observation";
-import {parseDs3RecoveryStatus} from "./ds3-recovery-status";
+import {parseDs3RecoveryStatus,parseDs3RecoveryRequest,parseDs3RecoveryResult,ds3RecoveryArguments} from "./ds3-recovery-status";
 import {nextCaptureHistory,validCaptureCounts,type CaptureHistory,type ButtonEdges} from "./capture-history";
 // Keep this module compatible with the legacy TV Node runtime.
 export interface InventoryMessage {
@@ -138,7 +138,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
   let feedbackToken:string|undefined;
   let pilot:{token:string;phase:string}|undefined;
   service.register("health", message => {
-    message.respond({ returnValue: true, apiVersion: 15, readOnly: false, xinputInitialization: true });
+    message.respond({ returnValue: true, apiVersion: 16, readOnly: false, xinputInitialization: true });
   });
 
   service.register("broker/status", message=>{
@@ -160,7 +160,15 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
     invoke(message,done=>sample(["--ds3-bt-scan"],done),"ds3-recovery-status");
   });
 
-  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "ds3-recovery-status" | "capabilities" | "observe" | "motion" | "touch" | "xinput-inspect" | "xinput-activate" | "broker-status" | "capture" | "capture-start" | "capture-stop" | "feedback-start" | "feedback-read" | "feedback-stop" | "pilot", accepted?: (result: Record<string,unknown>)=>void, slots:number[]=[]): void {
+  service.register("ds3/recovery", message=>{
+    if(message.sender!==APP_ID){message.respond({returnValue:false,errorCode:6,errorText:"DS3 recovery caller not authorized"});return;}
+    const request=!message.isSubscription&&parseDs3RecoveryRequest(message.payload);
+    if(!request){message.respond({returnValue:false,errorCode:1,errorText:"Invalid DS3 recovery request"});return;}
+    pending=undefined;
+    invoke(message,done=>sample(ds3RecoveryArguments(request),done),"ds3-recovery");
+  });
+
+  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "ds3-recovery-status" | "ds3-recovery" | "capabilities" | "observe" | "motion" | "touch" | "xinput-inspect" | "xinput-activate" | "broker-status" | "capture" | "capture-start" | "capture-stop" | "feedback-start" | "feedback-read" | "feedback-stop" | "pilot", accepted?: (result: Record<string,unknown>)=>void, slots:number[]=[]): void {
     if (busy) {
       if(mode==="inventory"&&sharedInventory&&sharedInventory.length<maxInventoryWaiters){sharedInventory.push(message);return;}
       message.respond({ returnValue: false, errorCode: 2, errorText: "Inventory already running" });
@@ -214,6 +222,12 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
         if(mode==="ds3-recovery-status"){
           const clean=parseDs3RecoveryStatus(result);
           if(!clean)throw Error("Invalid DS3 recovery status");
+          respond({returnValue:true,...clean});return;
+        }
+        if(mode==="ds3-recovery"){
+          const request=parseDs3RecoveryRequest(message.payload);
+          const clean=request&&parseDs3RecoveryResult(result,request);
+          if(!clean)throw Error("Invalid DS3 recovery result");
           respond({returnValue:true,...clean});return;
         }
         if(mode==="snapshot"){
@@ -287,7 +301,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
           captureSession=undefined;respond({returnValue:true});return;
         }
         const address = (value: unknown) => typeof value === "string" && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(value);
-        if (mode === "broker-status" ? (result.mode!=="absent" && ((result.mode!=="passive"&&result.mode!=="recovery"&&result.mode!=="feedback-simulation")||result.protocolVersion!==2||typeof result.remainingMs!=="number"||!isFinite(result.remainingMs)||Math.floor(result.remainingMs)!==result.remainingMs||result.remainingMs<1||result.remainingMs>180000)) :
+        if (mode === "broker-status" ? (result.mode!=="absent" && ((result.mode!=="passive"&&result.mode!=="recovery"&&result.mode!=="feedback-simulation"&&result.mode!=="ds3-recovery")||result.protocolVersion!==2||typeof result.remainingMs!=="number"||!isFinite(result.remainingMs)||Math.floor(result.remainingMs)!==result.remainingMs||result.remainingMs<1||result.remainingMs>180000)) :
             mode === "xinput-inspect" ? !isInstance(result.instance) || typeof result.attempted !== "boolean" :
             mode === "xinput-activate" ? typeof result.status !== "string" ||
             ["transferred","already-attempted","uncertain"].indexOf(result.status)<0 :

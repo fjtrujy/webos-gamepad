@@ -23,6 +23,12 @@ if [ "${2:-}" = "--allow-librt" ]; then
         allowed=$(printf 'libc.so.6\nlibrt.so.1')
     fi
 fi
+# The separate operator-only DS3 pilot uses the retail Luna/PBNJSON ABI.
+# Never broaden the dependencies allowed for the normal broker or IPK.
+if [ "${2:-}" = "--allow-webos-ds3-pilot" ]; then
+    needed=$(printf '%s\n' "$needed" | sort)
+    allowed=$(printf 'libc.so.6\nlibglib-2.0.so.0\nlibluna-service2.so.3\nlibpbnjson_c.so.2\nlibrt.so.1')
+fi
 if [ "$needed" != "$allowed" ]; then
     echo "Unexpected dynamic dependencies: $needed" >&2
     exit 1

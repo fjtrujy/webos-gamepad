@@ -632,3 +632,15 @@ empty; sysfs/dmesg independently confirm Sony probe EIO. Real LS2 and
 passive broker acceptance is complete. Next implement bounded recovery
 adapter/attempt ledger offline and separately authorize physical writes.
 No automatic recovery or persistent privileged service yet.
+
+2026-12-01: API 16 one-shot DS3 recovery pilot implemented and offline tests
+pass (51 macOS + 61 Linux sanitized + 139 contract + 49 browser). Optional
+`sh scripts/build-webos-ds3-pilot.sh` builds two separate ARM executables;
+regular IPK excludes both privileged binaries. Read-only root-operator
+eligibility probe on the TV succeeded for the previously unbound Bluetooth
+DS3; native anonymous Luna registration failed -1027. No mutation or ledger
+reservation, API 16 installation or operator broker arming yet. Next physical
+acceptance is explicit user approval for a model-wide temporary binding
+registration, genuine manager confirmation, fresh button event and RetroArch
+check. Keep Magic Remote and other controllers intact; no policy edits or
+persistent startup. See docs/ds3.md and PLAN.md.

@@ -2,9 +2,10 @@ import { BehaviorSubject, Observable, Subscriber, map } from "rxjs";
 import { TypeOfDevice, type Device } from "./interfaces/bluetooth-device.interface";
 import {FeedbackSimulation} from "./feedback-simulation";
 import type { LunaTransport, NativeInput, PairingEvent } from "./management";
+import {parseDs3RecoveryRequest,type Ds3RecoveryPhase} from "../../../services/web-input/src/ds3-recovery-status";
 
-export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey" | "ds3-inactive" | "ds3-activation-error" | "ds3-no-input" | "ds3-legacy-usb" | "ds3-unbound" | "xinput-inactive" | "feedback-lab" | "battery-monitor" | "hat-controller";
-export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "ds3-unbound", "xinput-inactive", "feedback-lab", "battery-monitor", "hat-controller"];
+export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey" | "ds3-inactive" | "ds3-activation-error" | "ds3-no-input" | "ds3-legacy-usb" | "ds3-unbound" | "ds3-recovery-pilot" | "xinput-inactive" | "feedback-lab" | "battery-monitor" | "hat-controller";
+export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "ds3-unbound", "ds3-recovery-pilot", "xinput-inactive", "feedback-lab", "battery-monitor", "hat-controller"];
 
 function device(index: number, name: string, paired: boolean, connected: boolean): Device {
   return {
@@ -24,6 +25,11 @@ export class MockLuna implements LunaTransport {
   private ds3Reconnected = false;
   private batteryReads=0;
   private activated = false;
+  private ds3Phase:Ds3RecoveryPhase|"idle"="idle";
+  private ds3Token="1234567890abcdef1234567890abcdef";
+  private ds3Deadline=0;
+  private ds3Bound=false;
+  private ds3Verifications=0;
   private captureSession?:{token:string;players:any[];reads:number};
   private captureSequence=0;
   private pilotLab?:{token:string;phase:"prepared"|"armed"|"observing"|"closed";feature:"rumble"|"led";player:number;deadline:number;until:number;attempted:boolean;ledMask:number};
@@ -34,7 +40,7 @@ export class MockLuna implements LunaTransport {
   activationAttempts = 0;
 
   constructor(readonly scenario: MockScenario = "default", private readonly latency = 150) {
-    const initial = scenario==="ds3-unbound"?[device(7,"DualShock 3",false,true)]:["empty", "usb", "stale-cache", "ds3-reconnect", "mixed", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "xinput-inactive", "battery-monitor"].includes(scenario) ? [] : [
+    const initial = scenario==="ds3-unbound"||scenario==="ds3-recovery-pilot"?[device(7,"DualShock 3",false,true)]:["empty", "usb", "stale-cache", "ds3-reconnect", "mixed", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "xinput-inactive", "battery-monitor"].includes(scenario) ? [] : [
       device(1, "DualShock 3", true, true),
       device(2, "DualShock 3", true, false),
       device(3, "DualSense", false, false),
@@ -85,6 +91,8 @@ export class MockLuna implements LunaTransport {
 
   private nativeInputs(): NativeInput[] {
     if (this.scenario === "empty"||this.scenario==="ds3-unbound") return [];
+    if(this.scenario==="ds3-recovery-pilot")return this.ds3Bound?[{bus:5,vendor:0x054c,product:0x0268,version:0x0100,name:"MTK HID",
+      unique:"07:00:00:00:00:02",physical:"02:00:00:00:00:07",event:"event6",joystick:"js3",sysfs:"/devices/virtual/misc/uhid/0005:054C:0268.0002/input/input8"}]:[];
     const usb: NativeInput = {
       bus: 3, vendor: 0x054c, product: 0x0268, version: 0x0111,
       name: "USB DualShock 3", unique: "", event: "event7", joystick: "js0",
@@ -221,8 +229,27 @@ export class MockLuna implements LunaTransport {
     }
     if(method==="ds3/recoveryStatus"){
       if(this.scenario==="native-error"||this.scenario==="empty")return this.fail("Native inventory unavailable",3);
-      return {returnValue:true,writeEnabled:false,candidates:this.scenario==="ds3-unbound"?
-        [{instance:"0005:054C:0268.0002",address:"02:00:00:00:00:07",driver:"unbound"}]:[]} as unknown as T;
+      return {returnValue:true,writeEnabled:false,...(this.scenario==="ds3-recovery-pilot"&&this.ds3Phase==="idle"?{recoveryAvailable:true}:{}),
+        candidates:this.scenario==="ds3-unbound"||this.scenario==="ds3-recovery-pilot"?
+        [{instance:"0005:054C:0268.0002",address:"02:00:00:00:00:07",driver:this.ds3Bound?"generic":"unbound"}]:[]} as unknown as T;
+    }
+    if(method==="ds3/recovery"){
+      const request=parseDs3RecoveryRequest(parameters);
+      if(this.scenario!=="ds3-recovery-pilot"||!request)return this.fail("DS3 recovery session or operation unavailable",14);
+      if(request.action==="prepare"&&this.ds3Phase==="idle"&&request.address==="02:00:00:00:00:07"&&request.instance==="0005:054C:0268.0002"){
+        this.ds3Phase="prepared";this.ds3Deadline=Date.now()+30000;
+      }else if(request.action!=="prepare"&&request.token===this.ds3Token){
+        if(request.action==="confirm"&&this.ds3Phase==="prepared"){
+          if(Date.now()>this.ds3Deadline)this.ds3Phase="changed";
+          else{this.ds3Bound=true;this.ds3Phase="await-input";this.ds3Deadline=Date.now()+30000;}
+        }else if(request.action==="verify"&&this.ds3Phase==="await-input"){
+          if(Date.now()>this.ds3Deadline)this.ds3Phase="input-unverified";
+          else if(++this.ds3Verifications>=2)this.ds3Phase="ready";
+        }else if(request.action==="cancel"&&(this.ds3Phase==="prepared"||this.ds3Phase==="await-input"))this.ds3Phase="cancelled";
+        else return this.fail("DS3 recovery session or operation unavailable",14);
+      }else return this.fail("DS3 recovery session or operation unavailable",14);
+      return {returnValue:true,phase:this.ds3Phase,token:this.ds3Token,bindAttempted:this.ds3Bound,
+        activationAttempted:this.ds3Bound,physicalVerified:this.ds3Phase==="ready"} as unknown as T;
     }
     if (method === "input/snapshot" || method === "ds3/inspect" || method === "input/capabilities" || method === "input/observe" || method === "input/motion" || method === "input/touch" || method === "xinput/inspect" || method === "xinput/initialize") {
       const input = this.nativeInputs().find(d => d.event === parameters.event &&

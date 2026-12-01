@@ -5,7 +5,7 @@
   import { manager } from "./backend";
   import { errorMessage, type NativeInput } from "./management";
   import { controllerFamily } from "./controller-family";
-  import type {Ds3RecoveryCandidate} from "../../../services/web-input/src/ds3-recovery-status";
+  import type {Ds3RecoveryCandidate,Ds3RecoveryRequest,Ds3RecoveryResult} from "../../../services/web-input/src/ds3-recovery-status";
 
   let devices: NativeInput[] = [];
   let busy = false;
@@ -15,23 +15,66 @@
   let ds3Error="";
   let ds3Candidates:Ds3RecoveryCandidate[]|undefined;
   let generation=0;
+  let recoveryAvailable=false,recoveryBusy=false,recoveryError="";
+  let recovery:Ds3RecoveryResult|undefined;
+  const recoveryLabels={
+    prepared:"Recovery prepared. Confirm within 30 seconds.",cancelled:"Recovery cancelled. Changes already made are not undone.",
+    changed:"Controller or recovery session changed. No retry.","attempt-denied":"Recovery attempt unavailable or already consumed this boot.",
+    "bind-uncertain":"Driver binding uncertain. No retry.","activation-uncertain":"Controller activation uncertain. No retry.",
+    "await-input":"Activation completed. Verify a fresh physical button press.","input-unverified":"No fresh button press verified before expiry.",ready:"Recovery verified by physical button input."
+  } as const;
   const driverLabels={unbound:"Driver not bound",generic:"Generic HID driver",sony:"Sony HID driver",other:"Other HID driver"} as const;
 
   async function inspectDs3(){
-    if(!alive||busy||ds3Busy||document.hidden)return;
-    ds3Busy=true;ds3Error="";ds3Candidates=undefined;
+    if(!alive||busy||ds3Busy||recoveryBusy||cancellable(recovery)||document.hidden)return;
+    clearDs3();ds3Busy=true;
     const token=++generation;
     try{
       const status=await manager.ds3RecoveryStatus();
-      if(alive&&token===generation&&!document.hidden)ds3Candidates=status.candidates;
+      if(alive&&token===generation&&!document.hidden){ds3Candidates=status.candidates;recoveryAvailable=status.recoveryAvailable===true;}
     }catch(failure){if(alive&&token===generation&&!document.hidden)ds3Error=errorMessage(failure);}
     finally{if(alive&&token===generation)ds3Busy=false;}
   }
-  function clearDs3(){generation++;ds3Busy=false;ds3Error="";ds3Candidates=undefined;}
+  function cancellable(result:Ds3RecoveryResult|undefined){return result&&(result.phase==="prepared"||result.phase==="await-input");}
+  function discard(result:Ds3RecoveryResult|undefined){if(cancellable(result))void manager.recoverDs3({action:"cancel",token:result!.token}).catch(()=>{});}
+  function clearDs3(){generation++;if(!recoveryBusy)discard(recovery);recoveryBusy=false;recoveryAvailable=false;recovery=undefined;recoveryError="";ds3Busy=false;ds3Error="";ds3Candidates=undefined;}
   function visibility(){if(document.hidden)clearDs3();}
 
+  async function runRecovery(request:Ds3RecoveryRequest){
+    if(!alive||busy||ds3Busy||recoveryBusy||document.hidden)return;
+    recoveryBusy=true;recoveryError="";
+    const epoch=generation,previous=recovery;
+    const current=()=>alive&&epoch===generation&&!document.hidden;
+    let result:Ds3RecoveryResult|undefined;
+    try{
+      // Only verification can poll; preparation and confirmation are never retried.
+      const windows=request.action==="verify"?24:1;
+      for(let i=0;i<windows;i++){
+        if(request.action==="verify")await new Promise(resolve=>setTimeout(resolve,200));
+        if(!current()){discard(result||previous);return;}
+        result=await manager.recoverDs3(request);
+        if(!current()){discard(result);return;}
+        recovery=result;
+        if(request.action!=="verify"||result.phase!=="await-input")break;
+      }
+      if(result?.phase==="ready"){
+        recoveryAvailable=false;
+        // Refresh from the actual inventories; never fabricate the new binding.
+        const inputs=await manager.listNativeInputs();if(current())devices=inputs;
+        const status=await manager.ds3RecoveryStatus();if(current())ds3Candidates=status.candidates;
+      }
+    }catch(failure){
+      if(current()){recoveryError=errorMessage(failure);recoveryAvailable=false;if(result?.phase!=="ready")recovery=undefined;}
+      discard(result||previous);
+    }finally{if(current())recoveryBusy=false;}
+  }
+  function prepareRecovery(){const c=ds3Candidates?.[0];if(recoveryAvailable&&!recovery&&c?.driver==="unbound")void runRecovery({action:"prepare",address:c.address,instance:c.instance});}
+  function confirmRecovery(){if(recovery?.phase==="prepared")void runRecovery({action:"confirm",token:recovery.token,confirmed:true,scopeAcknowledged:true});}
+  function verifyRecovery(){if(recovery?.phase==="await-input")void runRecovery({action:"verify",token:recovery.token});}
+  function cancelRecovery(){if(cancellable(recovery))void runRecovery({action:"cancel",token:recovery!.token});}
+
   async function refresh() {
-    if (busy||ds3Busy) return;
+    if (busy||ds3Busy||recoveryBusy||cancellable(recovery)) return;
     clearDs3();
     busy = true;
     error = "";
@@ -53,15 +96,15 @@
   }
 
   onMount(() => { document.addEventListener("visibilitychange",visibility);void refresh(); });
-  onDestroy(() => { alive = false;generation++;document.removeEventListener("visibilitychange",visibility); });
+  onDestroy(() => { alive = false;clearDs3();document.removeEventListener("visibilitychange",visibility); });
 </script>
 
 <section class="inventory-modal focusableArea" aria-label={$t("Native input inventory")}>
   <div class="heading">
     <h1>{ $t("Native input inventory") }</h1>
     <p>{ $t("USB and Bluetooth gamepad candidates reported by Linux. These entries may also appear in the Bluetooth dashboard; input and activation are not yet verified.") }</p>
-    <button class="focusable" aria-disabled={busy||ds3Busy} on:click={refresh}>{$t(busy ? "Refreshing" : "Refresh")}</button>
-    <button class="focusable" aria-disabled={busy||ds3Busy} on:click={inspectDs3}>{$t(ds3Busy?"Checking Bluetooth DS3":"Inspect Bluetooth DS3")}</button>
+    <button class="focusable" aria-disabled={busy||ds3Busy||recoveryBusy||!!cancellable(recovery)} on:click={refresh}>{$t(busy ? "Refreshing" : "Refresh")}</button>
+    <button class="focusable" aria-disabled={busy||ds3Busy||recoveryBusy||!!cancellable(recovery)} on:click={inspectDs3}>{$t(ds3Busy?"Checking Bluetooth DS3":"Inspect Bluetooth DS3")}</button>
     <button class="focusable" on:click={exit}>{ $t("Back to devices") }</button>
   </div>
   {#if ds3Error}
@@ -80,6 +123,20 @@
           {/each}
         </ul>
       {/if}
+      {#if recoveryAvailable&&!recovery&&!recoveryError}
+        <button class="focusable" aria-disabled={recoveryBusy} on:click={prepareRecovery}>{$t("Prepare controller recovery")}</button>
+      {/if}
+      {#if recovery?.phase==="prepared"}
+        <p>{$t("This changes driver matching for Bluetooth DualShock 3 controllers until the TV restarts. It is not a per-controller change. Only one attempt is allowed per boot.")}</p>
+        <button class="focusable" aria-disabled={recoveryBusy} on:click={confirmRecovery}>{$t("Confirm recovery until TV restart")}</button>
+      {:else if recovery?.phase==="await-input"}
+        <p>{$t("Press and release buttons repeatedly during input verification.")}</p>
+        <button class="focusable" aria-disabled={recoveryBusy} on:click={verifyRecovery}>{$t("Verify controller input")}</button>
+      {/if}
+      {#if cancellable(recovery)}<button class="focusable" aria-disabled={recoveryBusy} on:click={cancelRecovery}>{$t("Cancel recovery")}</button>{/if}
+      {#if recoveryBusy}<p>{$t("Checking recovery session…")}</p>{/if}
+      {#if recovery}<p role="status">{$t(recoveryLabels[recovery.phase])}</p>{/if}
+      {#if recoveryError}<p role="alert">{$t("Recovery result unavailable. Do not retry automatically.")}: {recoveryError}</p>{/if}
     </section>
   {/if}
   {#if error}
