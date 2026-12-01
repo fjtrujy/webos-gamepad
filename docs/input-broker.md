@@ -24,7 +24,7 @@ still verifies a fresh inventory-classified controller and its actual event FD.
 The root server uses a temporary Linux abstract Unix socket, a bounded
 request (2048 bytes), response (256 KiB), I/O deadlines, single request per
 connection and finite lifetime (maximum 180 seconds). It pins the exact
-root-owned service jail inode and checks the kernel's SO_PEERCRED UID/GID/PID
+service jail inode under root-controlled ancestors and checks the kernel's SO_PEERCRED UID/GID/PID
 and peer root inode, again after receiving the request. Clients also check
 root peer credentials. The packaged client uses the fixed versioned abstract
 socket name `wgp-pilot-7767700000000001`; the name is not an authorization
@@ -330,3 +330,36 @@ active persistent capture. Older broker versions report the operation as
 unavailable rather than a false empty inventory. The manager exposes this as
 an explicit foreground action in Native input inventory; refresh, hide or
 exit discards the diagnostic. Binding is not proof of working input.
+
+### Retail service-owned jail acceptance (2026-12-01)
+
+The LG UK6950PLB creates the actual service jail with mode 0755, UID 5904
+and GID 5000; its four ancestors are root-owned mode 0755. The previous
+broker refused this layout even with a valid socket name. The passive
+pilot now permits either a root-owned jail or the exact configured
+service-owned jail. Every fixed path component must be a real directory,
+all ancestors must be root-owned, and group/world-writable components are
+rejected. The final inode, filesystem, owner, group and mode are pinned and
+rechecked before dispatch, before response and during active sessions.
+SO_PEERCRED UID/GID and peer root inode checks remain mandatory. Recovery
+and synthetic feedback modes still require a root-owned jail; do not
+change retail permissions to enable them. This is a bounded passive pilot,
+not an authorization model for persistent or mutating services.
+
+Disposable Linux chroot tests passed for the service-owned layout, wrong
+owner/group, writable jail and ancestor, changed mode, outside-jail peers,
+and denial of recovery mode. The checksum-verified ARM build also passed
+on the actual TV with an isolated temporary socket: in-process jail probe
+reported passive mode, the existing Bluetooth DS3 bound to hid-generic,
+the exact native input inventory, and a 16-button/28-axis snapshot. A
+500 ms capture returned ready with one frame, zero lost and zero button
+transitions (no intentional actuation during that window). An outside-jail
+root client and a wrong-UID jail probe were denied. The broker and its
+temporary files were removed after each test. No jail chmod/chown,
+installation, driver write, pairing or startup change was made.
+
+This verifies the ARM broker's passive transport and read-only HID/evdev
+operations through the actual jail's inode and UID/GID. It is not proof
+of the genuine LS2 service process, packaged client or new app UI on TV:
+the installed app/service still predates API 14. An explicitly authorized
+development IPK upgrade and application-originated request remain needed.

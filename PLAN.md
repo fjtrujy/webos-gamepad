@@ -1420,3 +1420,19 @@ Record progress here after each milestone, including failures and their causes, 
   acceptance: verify new broker and manager from the actual service jail
   while preserving the currently working Bluetooth DS3. Then design the
   live privileged one-shot adapter and recovery attempt ledger.
+
+### Retail passive broker acceptance (2026-12-01)
+
+- [x] Corrected the broker's incompatible root-owned jail assumption for
+  passive mode only. Root-controlled non-writable ancestors, exact
+  service owner/group, pinned jail metadata and repeated peer checks;
+  recovery and feedback modes remain root-only. Disposable Linux chroot
+  authentication suite passed.
+- [x] Temporary checksum-verified ARM broker on the real TV: actual jail
+  probe, passive status, Bluetooth DS3 HID scan, native inventory, snapshot
+  and capture window succeed. Outside-jail and wrong-UID probes denied.
+  No new physical actuation test, no persistent changes or app installation.
+- [ ] With explicit approval, upgrade the isolated development IPK and
+  verify the new endpoint from the genuine LS2 app/service process.
+  Keep the working Bluetooth DS3 and Magic Remote intact. The private
+  mutation adapter/attempt ledger and real recovery mode remain pending.

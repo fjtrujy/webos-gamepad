@@ -163,3 +163,31 @@ response=$(jailed_client --feedback-pilot-status "$session")
 printf '%s\n' "$response" | grep -q '"phase":"closed"'
 printf '%s\n' "$response" | grep -q '"cleanup":0'
 echo 'One-shot synthetic pilot wire: bounded pulse and nonrenewable lease verified'
+kill "$pid"; wait "$pid"; pid=
+
+# Retail webOS owns the final directory as the service UID/GID. The
+# immutable parent entry, peer credentials and exact chroot still matter.
+chown 5904:5000 "$jail"
+chmod 0755 "$jail"
+if "$broker" --serve-recovery "$name" 5904 5000 1; then exit 1; fi
+if "$broker" --serve-feedback-simulation "$name" 5904 5000 1; then exit 1; fi
+if "$broker" --serve "$name" 5905 5000 1; then exit 1; fi
+if "$broker" --serve "$name" 5904 5001 1; then exit 1; fi
+chmod 0775 "$jail"
+if "$broker" --serve "$name" 5904 5000 1; then exit 1; fi
+chmod 0755 "$jail"
+chmod 0775 /var/palm/jail
+if "$broker" --serve "$name" 5904 5000 1; then exit 1; fi
+chmod 0755 /var/palm/jail
+"$broker" --serve "$name" 5904 5000 30 >>"$log" 2>&1 & pid=$!
+sleep 1
+jailed_client --status | grep -q '"mode":"passive"'
+"$broker" --probe-jail "$name" 5904 5000 | grep -q '"returnValue":true'
+if "$broker" --client "$name" --ds3-bt-scan; then exit 1; fi
+if setpriv --reuid=5904 --regid=5000 --clear-groups "$broker" --client "$name" --ds3-bt-scan; then exit 1; fi
+jailed_client --xinput-inspect event999 3 1118 654 272 Controller '' usb /devices/nonexistent | grep -q '"errorCode":14'
+chmod 0700 "$jail"
+if jailed_client --status; then exit 1; fi
+wait "$pid"; pid=
+chmod 0755 "$jail"
+echo 'Retail service-owned jail: passive-only, exact UID/GID, protected ancestors, and changed metadata verified'

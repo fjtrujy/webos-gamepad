@@ -37,26 +37,50 @@ static gp_capture_session stream;
 static gp_multiplayer *stream_manager;
 static int64_t next_reconcile;
 static struct stat stream_jail;
+static uid_t jail_uid;
+static gid_t jail_gid;
+static bool service_owned_allowed;
 static gp_broker_feedback feedback;
 static gp_broker_pilot_lab pilot_lab;
 static bool feedback_lab;
-static void stream_tick(int64_t now,unsigned mask)
+/* Retail webOS creates the jail root under root-controlled ancestors,
+ * but assigns the final directory to the dedicated service account.
+ * Only the passive pilot accepts that layout. Never follow a symlink,
+ * allow a writable ancestor, or accept an unrelated owner. */
+static bool jail_identity(struct stat *out)
+{
+    static const char *const parents[]={"/","/var","/var/palm","/var/palm/jail"};
+    struct stat s;
+    size_t i;
+    for(i=0;i<sizeof parents/sizeof parents[0];i++){
+        if(lstat(parents[i],&s)||!S_ISDIR(s.st_mode)||s.st_uid!=0||(s.st_mode&0022))return false;
+    }
+    if(lstat(JAIL,&s)||!S_ISDIR(s.st_mode)||(s.st_mode&0022))return false;
+    if(s.st_uid!=0&&(!service_owned_allowed||s.st_uid!=jail_uid||s.st_gid!=jail_gid))return false;
+    *out=s;return true;
+}
+static bool jail_current(const struct stat *pinned)
 {
     struct stat current;
+    return jail_identity(&current)&&current.st_dev==pinned->st_dev&&current.st_ino==pinned->st_ino&&
+        current.st_uid==pinned->st_uid&&current.st_gid==pinned->st_gid&&current.st_mode==pinned->st_mode;
+}
+static void stream_tick(int64_t now,unsigned mask)
+{
     if(stopped){gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);gp_feedback_pilot_close(&pilot_lab.pilot);return;}
     if(gp_pilot_lab_active(&pilot_lab)){
-        if(stat(JAIL,&current)||current.st_dev!=stream_jail.st_dev||current.st_ino!=stream_jail.st_ino){gp_feedback_pilot_close(&pilot_lab.pilot);stopped=1;return;}
+        if(!jail_current(&stream_jail)){gp_feedback_pilot_close(&pilot_lab.pilot);stopped=1;return;}
         (void)gp_feedback_pilot_tick(&pilot_lab.pilot);
     }
     if(gp_broker_feedback_active(&feedback)){
-        if(stat(JAIL,&current)||current.st_dev!=stream_jail.st_dev||current.st_ino!=stream_jail.st_ino){gp_broker_feedback_close(&feedback);stopped=1;return;}
+        if(!jail_current(&stream_jail)){gp_broker_feedback_close(&feedback);stopped=1;return;}
         (void)gp_broker_feedback_tick(&feedback,now);
     }
     /* A periodic full sweep retains the identity checks. Lost readers
      * alone receive the faster recovery tick in capture_session. */
     if(!gp_capture_session_tick_ready(&stream,now,now>=next_reconcile?15u:mask))return;
     if(now>=next_reconcile){
-        if(stat(JAIL,&current)||current.st_dev!=stream_jail.st_dev||current.st_ino!=stream_jail.st_ino){
+        if(!jail_current(&stream_jail)){
             gp_capture_session_close(&stream);stopped=1;return;
         }
         if(!gp_linux_capture_reconcile(&stream.capture))gp_capture_suspend(&stream.capture);
@@ -358,11 +382,11 @@ static void request(int fd,uid_t uid,gid_t gid,const struct stat *jail,int64_t l
     if(!transfer(fd,header,4,false,deadline)){gp_broker_consent_clear(consent);return;}
     size=length_decode(header);
     if(size>sizeof data||!transfer(fd,data,size,false,deadline)||!gp_broker_parse(data,size,args,&argc)){gp_broker_consent_clear(consent);return;}
-    if(stopped||now_ms()>=lifetime||!peer(fd,uid,gid,jail)){gp_broker_consent_clear(consent);return;}
+    if(stopped||now_ms()>=lifetime||!jail_current(jail)||!peer(fd,uid,gid,jail)){gp_broker_consent_clear(consent);return;}
     out=open_memstream(&response,&count);
     if(!out){gp_broker_consent_clear(consent);return;}
     rc=dispatch(out,argc,args,consent,recovery,lifetime);
-    if(fclose(out)||rc||!count||count>GP_BROKER_MAX_RESPONSE){free(response);gp_broker_consent_clear(consent);gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);gp_feedback_pilot_close(&pilot_lab.pilot);return;}
+    if(fclose(out)||rc||!count||count>GP_BROKER_MAX_RESPONSE||!jail_current(jail)||!peer(fd,uid,gid,jail)){free(response);gp_broker_consent_clear(consent);gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);gp_feedback_pilot_close(&pilot_lab.pilot);return;}
     length_encode(header,count);
     deadline=now_ms()+IO_MS;
     if(deadline>lifetime)deadline=lifetime;
@@ -371,9 +395,10 @@ static void request(int fd,uid_t uid,gid_t gid,const struct stat *jail,int64_t l
 }
 static int serve(const char *name,uid_t uid,gid_t gid,unsigned seconds,bool recovery)
 {
-    struct sockaddr_un a;socklen_t len;struct stat jail,current;
+    struct sockaddr_un a;socklen_t len;struct stat jail;
     int fd,client;int64_t deadline;gp_broker_consent consent={0};
-    if(geteuid()!=0||uid==0||!seconds||seconds>180||!address(name,&a,&len)||stat(JAIL,&jail)||!S_ISDIR(jail.st_mode)||jail.st_uid!=0)return 1;
+    jail_uid=uid;jail_gid=gid;service_owned_allowed=!recovery&&!feedback_lab;
+    if(geteuid()!=0||uid==0||!seconds||seconds>180||!address(name,&a,&len)||!jail_identity(&jail))return 1;
     stream_jail=jail;
     fd=socket(AF_UNIX,SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK,0);
     if(fd<0)return 1;
@@ -385,7 +410,7 @@ static int serve(const char *name,uid_t uid,gid_t gid,unsigned seconds,bool reco
     if(!stream_manager){close(fd);return 1;}
     puts(feedback_lab?"BROKER READY (feedback simulation only)":recovery?"BROKER READY (explicit recovery enabled)":"BROKER READY (passive only)");fflush(stdout);
     while(ready(fd,POLLIN,deadline)){
-        if(stat(JAIL,&current)||current.st_dev!=jail.st_dev||current.st_ino!=jail.st_ino)break;
+        if(!jail_current(&jail))break;
         client=accept4(fd,NULL,NULL,SOCK_CLOEXEC|SOCK_NONBLOCK);
         if(client<0)continue;
         if(peer(client,uid,gid,&jail))request(client,uid,gid,&jail,deadline,&consent,recovery);

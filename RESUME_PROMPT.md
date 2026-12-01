@@ -613,3 +613,14 @@ privileged recovery adapter. Do not disturb the current working DS3 or
 Magic Remote; no automatic recovery at boot until a bounded recovery test
 and multi-controller scope/rollback design are complete. USB actuation
 failure and individual Bluetooth mapping roles remain unresolved.
+
+Retail validation follow-up: actual jail UID5904/GID5000, mode0755,
+root-owned ancestors. Old broker refused startup. Fixed passive-only
+jail policy, retaining root-owned jail requirement for recovery/feedback
+modes. Disposable chroot tests and checksum-verified ARM temporary broker
+on TV passed status, DS3 HID scan, inventory, 16-button/28-axis snapshot,
+500ms capture (1 frame/0 lost/0 transitions), and denied wrong-UID and
+outside-jail probes. No chmod/chown, driver or pairing modifications;
+temporary files removed. Installed app is still older API, no genuine
+LS2 endpoint acceptance yet. Obtain explicit deployment approval before
+upgrading the development IPK. See docs/input-broker.md.
