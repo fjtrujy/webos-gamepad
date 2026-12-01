@@ -1128,3 +1128,15 @@ Record progress here after each milestone, including failures and their causes, 
   Browser/contract and real authenticated socket coverage, packaged LS2
   smoke. Next: battery/reconnection work and capture profiling; physical
   pilot integration and deployment remain explicitly deferred.
+
+- [x] Foreground battery monitoring: exact inventory checks before/after
+  capability reads, 15s refresh, 30s display expiry, low/critical labels,
+  pause/visibility lifecycle and removal of stale values. Native absent
+  battery pack guard preserves legacy drivers without present metadata.
+- [x] Explicit foreground Bluetooth reconnect recovery: one observed
+  disconnection, max three retries, original adapter/class/transport and
+  fresh trusted paired identity/status checks, cancelable subscriptions.
+  No background, automatic pairing or persistent enablement; real TV
+  behavior pending. See docs/battery-reconnect.md.
+  Next: offline capture scheduler and memory profiling, DualSense
+  read-only capability discovery, then actual authorized TV validation.

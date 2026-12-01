@@ -42,6 +42,17 @@ int main(void)
     d.bus = 5; strcpy(d.sysfs, "/devices/pad/input/input7");
     CHECK(gp_read_capabilities(root, &d, &c) == GP_SNAPSHOT_OK);
     CHECK(c.battery_present && c.capacity == 67 && c.charge == GP_CHARGE_CHARGING && c.leds == 1);
+    file("/devices/pad/power_supply/bat/present", "0\n");
+    CHECK(gp_read_capabilities(root, &d, &c) == GP_SNAPSHOT_OK && c.battery_present && c.capacity == -1 && c.charge == GP_CHARGE_UNKNOWN);
+    file("/devices/pad/power_supply/bat/present", "1\n");
+    file("/devices/pad/power_supply/bat/status", "Discharging\n");
+    CHECK(gp_read_capabilities(root, &d, &c) == GP_SNAPSHOT_OK && c.capacity == 67 && c.charge == GP_CHARGE_DISCHARGING);
+    file("/devices/pad/power_supply/bat/present", "2\n");
+    CHECK(gp_read_capabilities(root, &d, &c) == GP_SNAPSHOT_OK && c.capacity == -1 && c.charge == GP_CHARGE_UNKNOWN);
+    remove_file("/devices/pad/power_supply/bat/present");
+    link_to("/devices/pad/power_supply/bat/present", "/devices/other/power_supply/bat/capacity");
+    CHECK(gp_read_capabilities(root, &d, &c) == GP_SNAPSHOT_OK && c.capacity == -1 && c.charge == GP_CHARGE_UNKNOWN);
+    remove_file("/devices/pad/power_supply/bat/present");
     file("/devices/pad/power_supply/bat/capacity", "101\n");
     CHECK(gp_read_capabilities(root, &d, &c) == GP_SNAPSHOT_OK && c.capacity == -1);
     remove_file("/devices/pad/power_supply/bat/capacity");

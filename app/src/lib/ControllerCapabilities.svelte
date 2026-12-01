@@ -3,22 +3,44 @@
   import { onMount, onDestroy } from "svelte";
   import { closeModal } from "svelte-modals";
   import { manager, isMock } from "./backend";
-  import { errorMessage, type NativeInput } from "./management";
+  import type { NativeInput } from "./management";
+  import {readFreshCapabilities,currentCapabilities,batteryBand,CAPABILITY_POLL_MS,type CapabilityReading} from "./capability-monitor";
   import type { Capabilities } from "./capabilities";
   export let input: NativeInput;
-  let caps: Capabilities;
-  let error = "";
-  let busy = false;
-  let alive = false;
-  async function refresh() {
-    if (busy || !alive) return;
-    busy = true; caps = undefined; error = "";
-    try { const result = await manager.readCapabilities(input); if (alive) caps = result; }
-    catch (failure) { if (alive) error = errorMessage(failure); }
-    finally { if (alive) busy = false; }
+  let reading:CapabilityReading={state:"reading"};
+  let caps:Capabilities|undefined;
+  $: caps=reading.state==="fresh"?reading.caps:undefined;
+  let busy=false,alive=false,generation=0,monitoring=true,changed=false;
+  let timer:ReturnType<typeof setTimeout>;
+  let ageTimer:ReturnType<typeof setInterval>;
+  async function refresh(){
+    clearTimeout(timer);
+    if(busy||!alive||document.hidden||changed)return;
+    const token=generation;
+    busy=true;
+    const active=()=>alive&&token===generation&&!document.hidden;
+    try{
+      const next=await readFreshCapabilities(input,manager,active,()=>performance.now());
+      if(active()){reading=next;if(next.state==="changed")changed=true;}
+    }finally{
+      busy=false;
+      if(alive&&!document.hidden&&!changed&&monitoring)timer=setTimeout(refresh,token===generation?CAPABILITY_POLL_MS:0);
+    }
   }
-  onMount(() => { alive = true; void refresh(); });
-  onDestroy(() => { alive = false; });
+  function toggle(){
+    monitoring=!monitoring;clearTimeout(timer);
+    if(monitoring)void refresh();
+  }
+  function visibility(){
+    generation++;clearTimeout(timer);reading={state:"paused"};
+    if(!document.hidden&&!changed&&monitoring)void refresh();
+  }
+  onMount(()=>{
+    alive=true;document.addEventListener("visibilitychange",visibility);
+    ageTimer=setInterval(()=>{reading=currentCapabilities(reading,performance.now());},1000);
+    void refresh();
+  });
+  onDestroy(()=>{alive=false;generation++;clearTimeout(timer);clearInterval(ageTimer);document.removeEventListener("visibilitychange",visibility);});
   function back(event: KeyboardEvent) {
     if (event.key === "Escape" || event.keyCode === 461) { event.preventDefault(); closeModal(); }
   }
@@ -28,11 +50,15 @@
   {#if isMock}<p>Simulated battery and LED metadata</p>{/if}
   <p>{$t("Read-only metadata from the selected native device. Missing entries do not prove that the hardware lacks a feature.")}</p>
   <button class="focusable" on:click={() => closeModal()}>{$t("Back to devices")}</button>
-  <button class="focusable" aria-disabled={busy} on:click={refresh}>{$t(busy ? "Reading" : "Refresh")}</button>
-  {#if error}<p role="alert">{error}</p>
+  <button class="focusable" aria-disabled={busy||changed} on:click={refresh}>{$t(busy ? "Reading" : "Refresh")}</button>
+  <button class="focusable" disabled={changed} aria-pressed={monitoring} on:click={toggle}>{$t(monitoring?"Pause automatic capability refresh":"Resume automatic capability refresh")}</button>
+  {#if changed}<p role="alert">{$t("Controller changed or disconnected. Reopen capabilities from the device list.")}</p>
+  {:else if reading.state==="unavailable"}<p role="alert">{$t("Capability reading unavailable.")}</p>
+  {:else if reading.state==="stale"||reading.state==="paused"}<p role="status">{$t("Capability reading expired or paused. Refresh to get current values.")}</p>
   {:else if caps}
     <h2>{$t("Battery")}</h2>
     <p>{caps.batteryPresent ? (caps.capacity === null ? $t("Capacity unavailable") : caps.capacity + "%") : $t("No owned battery metadata found")}</p>
+    {#if batteryBand(caps)==="critical"||batteryBand(caps)==="low"}<p role="status">{$t(batteryBand(caps)==="critical"?"Critical battery":"Low battery")}</p>{/if}
     {#if caps.batteryPresent}<p>{$t("Charge status")}: {$localMessage(caps.charge)}</p>{/if}
     <h2>{$t("LEDs")}</h2>
     <p>{caps.ledCount} {$t("readable LED entries detected. Player assignment and LED writes are not enabled.")}</p>

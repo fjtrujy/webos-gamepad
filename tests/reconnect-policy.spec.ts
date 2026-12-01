@@ -1,8 +1,8 @@
 import {test,expect} from "@playwright/test";
-import {reconnectController,defaultReconnectPolicy,type ReconnectIO} from "../app/src/lib/reconnect-policy";
+import {reconnectController,defaultReconnectPolicy,waitForDisconnect,type ReconnectIO} from "../app/src/lib/reconnect-policy";
 import {MockLuna} from "../app/src/lib/mock-luna";
 import {BluetoothGamepadManager} from "../app/src/lib/management";
-import {firstValueFrom} from "rxjs";
+import {firstValueFrom,Subject} from "rxjs";
 const address="02:00:00:00:00:02";
 const policy={...defaultReconnectPolicy,enabled:true};
 function fixture(){
@@ -59,4 +59,41 @@ test("cancellation during delay or attempt prevents further reconnect work",asyn
   active=true;let calls=0;
   expect(await reconnectController(address,policy,{...f.io,connect:async()=>{calls++;active=false;}},()=>active)).toBe("cancelled");
   expect(calls).toBe(1);
+});
+
+test("changed device class or transport stops before retry",async()=>{
+  const f=fixture();let reads=0;
+  expect(await reconnectController(address,policy,{...f.io,devices:async()=>{
+    const rows=await f.io.devices();
+    return ++reads===1?rows:rows.map(d=>d.address===address?{...d,classOfDevice:0x0504}:d);
+  }},()=>true)).toBe("ineligible");
+  expect(f.calls()).toBe(0);
+});
+
+test("foreground observation starts retries only on a stable loss and releases its subscription",async()=>{
+  const f=fixture();
+  const status=new Subject<{connected:boolean;connecting:boolean}>(),cancel=new Subject<void>();
+  const run=waitForDisconnect(status,cancel).then(()=>reconnectController(address,policy,f.io,()=>true));
+  status.next({connected:true,connecting:false});
+  status.next({connected:false,connecting:true});
+  await Promise.resolve();
+  expect(f.calls()).toBe(0);
+  status.next({connected:false,connecting:false});
+  expect(await run).toBe("connected");
+  expect(f.calls()).toBe(1);
+  expect(status.observed).toBe(false);
+  const pending=waitForDisconnect(status,cancel);
+  cancel.next();
+  await expect(pending).rejects.toThrow();
+  expect(status.observed).toBe(false);
+});
+
+test("foreground authorization stays bound to its original adapter and device class",async()=>{
+  const f=fixture();
+  const selected=(await f.io.devices()).find(d=>d.address===address)!;
+  const identity={adapterAddress:selected.adapterAddress,deviceClass:selected.classOfDevice,deviceType:selected.typeOfDevice};
+  expect(await reconnectController(address,policy,f.io,()=>true,()=>{},{...identity,adapterAddress:"02:00:00:00:AA:BB"})).toBe("ineligible");
+  expect(await reconnectController(address,policy,f.io,()=>true,()=>{},{...identity,deviceClass:0x0504})).toBe("ineligible");
+  expect(f.calls()).toBe(0);
+  expect(await reconnectController(address,policy,f.io,()=>true,()=>{},identity)).toBe("connected");
 });

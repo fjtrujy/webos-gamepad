@@ -7,6 +7,7 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 static bool component(const char *name)
 {
@@ -86,6 +87,16 @@ static gp_charge_status charge(const char *text)
     return GP_CHARGE_UNKNOWN;
 }
 
+/* Missing present is supported by legacy drivers. An exported but
+ * malformed, unreadable or aliased attribute is not affirmative. */
+static bool pack_available(const char *dir)
+{
+    char path[PATH_MAX],buf[64];struct stat st;
+    if(snprintf(path,sizeof path,"%s/present",dir)>=(int)sizeof path)return false;
+    if(lstat(path,&st))return errno==ENOENT;
+    return S_ISREG(st.st_mode)&&attribute(dir,"present",buf,sizeof buf)&&number(buf,1)==1;
+}
+
 static bool scan(const char *root, const char *parent, const char *kind, gp_capabilities *out)
 {
     char dir[PATH_MAX], link[PATH_MAX], resolved[PATH_MAX], buf[64];
@@ -110,8 +121,14 @@ static bool scan(const char *root, const char *parent, const char *kind, gp_capa
             if (!attribute(resolved, "type", buf, sizeof(buf)) || strcmp(buf, "Battery")) continue;
             ++batteries;
             out->battery_present = true;
-            out->capacity = attribute(resolved, "capacity", buf, sizeof(buf)) ? number(buf, 100) : -1;
-            out->charge = attribute(resolved, "status", buf, sizeof(buf)) ? charge(buf) : GP_CHARGE_UNKNOWN;
+            if(pack_available(resolved)){
+                out->capacity = attribute(resolved, "capacity", buf, sizeof(buf)) ? number(buf, 100) : -1;
+                out->charge = attribute(resolved, "status", buf, sizeof(buf)) ? charge(buf) : GP_CHARGE_UNKNOWN;
+            }else{out->capacity=-1;out->charge=GP_CHARGE_UNKNOWN;}
+            /* A pack can disappear while attributes are sampled. */
+            if (!pack_available(resolved)) {
+                out->capacity = -1; out->charge = GP_CHARGE_UNKNOWN;
+            }
         } else {
             int max, current;
             max = attribute(resolved, "max_brightness", buf, sizeof(buf)) ? number(buf, INT_MAX) : -1;

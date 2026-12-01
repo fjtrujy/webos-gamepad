@@ -11,6 +11,7 @@
   import InputTester from "./InputTester.svelte";
   import Ds3Inspection from "./Ds3Inspection.svelte";
   import ControllerCapabilities from "./ControllerCapabilities.svelte";
+  import ReconnectController from "./ReconnectController.svelte";
   import {t} from "./localization";
 
   export let device: Device;
@@ -131,6 +132,7 @@
         {#if status.connecting}<span />{/if}
       </button>
 
+      {#if calibrationAddress&&device.paired===true&&device.trusted===true&&device.blocked===false&&device.pairing===false}<button class="focusable" disabled={busy} on:click={event=>{event.stopPropagation();if(!busy)openModal(ReconnectController,{address:device.address,identity:{adapterAddress:device.adapterAddress,deviceClass:device.classOfDevice,deviceType:device.typeOfDevice}});}}>{$t("Reconnect recovery")}</button>{/if}
       <button tabindex="0" class="focusable" on:click={unpair} aria-disabled={busy}>{$t("Unpair")}</button>
       {#if nativeInputs.length}<button class="focusable" on:click={testInput}>{$t("Test input")}</button>{/if}
       {#if nativeInputs.length}<button class="focusable" on:click={event => { event.stopPropagation(); openModal(ControllerCapabilities, { input: nativeInputs[0] }); }}>{$t("Capabilities")}</button>{/if}

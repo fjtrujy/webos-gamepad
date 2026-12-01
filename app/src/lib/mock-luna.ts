@@ -3,8 +3,8 @@ import { TypeOfDevice, type Device } from "./interfaces/bluetooth-device.interfa
 import {FeedbackSimulation} from "./feedback-simulation";
 import type { LunaTransport, NativeInput, PairingEvent } from "./management";
 
-export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey" | "ds3-inactive" | "ds3-activation-error" | "ds3-no-input" | "ds3-legacy-usb" | "xinput-inactive" | "feedback-lab";
-export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "xinput-inactive", "feedback-lab"];
+export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey" | "ds3-inactive" | "ds3-activation-error" | "ds3-no-input" | "ds3-legacy-usb" | "xinput-inactive" | "feedback-lab" | "battery-monitor";
+export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "xinput-inactive", "feedback-lab", "battery-monitor"];
 
 function device(index: number, name: string, paired: boolean, connected: boolean): Device {
   return {
@@ -22,6 +22,7 @@ export class MockLuna implements LunaTransport {
   private watchers = 0;
   private readonly sampleCounts = new Map<string, number>();
   private ds3Reconnected = false;
+  private batteryReads=0;
   private activated = false;
   private captureSession?:{token:string;players:any[];reads:number};
   private captureSequence=0;
@@ -33,7 +34,7 @@ export class MockLuna implements LunaTransport {
   activationAttempts = 0;
 
   constructor(readonly scenario: MockScenario = "default", private readonly latency = 150) {
-    const initial = ["empty", "usb", "stale-cache", "ds3-reconnect", "mixed", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "xinput-inactive"].includes(scenario) ? [] : [
+    const initial = ["empty", "usb", "stale-cache", "ds3-reconnect", "mixed", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "xinput-inactive", "battery-monitor"].includes(scenario) ? [] : [
       device(1, "DualShock 3", true, true),
       device(2, "DualShock 3", true, false),
       device(3, "DualSense", false, false),
@@ -89,6 +90,7 @@ export class MockLuna implements LunaTransport {
       name: "USB DualShock 3", unique: "", event: "event7", joystick: "js0",
       physical: "mock-usb", sysfs: "/devices/mock/usb7/input/input7"
     };
+    if(this.scenario==="battery-monitor")return this.batteryReads>=3?[]:[usb];
     if (this.scenario === "usb" || this.scenario === "unavailable" || this.scenario === "ds3-legacy-usb") return [usb];
     if(this.scenario==="xinput-inactive")return [{...usb,vendor:0x045e,product:0x028e,version:0x0110,name:"Fixture XInput clone",event:"event23",joystick:"js3",sysfs:"/devices/mock/xpad/input/input23"}];
     if (this.scenario === "mixed") return [
@@ -232,9 +234,10 @@ export class MockLuna implements LunaTransport {
       }
       if (method === "input/capabilities") {
         const battery = input.bus === 5 || input.vendor === 0x054c;
+        const sample=this.scenario==="battery-monitor"?++this.batteryReads:0;
         return { returnValue: true, batteryPresent: battery,
-          capacity: battery ? (input.bus === 3 ? 67 : 84) : null,
-          charge: battery ? (input.bus === 3 ? "charging" : "discharging") : "unknown",
+          capacity: battery ? (sample===1?15:sample===2?8:input.bus === 3 ? 67 : 84) : null,
+          charge: battery ? (sample===2?"discharging":input.bus === 3 ? "charging" : "discharging") : "unknown",
           ledCount: input.vendor === 0x054c && (input.product === 0x0268||input.product===0x05c4||input.product===0x09cc) ? 4 : 0,
           ...(input.vendor===0x054c&&input.product===0x0268?{playerLedMask:2}:{}),
           ...(input.vendor===0x054c&&(input.product===0x05c4||input.product===0x09cc)?{lightbar:{red:32,green:64,blue:128,enabled:true}}:{}),

@@ -285,8 +285,14 @@ export class BluetoothGamepadManager implements GamepadManager {
   }
 
   watchConnection(address: string): Observable<HidStatus> {
-    return this.luna.subscription<LunaResult & HidStatus>("hid/getStatus", addressParameters(address))
-      .pipe(map(checked));
+    return this.luna.subscription<LunaResult & HidStatus & {address?:string}>("hid/getStatus", addressParameters(address))
+      .pipe(map(result=>{
+        checked(result);
+        if(result.returnValue!==true||typeof result.connected!=="boolean"||typeof result.connecting!=="boolean"||
+           (result.address!==undefined&&(typeof result.address!=="string"||result.address.toUpperCase()!==address.toUpperCase())))
+          throw Error("Invalid or mismatched HID connection status");
+        return {connected:result.connected,connecting:result.connecting};
+      }));
   }
 
   private async request(method: string, parameters?: Record<string, unknown>): Promise<void> {

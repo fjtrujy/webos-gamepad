@@ -429,3 +429,15 @@ fixture, server clock and random tokens. Separate inspection/arm/fire
 UI, cancel and lease cleanup; strict synthetic-only result validation.
 No physical route, selection, Linux provider call or TV access.
 Continue offline with battery/reconnection and capture performance.
+
+Battery/reconnection milestone: capability-monitor.ts checks exact
+inventory before/after, refreshes 15s in the modal, expires after 30s,
+clears on hidden/failure/removal, labels <=10% critical and <=20% low.
+Native present attribute guards explicitly absent/malformed battery
+packs without changing batteryPresent metadata semantics. New
+ReconnectController.svelte is explicitly enabled, one foreground loss
+observation (2 minutes), up to 3 retries; selected adapter/class/type
+pinned and fresh paired/trusted identity/HID status checked. Cancel on
+hide/close; no background or persistent automatic connection policy.
+See docs/battery-reconnect.md. No TV access or feedback write IPC.
+Next: capture CPU/memory profiling and DualSense capability discovery.

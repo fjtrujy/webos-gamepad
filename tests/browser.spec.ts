@@ -295,7 +295,7 @@ test("read-only capability screen reports battery and LEDs or unavailable metada
   await expect(screen.getByText(/LED 2: On/)).toBeVisible();
   await expect(screen.getByText(/LED 1: Off/)).toBeVisible();
   await expect(screen.getByText("Rumble capability unavailable")).toBeVisible();
-  await screen.getByRole("button", { name: "Refresh" }).click();
+  await screen.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(screen.getByText("67%", { exact: true })).toBeVisible();
   await page.goto("/?scenario=mixed");
   await page.getByRole("group", { name: "Native Fixture XInput USB" }).getByRole("button", { name: "Capabilities" }).click();
@@ -841,4 +841,40 @@ test("one-shot native feedback rehearsal requires two separate confirmations",as
   await screen.getByRole("button",{name:"Check native broker"}).click();
   await lab.getByRole("button",{name:"Inspect simulated motor"}).click();
   await expect(lab).toContainText("Pilot phase: prepared");
+});
+
+test("foreground reconnect is opt-in and confirms connection through fresh status",async({page})=>{
+  await page.goto("/");
+  const card=page.getByRole("group",{name:"DualShock 3 02:00:00:00:00:02"});
+  await card.click();
+  await card.getByRole("button",{name:"Reconnect recovery"}).click();
+  const screen=page.getByRole("region",{name:"Foreground reconnect"});
+  await expect(screen).toContainText("Connection attempts: 0/3");
+  await screen.getByRole("button",{name:"Enable one reconnect cycle"}).click();
+  await expect(screen).toContainText("Connection confirmed by fresh status.",{timeout:8000});
+  await expect(screen).toContainText("Connection attempts: 1/3");
+  await screen.getByRole("button",{name:"Enable one reconnect cycle"}).click();
+  await expect(screen).toContainText("Waiting for disconnection");
+  await screen.getByRole("button",{name:"Cancel reconnect observation"}).click();
+  await expect(screen).toContainText("Reconnect observation cancelled.");
+  await screen.getByRole("button",{name:"Back to devices"}).click();
+  await expect(card).toContainText("Bluetooth connected");
+});
+
+test("battery monitor refreshes charge state and clears stale values on disconnect",async({page})=>{
+  await page.goto("/?scenario=battery-monitor");
+  await page.getByRole("group",{name:"Native USB DualShock 3"}).getByRole("button",{name:"Capabilities"}).click();
+  const screen=page.getByRole("region",{name:"Controller capabilities"});
+  await expect(screen).toContainText("15%");
+  await expect(screen).toContainText("Low battery");
+  await screen.getByRole("button",{name:"Pause automatic capability refresh"}).click();
+  await expect(screen.getByRole("button",{name:"Resume automatic capability refresh"})).toBeVisible();
+  await screen.getByRole("button",{name:"Refresh",exact:true}).click();
+  await expect(screen).toContainText("8%");
+  await expect(screen).toContainText("Critical battery");
+  await expect(screen).toContainText("Charge status: discharging");
+  await screen.getByRole("button",{name:"Refresh",exact:true}).click();
+  await expect(screen).toContainText("Controller changed or disconnected.");
+  await expect(screen.getByText("8%",{exact:true})).toHaveCount(0);
+  await expect(screen.getByRole("button",{name:"Resume automatic capability refresh"})).toBeDisabled();
 });
