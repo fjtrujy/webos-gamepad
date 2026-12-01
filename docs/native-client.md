@@ -168,11 +168,25 @@ the inventory and pumps each reader. Missing or lost input clears the
 action baseline, without automatically reopening another device.
 
 The sample uses a simple fixed-step movement/action loop and prints
-positions and sampled rising-edge counts. Its 60 Hz sleep is illustrative,
-not a real-time scheduler; processing overhead adds to the interval and
-brief transitions between ticks can be missed. Games needing every
-transition should consume validated frame callbacks instead. The example
-does not render graphics, change Bluetooth settings or write to devices.
+positions and accumulated rising-edge counts. A per-player
+`gp_action_tracker` (include `gamepad/action_tracker.h`) is fed every
+validated mapped frame, including a complete press/release between
+game ticks. Initialize the tracker to zero and feed the initial mapped
+snapshot as a baseline. Consume with `gp_action_tracker_take`; it
+returns current mapped state and per-action press/release counts since
+the last take. Counters saturate and flag overflow. A NULL or invalid
+frame clears pending edges and current state, flags discontinuity, and
+requires a new baseline. Availability changes also invalidate the old
+edge batch. Reset the tracker when changing mappings or selected devices.
+The example discards discontinuous or saturated batches; this avoids
+guessing actions across gaps, not reconstruction of lost events.
+
+Its 60 Hz sleep is illustrative, not a real-time scheduler; processing
+overhead adds to the interval. The tracker captures transitions delivered
+by the reader, not events already lost in the kernel. It is single-owner
+and allocation-free; it does not preserve the exact ordering of edges
+within the consumed batch. The example does not render graphics, change
+Bluetooth settings or write to devices.
 The source is included in the SDK, not a new executable in the IPK.
 
 ### Reader limitations

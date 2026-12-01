@@ -475,3 +475,9 @@ the existing four D-pad logical button bits. WGP-PAD-1 and WGP-BUTTONS-1
 remain readable; exports without HAT remain v1. gp_mapping ABI expanded;
 rebuild clients. Modern PlayStation trigger suggestions require exact
 0x8000 version convention and full input signature. All offline.
+
+Native game-loop milestone: gamepad/action_tracker.h offers a single-owner
+allocation-free logical edge accumulator. Feed every mapped frame or NULL
+on loss, take counts/state each tick. Lost/changed capabilities invalidate
+pending edges; initial/resync baselines do not create presses. Four-player
+example now counts short delivered pulses between game ticks. Offline.

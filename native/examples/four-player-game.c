@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "gamepad/multiplayer.h"
 #include "gamepad/button_profile.h"
+#include "gamepad/action_tracker.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -14,25 +15,35 @@ typedef struct {
     gp_controller_profile profile;
     int32_t x, y;
     unsigned actions;
-    bool ready, held;
+    bool ready;
+    gp_action_tracker input;
 } player;
 
 static int32_t clamp(int32_t value)
 { return value < 0 ? 0 : value > 10000 ? 10000 : value; }
 
-static void step(player *p, const gp_snapshot *state)
+static void feed(player *p,const gp_snapshot *state)
 {
     gp_mapped_state mapped;
-    bool pressed;
-    int32_t x = 0, y = 0;
-    if (!state || !gp_controller_profile_map(&p->profile, &p->device, state, &mapped)) {
-        p->ready = false; p->held = false;
-        return;
+    if(!state||!gp_controller_profile_map(&p->profile,&p->device,state,&mapped))
+        gp_action_tracker_feed(&p->input,NULL);
+    else gp_action_tracker_feed(&p->input,&mapped);
+}
+
+static void step(player *p)
+{
+    gp_action_frame input;
+    gp_mapped_state mapped;
+    int32_t x=0,y=0;
+    if(!gp_action_tracker_take(&p->input,&input)||!input.ready){p->ready=false;return;}
+    mapped=input.state;
+    p->ready=true;
+    /* The game consumes confirmed transitions even when a short pulse
+     * has ended before this tick. Discard a discontinuous edge batch. */
+    if(!input.discontinuity&&!input.saturated){
+        unsigned n=input.presses[GP_SOUTH];
+        p->actions=n>UINT_MAX-p->actions?UINT_MAX:p->actions+n;
     }
-    pressed = (mapped.buttons_pressed & (UINT32_C(1) << GP_SOUTH)) != 0;
-    /* A fresh baseline after disconnect/loss is not a new press. */
-    if (p->ready && pressed && !p->held) ++p->actions;
-    p->ready = true; p->held = pressed;
     if (mapped.axes_available & (UINT32_C(1) << GP_LEFT_X)) x = mapped.axes[GP_LEFT_X] / 512;
     else {
         if (mapped.buttons_pressed & (UINT32_C(1) << GP_LEFT)) x -= 64;
@@ -46,16 +57,10 @@ static void step(player *p, const gp_snapshot *state)
     p->x = clamp(p->x + x); p->y = clamp(p->y + y);
 }
 
-/* Loss can occur and recover within one pump. Invalidate the game's
- * edge baseline even if the final snapshot is already readable. */
-static void frame(void *context, unsigned index, gp_player_status status, const gp_snapshot *state)
+static void frame(void *context,unsigned index,gp_player_status status,const gp_snapshot *state)
 {
-    player *players = context;
-    (void)state;
-    if (status != GP_PLAYER_READY) {
-        players[index].ready = false;
-        players[index].held = false;
-    }
+    player *players=context;
+    feed(&players[index],status==GP_PLAYER_READY?state:NULL);
 }
 
 static bool read_inventory(gp_device *devices, size_t *count)
@@ -104,7 +109,8 @@ static int self_test(void)
         for (i = 0; i < GP_PLAYER_COUNT; ++i) {
             state[i].buttons[0].pressed = i == selected;
             state[i].buttons[1].pressed = i == selected;
-            step(&p[i], &state[i]);
+            feed(&p[i], &state[i]);
+            step(&p[i]);
         }
     }
     for (i = 0; i < GP_PLAYER_COUNT; ++i) {
@@ -112,10 +118,15 @@ static int self_test(void)
         frame(p, i, GP_PLAYER_INPUT_LOST, NULL);
         state[i].buttons[0].pressed = true;
         n = p[i].actions;
-        step(&p[i], &state[i]);
+        feed(&p[i], &state[i]);step(&p[i]);
         if (p[i].actions != n) return 3;
-        step(&p[i], NULL);
-        if (p[i].ready || p[i].held) return 4;
+        /* A complete press/release between game ticks must still count. */
+        state[i].buttons[0].pressed=false;feed(&p[i],&state[i]);
+        state[i].buttons[0].pressed=true;feed(&p[i],&state[i]);
+        state[i].buttons[0].pressed=false;feed(&p[i],&state[i]);step(&p[i]);
+        if(p[i].actions!=n+1)return 4;
+        feed(&p[i],NULL);step(&p[i]);
+        if (p[i].ready) return 5;
     }
     puts("Four-player game loop: isolated movement, action edges and loss reset passed");
     return 0;
@@ -160,6 +171,7 @@ int main(int argc, char **argv)
         if (players[i].profile.player && players[i].profile.player != i + 1)
             fprintf(stderr, "Player %u: explicit argument order overrides suggested reservation\n", i + 1);
         players[i].x = players[i].y = 5000;
+        feed(&players[i],&state);
     }
     /* Validate against complete inventory before consuming game input,
      * and periodically thereafter. Any failed inventory suspends all. */
@@ -174,8 +186,7 @@ int main(int argc, char **argv)
         }
         gp_multiplayer_pump(manager, frame, players);
         for (i = 0; i < limit; ++i) {
-            gp_snapshot state;
-            step(&players[i], gp_multiplayer_snapshot(manager, i, &state) ? &state : NULL);
+            step(&players[i]);
             if (tick % 60 == 0 || tick + 1 == seconds * 60)
                 printf("P%u %s x=%ld y=%ld actions=%u\n", i + 1,
                     players[i].ready ? "ready" : "unavailable",

@@ -1174,3 +1174,9 @@ Record progress here after each milestone, including failures and their causes, 
   and exact complete capability shape; never infer triggers on older
   or ambiguous layouts. Shared fixture, native, contracts and browser
   save/reload coverage. Rebuild consumers of gp_mapping with updated SDK.
+
+- [x] Native action tracker: allocation-free per-player accumulated logical
+  press/release counts between game ticks, explicit baseline and loss
+  invalidation, availability changes and saturation. Updated four-player
+  SDK example consumes frame callbacks instead of only final snapshots.
+  Tests cover brief complete pulses, isolation, lost input and overflow.
