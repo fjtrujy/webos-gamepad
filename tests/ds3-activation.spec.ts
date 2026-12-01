@@ -57,3 +57,33 @@ test("activation stops on cancellation and rejects instance loss or changed capa
   } }, () => true, true)).toBe("changed");
   expect(altered.luna.activationAttempts).toBe(1);
 });
+
+test("DS3 activation rejects neutral jitter, centering and held-button reports as physical proof", async () => {
+  const { luna, input, io } = await fixture();
+  let samples = 0;
+  const neutral = await io.sample(input);
+  expect(await activateDs3(input, { ...io, sample: async () => {
+    const n = samples++;
+    return { buttons: neutral.buttons.map((b, i) => ({...b, pressed: i === 0})),
+      axes: neutral.axes.map(a => ({...a, value: n === 0 ? 0 : 127 + (n % 2)})) };
+  } }, () => true, true)).toBe("input-unverified");
+  expect(samples).toBe(9);
+  expect(luna.activationAttempts).toBe(1);
+});
+
+test("DS3 activation requires a fresh press after release and revalidates identity after sampling", async () => {
+  const { input, io } = await fixture();
+  const neutral = await io.sample(input);
+  let samples = 0;
+  expect(await activateDs3(input, { ...io, sample: async () => {
+    const n = samples++;
+    return { ...neutral, buttons: neutral.buttons.map((b, i) => ({...b, pressed: i === 0 && n !== 1})) };
+  } }, () => true, true)).toBe("input-changes-observed");
+  expect(samples).toBe(3);
+  const changed = await fixture();
+  let reads = 0;
+  expect(await activateDs3(changed.input, { ...changed.io,
+    list: async () => ++reads <= 3 ? [changed.input] : []
+  }, () => true, true)).toBe("changed");
+  expect(changed.luna.activationAttempts).toBe(1);
+});

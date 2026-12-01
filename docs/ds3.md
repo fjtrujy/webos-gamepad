@@ -88,3 +88,11 @@ readback. Already restored is a confirmed no-op. No automatic rollback
 or retry is attempted after uncertainty. An injected feature-report
 fixture tests the complete pairing/restore round-trip and failure
 paths; physical USB report behavior and restoration UI remain pending.
+
+The offline Bluetooth activation contract now requires a fresh button press
+following the baseline, rather than any changed axis value. The December 1
+hardware failure produced neutral stick jitter and sensor traffic even when
+RetroArch could not respond. Every post-command sample is revalidated against
+fresh inventory; a held button, release alone, axis centering, or sensor
+movement cannot establish readiness. A bounded snapshot check can miss brief
+presses, so the future live adapter should use a loss-aware event stream.

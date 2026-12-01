@@ -1,5 +1,5 @@
 import { canonicalAddress, reconcileControllers } from "./controller-identity";
-import { stateChanged, validSnapshot, type InputSnapshot } from "./input-state";
+import { validSnapshot, type InputSnapshot } from "./input-state";
 import type { NativeInput } from "./management";
 
 export type ActivationResult = "cancelled" | "changed" | "command-uncertain" |
@@ -51,14 +51,20 @@ export async function activateDs3(input: NativeInput, io: ActivationIO,
       if (!active()) return "cancelled";
       const state = await io.sample(input);
       if (!active()) return "cancelled";
-      if (!validSnapshot(state)) return "changed";
+      if (!validSnapshot(state) || !eligible(input, await io.list())) return "changed";
+      if (!active()) return "cancelled";
       // Capability changes are not evidence of controller input.
       if (state.buttons.length !== baseline.buttons.length || state.axes.length !== baseline.axes.length ||
           state.buttons.some((button, i) => button.code !== baseline.buttons[i].code) ||
           state.axes.some((axis, i) => axis.code !== baseline.axes[i].code ||
             axis.minimum !== baseline.axes[i].minimum || axis.maximum !== baseline.axes[i].maximum ||
             axis.flat !== baseline.axes[i].flat)) return "changed";
-      if (stateChanged(baseline, state)) return "input-changes-observed";
+      // Neutral stick jitter, initial axis centering and sensor traffic
+      // occurred on a physically unresponsive DS3 on the retail TV.
+      // Require a new button press, not a held button or release.
+      if (state.buttons.some((button, i) => button.pressed && !baseline.buttons[i].pressed))
+        return "input-changes-observed";
+      baseline = state;
     } catch (_) { return "changed"; }
   }
   return active() ? "input-unverified" : "cancelled";
