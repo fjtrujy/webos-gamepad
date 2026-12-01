@@ -1259,3 +1259,11 @@ Record progress here after each milestone, including failures and their causes, 
   macOS 41/41 and Linux ARM64 ASan/UBSan 49/49 tests passed; the optional
   macOS sanitizer run timed out during unrelated test startup and was stopped.
   Rebuild native SDK consumers against the updated observation structs.
+
+- [x] Optional four-player auxiliary SDK ownership: up to eight motion
+  and touch readers, explicit channel enable, primary identity recheck
+  around open, rotating selective pumps, isolated sensor failures and
+  complete cleanup on primary removal/replacement/suspend. An explicit
+  constructor keeps the ordinary primary-only SDK dependency profile.
+  80000 synthetic callbacks and injected stale-primary/partial-open
+  tests; installed SDK and ARM ELF verification. No broker or TV changes.

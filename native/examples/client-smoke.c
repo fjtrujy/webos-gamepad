@@ -32,6 +32,12 @@ int main(void)
     if (gp_multiplayer_status(players, 0) != GP_PLAYER_EMPTY ||
         gp_multiplayer_fd(players, 0) != -1) return 5;
     gp_multiplayer_destroy(players);
+    players = gp_multiplayer_create_with_auxiliary();
+    if (!players) return 12;
+    if (gp_multiplayer_aux_status(players, 0, GP_AUX_MOTION) != GP_PLAYER_EMPTY ||
+        gp_multiplayer_aux_fd(players, 0, GP_AUX_TOUCH) != -1 ||
+        gp_multiplayer_aux_enable(players, 0, GP_AUX_MOTION) != GP_SNAPSHOT_GONE) return 13;
+    gp_multiplayer_destroy(players);
     {
         gp_touch_stream touch;
         gp_touch_state state={.slots=1,.xmin=0,.xmax=1919,.ymin=0,.ymax=1079};

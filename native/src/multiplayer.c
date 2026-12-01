@@ -3,14 +3,20 @@
 #include <string.h>
 
 typedef struct {
+    void *reader;
+    gp_player_status status;
+} aux_slot;
+typedef struct {
     gp_device device;
     void *reader;
     gp_player_status status;
+    aux_slot aux[2];
 } slot;
 struct gp_multiplayer {
     gp_multiplayer_io io;
+    gp_multiplayer_aux_io aux_io;
     slot players[GP_PLAYER_COUNT];
-    unsigned first;
+    unsigned first,aux_first;
 };
 
 static bool selected_valid(const gp_device *d)
@@ -60,14 +66,17 @@ static bool same_controller(const gp_device *a, const gp_device *b)
         !memcmp(a->sysfs, b->sysfs, (size_t)(ap - a->sysfs));
 }
 
-gp_multiplayer *gp_multiplayer_create_with_io(const gp_multiplayer_io *io)
+gp_multiplayer *gp_multiplayer_create_with_aux_io(const gp_multiplayer_io *io,const gp_multiplayer_aux_io *aux)
 {
     gp_multiplayer *m;
     if (!io || !io->open || !io->close || !io->fd || !io->snapshot || !io->pump) return NULL;
+    if (aux && (!aux->open || !aux->close || !aux->fd || !aux->snapshot || !aux->pump || !aux->primary_current)) return NULL;
     m = calloc(1, sizeof(*m));
-    if (m) m->io = *io;
+    if (m) { m->io = *io; if (aux) m->aux_io = *aux; }
     return m;
 }
+gp_multiplayer *gp_multiplayer_create_with_io(const gp_multiplayer_io *io)
+{ return gp_multiplayer_create_with_aux_io(io,NULL); }
 
 static gp_snapshot_result real_open(void *ctx, const gp_device *d, void **out)
 {
@@ -83,15 +92,24 @@ static int real_fd(void *ctx, void *r) { (void)ctx; return gp_linux_event_fd(r);
 static bool real_snapshot(void *ctx, void *r, gp_snapshot *s) { (void)ctx; return gp_linux_event_snapshot(r, s); }
 static gp_snapshot_result real_pump(void *ctx, void *r, gp_frame_fn cb, void *user)
 { (void)ctx; return gp_linux_event_pump(r, cb, user); }
-
-gp_multiplayer *gp_multiplayer_create(void)
+gp_multiplayer *gp_multiplayer_create_platform(const gp_multiplayer_aux_io *aux)
 {
     const gp_multiplayer_io io = {NULL, real_open, real_close, real_fd, real_snapshot, real_pump};
-    return gp_multiplayer_create_with_io(&io);
+    return gp_multiplayer_create_with_aux_io(&io,aux);
 }
+gp_multiplayer *gp_multiplayer_create(void)
+{return gp_multiplayer_create_platform(NULL);}
 
+static void close_aux(gp_multiplayer *m,aux_slot *a,gp_player_status next)
+{
+    if(a->reader)m->aux_io.close(m->aux_io.context,a->reader);
+    a->reader=NULL;
+    if(a->status!=GP_PLAYER_EMPTY)a->status=next;
+}
 static void close_slot(gp_multiplayer *m, slot *s)
 {
+    unsigned i;
+    for(i=0;i<2;i++)close_aux(m,&s->aux[i],GP_PLAYER_DISCONNECTED);
     if (s->reader) m->io.close(m->io.context, s->reader);
     s->reader = NULL;
 }
@@ -129,6 +147,7 @@ gp_snapshot_result gp_multiplayer_assign(gp_multiplayer *m, unsigned player, con
         return result == GP_SNAPSHOT_OK ? GP_SNAPSHOT_IO : result;
     }
     close_slot(m, s);
+    memset(s->aux,0,sizeof s->aux);
     s->device = *d;
     s->reader = reader;
     s->status = GP_PLAYER_READY;
@@ -210,3 +229,90 @@ int gp_multiplayer_fd(const gp_multiplayer *m, unsigned player)
     return m && player < GP_PLAYER_COUNT && m->players[player].reader ?
         m->io.fd(m->io.context, m->players[player].reader) : -1;
 }
+
+static bool valid_aux(unsigned player,gp_auxiliary_kind kind)
+{return player<GP_PLAYER_COUNT&&(kind==GP_AUX_MOTION||kind==GP_AUX_TOUCH);}
+
+gp_snapshot_result gp_multiplayer_aux_enable(gp_multiplayer *m,unsigned player,gp_auxiliary_kind kind)
+{
+    slot *s;aux_slot *a;void *reader=NULL;gp_auxiliary_sample initial;
+    gp_snapshot_result rc;
+    if(!m||!valid_aux(player,kind))return GP_SNAPSHOT_INVALID;
+    s=&m->players[player];a=&s->aux[kind-1];
+    if(!s->reader||s->status!=GP_PLAYER_READY)return GP_SNAPSHOT_GONE;
+    if(!m->aux_io.open)return GP_SNAPSHOT_UNSUPPORTED;
+    if(!m->aux_io.primary_current(m->aux_io.context,s->reader)){
+        disconnect(m,player,NULL,NULL);return GP_SNAPSHOT_GONE;
+    }
+    if(a->reader)return GP_SNAPSHOT_OK;
+    rc=m->aux_io.open(m->aux_io.context,&s->device,kind,&reader);
+    if(!m->aux_io.primary_current(m->aux_io.context,s->reader)){
+        if(reader)m->aux_io.close(m->aux_io.context,reader);
+        disconnect(m,player,NULL,NULL);return GP_SNAPSHOT_GONE;
+    }
+    if(rc!=GP_SNAPSHOT_OK||!reader||m->aux_io.fd(m->aux_io.context,reader)<0||
+       !m->aux_io.snapshot(m->aux_io.context,reader,&initial)||initial.kind!=kind){
+        if(reader)m->aux_io.close(m->aux_io.context,reader);
+        return rc==GP_SNAPSHOT_OK?GP_SNAPSHOT_IO:rc;
+    }
+    a->reader=reader;a->status=GP_PLAYER_READY;return GP_SNAPSHOT_OK;
+}
+void gp_multiplayer_aux_disable(gp_multiplayer *m,unsigned player,gp_auxiliary_kind kind)
+{
+    if(m&&valid_aux(player,kind))close_aux(m,&m->players[player].aux[kind-1],GP_PLAYER_EMPTY);
+}
+gp_player_status gp_multiplayer_aux_status(const gp_multiplayer *m,unsigned player,gp_auxiliary_kind kind)
+{
+    return m&&valid_aux(player,kind)?m->players[player].aux[kind-1].status:GP_PLAYER_EMPTY;
+}
+int gp_multiplayer_aux_fd(const gp_multiplayer *m,unsigned player,gp_auxiliary_kind kind)
+{
+    const aux_slot *a;
+    if(!m||!valid_aux(player,kind))return -1;
+    a=&m->players[player].aux[kind-1];
+    return a->reader?m->aux_io.fd(m->aux_io.context,a->reader):-1;
+}
+bool gp_multiplayer_aux_snapshot(const gp_multiplayer *m,unsigned player,gp_auxiliary_kind kind,gp_auxiliary_sample *out)
+{
+    const aux_slot *a;gp_auxiliary_sample state;
+    if(!out)return false;
+    memset(out,0,sizeof *out);
+    if(!m||!valid_aux(player,kind))return false;
+    a=&m->players[player].aux[kind-1];
+    if(!a->reader||a->status!=GP_PLAYER_READY||!m->aux_io.snapshot(m->aux_io.context,a->reader,&state)||state.kind!=kind)return false;
+    *out=state;return true;
+}
+typedef struct {
+    aux_slot *a;unsigned player;gp_auxiliary_kind kind;gp_player_aux_frame_fn cb;void *ctx;
+    bool failed;
+} aux_dispatch;
+static void aux_frame(void *context,gp_event_result event,const gp_auxiliary_sample *sample)
+{
+    aux_dispatch *d=context;
+    if(d->failed)return;
+    if(event==GP_EVENT_LOST&&!sample)d->a->status=GP_PLAYER_INPUT_LOST;
+    else if(sample&&sample->kind==d->kind&&
+            ((event==GP_EVENT_FRAME&&d->a->status==GP_PLAYER_READY)||
+             (event==GP_EVENT_RESYNC_REQUIRED&&d->a->status==GP_PLAYER_INPUT_LOST)))d->a->status=GP_PLAYER_READY;
+    else {d->failed=true;return;}
+    if(d->cb)d->cb(d->ctx,d->player,d->kind,d->a->status,sample);
+}
+void gp_multiplayer_aux_pump_ready(gp_multiplayer *m,unsigned mask,gp_player_aux_frame_fn cb,void *ctx)
+{
+    unsigned n;
+    if(!m||!(mask&((1u<<GP_PLAYER_AUX_COUNT)-1u)))return;
+    for(n=0;n<GP_PLAYER_AUX_COUNT;n++){
+        unsigned index=(m->aux_first+n)%GP_PLAYER_AUX_COUNT,player=index/2;
+        gp_auxiliary_kind kind=(gp_auxiliary_kind)(1+index%2);
+        aux_slot *a=&m->players[player].aux[kind-1];
+        aux_dispatch d={a,player,kind,cb,ctx,false};
+        if(!(mask&(1u<<index))||!a->reader)continue;
+        if(m->aux_io.pump(m->aux_io.context,a->reader,aux_frame,&d)!=GP_SNAPSHOT_OK||d.failed){
+            close_aux(m,a,GP_PLAYER_DISCONNECTED);
+            if(cb)cb(ctx,player,kind,a->status,NULL);
+        }
+    }
+    m->aux_first=(m->aux_first+1)%GP_PLAYER_AUX_COUNT;
+}
+void gp_multiplayer_aux_pump(gp_multiplayer *m,gp_player_aux_frame_fn cb,void *ctx)
+{gp_multiplayer_aux_pump_ready(m,(1u<<GP_PLAYER_AUX_COUNT)-1u,cb,ctx);}

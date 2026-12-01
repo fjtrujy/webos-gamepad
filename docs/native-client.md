@@ -438,3 +438,33 @@ to distinguish an inactive slot. Slot order and click state are preserved;
 tracking IDs are not included in the normalized result. Invalid snapshots
 clear the output and return false. A caller must still invalidate its own
 saved state after reader loss or removal.
+
+### Optional four-player auxiliary ownership
+
+Native games that need sensors as well as buttons can use
+`gp_multiplayer_create_with_auxiliary()` instead of the primary-only
+constructor. This explicitly links the platform sensor adapter (which may
+require librt on the target). The normal constructor retains its original
+dependency profile. Neither constructor opens input devices on creation.
+
+After explicit primary assignment, call `gp_multiplayer_aux_enable` for
+each desired `GP_AUX_MOTION` or `GP_AUX_TOUCH` channel. The owner checks
+the pinned primary before and after the sensor open, and opens no
+unrequested channels. There are up to eight independent channels over
+four players. `gp_multiplayer_aux_fd` is a borrowed descriptor; use
+`gp_multiplayer_aux_pump_ready` (bit `2*player + kind-1`) for readiness,
+and `gp_multiplayer_aux_pump` for periodic checks at least every 250ms.
+Pump primary readers first. Each auxiliary pump rotates the starting
+channel and processes at most the underlying reader's 256-record batch.
+
+Auxiliary `GP_PLAYER_INPUT_LOST` and `GP_PLAYER_DISCONNECTED` callbacks
+carry NULL; READY carries a borrowed sample. Clear cached consumer state
+on any non-READY status. A failed pump can follow previously delivered
+frames; discard those from the current consumer batch. An auxiliary
+failure closes just that channel. Primary event loss is not removal;
+primary disconnect, replacement, release or suspend closes both owned
+channels. Check auxiliary status after primary operations (these only
+deliver primary callbacks), including failed enable due to primary
+identity change. Reassignment resets auxiliary selections; re-enabling
+requires an explicit call. No automatic reconnect, sensor permission
+change, hardware write, or physical support claim is implied.

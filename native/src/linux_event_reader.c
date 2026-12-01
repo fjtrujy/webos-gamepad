@@ -43,6 +43,9 @@ static bool valid_event(const char *event)
 static bool same_node(const gp_linux_event_reader *r)
 {return gp_linux_identity_current(&r->device,r->fd,&r->identity);}
 
+bool gp_linux_event_current(const gp_linux_event_reader *r)
+{return r&&r->stream.valid&&same_node(r);}
+
 static int control(void *context, unsigned long request, void *argument)
 {
     gp_linux_event_reader *r = context;
@@ -345,6 +348,7 @@ gp_snapshot_result gp_linux_event_open(const gp_device *selected, gp_linux_event
     return GP_SNAPSHOT_UNSUPPORTED;
 }
 int gp_linux_event_fd(const gp_linux_event_reader *r) { (void)r; return -1; }
+bool gp_linux_event_current(const gp_linux_event_reader *r) { (void)r; return false; }
 gp_snapshot_result gp_linux_event_pump(gp_linux_event_reader *r, gp_frame_fn callback, void *context)
 {
     (void)r; (void)callback; (void)context; return GP_SNAPSHOT_UNSUPPORTED;

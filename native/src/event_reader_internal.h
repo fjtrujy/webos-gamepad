@@ -9,4 +9,6 @@ typedef int (*gp_read_events_fn)(void *context, gp_event *events, size_t capacit
 typedef gp_snapshot_result (*gp_resnapshot_fn)(void *context, gp_snapshot *out);
 gp_snapshot_result gp_event_pump(gp_event_stream *stream, gp_read_events_fn read_events,
     gp_resnapshot_fn resnapshot, void *io, gp_frame_fn callback, void *context);
+/* Check the existing pinned primary instance without consuming events. */
+bool gp_linux_event_current(const gp_linux_event_reader *);
 #endif

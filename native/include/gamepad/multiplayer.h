@@ -1,6 +1,7 @@
 #ifndef GAMEPAD_MULTIPLAYER_H
 #define GAMEPAD_MULTIPLAYER_H
 #include "gamepad/event_reader.h"
+#include "gamepad/linux_auxiliary.h"
 
 #define GP_PLAYER_COUNT 4
 typedef struct gp_multiplayer gp_multiplayer;
@@ -34,4 +35,28 @@ void gp_multiplayer_pump_ready(gp_multiplayer *,unsigned mask,gp_player_frame_fn
 gp_player_status gp_multiplayer_status(const gp_multiplayer *manager, unsigned player);
 bool gp_multiplayer_snapshot(const gp_multiplayer *manager, unsigned player, gp_snapshot *out);
 int gp_multiplayer_fd(const gp_multiplayer *manager, unsigned player);
+
+/* Optional read-only auxiliary channels owned by the selected primary
+ * player. Use the explicit auxiliary constructor; the ordinary constructor
+ * does not link the platform sensor adapter. No channel opens automatically.
+ * Primary removal, replacement,
+ * release and suspend close its channels; a sensor-only failure does not
+ * disconnect the primary or another channel. Primary event loss alone
+ * is not a physical removal. Check status after primary operations, and
+ * discard cached samples on any non-READY status. No auto-reopen. */
+enum { GP_PLAYER_AUX_COUNT = 2 * GP_PLAYER_COUNT };
+gp_multiplayer *gp_multiplayer_create_with_auxiliary(void);
+typedef void (*gp_player_aux_frame_fn)(void *,unsigned player,gp_auxiliary_kind,
+    gp_player_status,const gp_auxiliary_sample *);
+gp_snapshot_result gp_multiplayer_aux_enable(gp_multiplayer *,unsigned,gp_auxiliary_kind);
+void gp_multiplayer_aux_disable(gp_multiplayer *,unsigned,gp_auxiliary_kind);
+gp_player_status gp_multiplayer_aux_status(const gp_multiplayer *,unsigned,gp_auxiliary_kind);
+int gp_multiplayer_aux_fd(const gp_multiplayer *,unsigned,gp_auxiliary_kind);
+bool gp_multiplayer_aux_snapshot(const gp_multiplayer *,unsigned,gp_auxiliary_kind,gp_auxiliary_sample *);
+/* Bit 2*player + kind-1 selects a channel. Pump ready channels and all
+ * enabled channels periodically (at least every 250ms). Callbacks are
+ * non-reentrant and carry NULL on loss/disconnect, including a failed
+ * pump after earlier callbacks. The caller pumps primary readers first. */
+void gp_multiplayer_aux_pump_ready(gp_multiplayer *,unsigned mask,gp_player_aux_frame_fn,void *);
+void gp_multiplayer_aux_pump(gp_multiplayer *,gp_player_aux_frame_fn,void *);
 #endif

@@ -545,3 +545,15 @@ Offline tests include int32 extremes, monotonicity and inactive slots.
 Offline test matrix consolidated; CI now includes auxiliary monitor
 examples and explicit production feedback OFF gate with non-null
 fixture. No new hardware operation or TV access.
+
+Observation integrity: primary and auxiliary window aggregators latch
+malformed schema/ordering and over-budget faults; valid loss rebaseline
+does not revive a failed window. 41 macOS and 49 Linux sanitizer tests
+passed. Optional macOS sanitizer startup timed out; standard config passes.
+
+Optional SDK multiplayer auxiliary owner uses an explicit constructor,
+eight independent motion/touch channels, rotating pumps, primary instance
+checks before/after opening and no automatic sensor reopen. Primary
+disconnect/replacement/suspend closes owned channels; sensor-only errors
+stay isolated. Primary-only binaries retain libc-only ARM verification.
+Next: combined readiness scheduling and game-loop touch consumption.
