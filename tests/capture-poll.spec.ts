@@ -60,3 +60,20 @@ test("a saturated loss counter does not exempt other counters from validation",(
   const full=updateCapturePoll(initialCapturePoll(),[{...row,frames:max,changedFrames:max,buttonTransitions:max,saturated:true}]);
   expect(updateCapturePoll(full,[{...row,frames:max,changedFrames:max,buttonTransitions:max,saturated:true,state:{buttons:[{code:304,pressed:true}],axes:[]}}]).readings[0].state?.buttons[0].pressed).toBe(true);
 });
+test("per-button counters account for short pulses, pin schema and reject direction errors",()=>{
+  const withEdges:CaptureReading={...row,buttonEdges:[[304,1,1]]};
+  const poll=updateCapturePoll(initialCapturePoll(),[withEdges]);
+  const next=updateCapturePoll(poll,[{...withEdges,frames:6,changedFrames:4,buttonTransitions:4,buttonEdges:[[304,2,2]]}]);
+  expect(next.readings[0].capture?.buttonEdges).toEqual([[304,2,2]]);
+  for(const candidate of [
+    {...row}, {...withEdges,buttonEdges:[[305,1,1]]}, {...withEdges,buttonEdges:[[304,2,1]]},
+    {...withEdges,frames:6,changedFrames:4,buttonTransitions:4,buttonEdges:[[304,3,1]]},
+    {...withEdges,frames:6,changedFrames:4,buttonTransitions:4,buttonEdges:[[304,0,4]],lost:1},
+    {...withEdges,frames:5,changedFrames:3,buttonTransitions:3,buttonEdges:[[304,1,2]],state:{buttons:[{code:304,pressed:true}],axes:[]}}
+  ])expect(()=>updateCapturePoll(poll,[candidate as CaptureReading])).toThrow();
+  const lost=updateCapturePoll(next,[{...withEdges,frames:6,changedFrames:4,buttonTransitions:4,buttonEdges:[[304,2,2]],status:"lost",lost:1,state:null}]);
+  expect(lost.readings[0].state).toBeUndefined();
+  expect(()=>updateCapturePoll(lost,[{...withEdges,frames:6,changedFrames:4,buttonTransitions:4,buttonEdges:[[305,2,2]],status:"lost",lost:1,state:null}])).toThrow();
+  const recovered=updateCapturePoll(lost,[{...withEdges,frames:6,changedFrames:4,buttonTransitions:4,buttonEdges:[[304,2,2]],lost:1,state:{buttons:[{code:304,pressed:true}],axes:[]}}]);
+  expect(recovered.readings[0].state?.buttons[0].pressed).toBe(true);
+});

@@ -908,6 +908,7 @@ test("persistent capture accumulates counters, locks selection and stops on moda
   await expect(modal.getByRole("button",{name:"Release test position"})).toBeDisabled();
   const player=modal.getByRole("region",{name:"Test player 1"});
   await expect.poll(async()=>{const match=(await player.innerText()).match(/Button transitions: (\d+)/);return Number(match?.[1]||0);}).toBeGreaterThanOrEqual(4);
+  await expect(player.getByLabel("Per-button observed edges")).toContainText(/Button 304: Presses [2-9][0-9]* · Releases/);
   await modal.getByRole("button",{name:"Stop persistent capture"}).click();
   await expect(modal.getByRole("button",{name:"Release test position"})).toBeEnabled();
   await modal.getByRole("button",{name:"Start persistent capture"}).click();

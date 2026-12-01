@@ -1,5 +1,5 @@
 import {parseAuxiliaryObservation,type AuxiliaryKind,type AuxiliaryObservation} from "../../../services/web-input/src/auxiliary-observation";
-import {validCaptureCounts} from "../../../services/web-input/src/capture-history";
+import {validCaptureCounts,type ButtonEdges} from "../../../services/web-input/src/capture-history";
 import {parsePilotResponse,type PilotRequest,type PilotResponse} from "./pilot-simulation";
 import { Observable, firstValueFrom, map, take, takeUntil, takeWhile, timer, timeout } from "rxjs";
 import type { Device } from "./interfaces/bluetooth-device.interface";
@@ -51,7 +51,7 @@ export interface Ds3Inspection {
 
 export interface XInputInspection { instance:string; attempted:boolean; }
 export interface CaptureSelection {slot:number;input:NativeInput;}
-export interface CaptureReading {slot:number;status:"ready"|"lost"|"disconnected";frames:number;changedFrames:number;buttonTransitions:number;lost:number;saturated:boolean;state:InputSnapshot|null;}
+export interface CaptureReading {slot:number;status:"ready"|"lost"|"disconnected";frames:number;changedFrames:number;buttonTransitions:number;lost:number;saturated:boolean;state:InputSnapshot|null;buttonEdges?:ButtonEdges[];}
 const counter=(n:unknown):n is number=>typeof n==="number"&&Number.isInteger(n)&&n>=0&&n<=0xffffffff;
 export function parseCapture(value:unknown,slots:number[]):CaptureReading[]{
   if(!Array.isArray(value)||value.length!==slots.length)throw Error("Invalid capture response");
@@ -63,7 +63,8 @@ export function parseCapture(value:unknown,slots:number[]):CaptureReading[]{
     if(!validCaptureCounts(p))throw Error("Invalid capture counters");
     seen.add(p.slot);
     return {slot:p.slot,status:p.status,frames:p.frames,changedFrames:p.changedFrames,buttonTransitions:p.buttonTransitions,lost:p.lost,saturated:p.saturated,
-      state:p.state?{buttons:p.state.buttons,axes:p.state.axes}:null};
+      state:p.state?{buttons:p.state.buttons,axes:p.state.axes}:null,
+      ...(p.buttonEdges!==undefined?{buttonEdges:p.buttonEdges.map((e:ButtonEdges)=>[e[0],e[1],e[2]] as ButtonEdges)}:{})};
   });
 }
 export type BrokerStatus={mode:"absent"}|{mode:"passive"|"recovery"|"feedback-simulation";protocolVersion:2;remainingMs:number};

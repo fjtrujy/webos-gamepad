@@ -24,7 +24,9 @@ static void notify(void *context,unsigned player,gp_player_status status,const g
         increment(&p->frames,p);
         for(i=0;i<state->button_count;i++){
             if(p->state.buttons[i].pressed!=state->buttons[i].pressed){
-                increment(&p->button_transitions,p);changed=true;
+                increment(&p->button_transitions,p);
+                increment(state->buttons[i].pressed?&p->presses[i]:&p->releases[i],p);
+                changed=true;
             }
         }
         for(i=0;i<state->axis_count;i++)
@@ -51,6 +53,9 @@ gp_snapshot_result gp_capture_begin(gp_capture *c,gp_multiplayer *m,
         rc=gp_multiplayer_assign(m,i,selected[i]);
         if(rc!=GP_SNAPSHOT_OK)goto fail;
         if(!gp_multiplayer_snapshot(m,i,&c->players[i].state)){rc=GP_SNAPSHOT_IO;goto fail;}
+        c->players[i].button_count=c->players[i].state.button_count;
+        for(size_t j=0;j<c->players[i].button_count;j++)
+            c->players[i].button_codes[j]=c->players[i].state.buttons[j].code;
         c->players[i].status=GP_PLAYER_READY;
     }
     return GP_SNAPSHOT_OK;
@@ -109,6 +114,11 @@ static bool capture_json(FILE *out,const gp_capture *c,bool compact)
         first=false;
         if(p->status==GP_PLAYER_READY){if(!(compact?compact_state(out,&p->state):gp_snapshot_json(out,&p->state)))return false;}
         else fputs("null",out);
+        if(p->button_count>GP_MAX_BUTTONS)return false;
+        fputs(",\"buttonEdges\":[",out);
+        for(size_t j=0;j<p->button_count;j++)
+            fprintf(out,"%s[%u,%" PRIu32 ",%" PRIu32 "]",j?",":"",(unsigned)p->button_codes[j],p->presses[j],p->releases[j]);
+        fputs("]",out);
         fputs("}",out);
     }
     fputs("]}\n",out);return !ferror(out);

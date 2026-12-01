@@ -1,5 +1,5 @@
 import {parseAuxiliaryObservation} from "./auxiliary-observation";
-import {nextCaptureHistory,validCaptureCounts,type CaptureHistory} from "./capture-history";
+import {nextCaptureHistory,validCaptureCounts,type CaptureHistory,type ButtonEdges} from "./capture-history";
 // Keep this module compatible with the legacy TV Node runtime.
 export interface InventoryMessage {
   sender?: string;
@@ -73,7 +73,7 @@ function cleanInventory(value:unknown):Record<string,unknown>[]|undefined{
   return clean;
 }
 type CleanState={returnValue:true;buttons:{code:number;pressed:boolean}[];axes:{code:number;value:number;minimum:number;maximum:number;flat:number}[]};
-type CapturePlayer={slot:number;status:string;frames:number;changedFrames:number;buttonTransitions:number;lost:number;saturated:boolean;state:CleanState|null};
+type CapturePlayer={slot:number;status:string;frames:number;changedFrames:number;buttonTransitions:number;lost:number;saturated:boolean;state:CleanState|null;buttonEdges?:ButtonEdges[]};
 function cleanState(value:unknown,compact=false):CleanState|undefined{
   if(!value||typeof value!=="object"||Array.isArray(value))return;
   const s=value as Record<string,unknown>;
@@ -105,8 +105,10 @@ function capturePlayers(value:unknown,slots:number[],compact=false):CapturePlaye
       !u32(p.buttonTransitions)||!u32(p.lost)||p.changedFrames>p.frames||p.buttonTransitions>p.changedFrames*36||typeof p.saturated!=="boolean"||(p.status==="lost"&&!p.lost))return;
     const state=p.status==="ready"?cleanState(p.state,compact):null;
     if(p.status==="ready"?!state:p.state!==null)return;
-    const row={slot:p.slot,status:p.status,frames:p.frames,changedFrames:p.changedFrames,buttonTransitions:p.buttonTransitions,lost:p.lost,saturated:p.saturated,state:state||null};
+    const row:CapturePlayer={slot:p.slot,status:p.status,frames:p.frames,changedFrames:p.changedFrames,buttonTransitions:p.buttonTransitions,lost:p.lost,saturated:p.saturated,state:state||null};
+    if(p.buttonEdges!==undefined)row.buttonEdges=p.buttonEdges;
     if(!validCaptureCounts(row))return;
+    if(row.buttonEdges)row.buttonEdges=row.buttonEdges.map(e=>[e[0],e[1],e[2]]);
     seen.push(p.slot);clean.push(row);
   }
   return clean;

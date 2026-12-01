@@ -1346,3 +1346,9 @@ Record progress here after each milestone, including failures and their causes, 
   button at a time, explicit confirm/skip, separate replacement of preview,
   schema/selection/loss invalidation and cancellation. EN/ES; contract
   and mock browser coverage. No automatic application or persistence.
+
+- [x] Per-button capture diagnostics: bounded saturating physical press
+  and release counters, retained opening schema and loss-safe rebaseline,
+  optional backwards-compatible tuple extension validated at both IPC
+  consumers, exact per-button direction/delta and total checks. 49/49
+  macOS, 131 contracts, 46/46 mock browser tests, Svelte clean.

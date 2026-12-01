@@ -74,6 +74,8 @@ static void check_model(const gp_capture_session *s,const expected *model,const 
     for(i=0;i<4;i++){
         const expected *e=&model[i];const gp_capture_player *p=&s->capture.players[i];
         CHECK(p->status==e->status&&p->frames==e->frames&&p->changed_frames==e->changed&&p->button_transitions==e->transitions&&p->lost==e->lost&&!p->saturated);
+        CHECK(p->button_count==(e->status==GP_PLAYER_EMPTY?0u:1u));
+        if(p->button_count)CHECK(p->button_codes[0]==304&&p->presses[0]==e->transitions/2&&p->releases[0]==e->transitions/2);
         if(e->status==GP_PLAYER_READY){
             CHECK(p->state.button_count==1&&p->state.axis_count==1&&p->state.buttons[0].pressed==e->pressed&&p->state.axes[0].value==e->axis);
         }else CHECK(!p->state.button_count&&!p->state.axis_count);

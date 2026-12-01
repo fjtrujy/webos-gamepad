@@ -5,7 +5,7 @@
 #include <string.h>
 #define CHECK(x) do { if(!(x)){fprintf(stderr,"%d: %s\n",__LINE__,#x);exit(1);} }while(0)
 typedef struct {gp_snapshot state;unsigned index;bool lost;} reader;
-typedef struct {unsigned opens,closes,live;unsigned fail,loss,disconnect,malformed,bad_initial,bad_kind;} fixture;
+typedef struct {unsigned opens,closes,live;unsigned fail,loss,disconnect,malformed,bad_initial,bad_kind;bool two_buttons;} fixture;
 static gp_snapshot_result open_reader(void *context,const gp_device *d,void **out)
 {
     fixture *f=context;reader *r;
@@ -13,6 +13,7 @@ static gp_snapshot_result open_reader(void *context,const gp_device *d,void **ou
     if(index==f->fail)return GP_SNAPSHOT_PERMISSION;
     r=calloc(1,sizeof *r);CHECK(r);r->index=index;
     CHECK(gp_snapshot_add_button(&r->state,304,false));CHECK(gp_snapshot_add_axis(&r->state,0,0,-32768,32767,0));
+    if(f->two_buttons)CHECK(gp_snapshot_add_button(&r->state,305,false));
     if(index==f->bad_initial)r->state.axis_count=GP_MAX_AXES+1;
     ++f->opens;++f->live;*out=r;return GP_SNAPSHOT_OK;
 }
@@ -34,6 +35,7 @@ static gp_snapshot_result pump(void *ctx,void *ptr,gp_frame_fn cb,void *user)
     if(r->lost){r->lost=false;cb(user,GP_EVENT_RESYNC_REQUIRED,&r->state);}
     r->state.buttons[0].pressed=true;cb(user,GP_EVENT_FRAME,&r->state);
     r->state.buttons[0].pressed=false;cb(user,GP_EVENT_FRAME,&r->state);
+    if(f->two_buttons){r->state.buttons[1].pressed=!r->state.buttons[1].pressed;cb(user,GP_EVENT_FRAME,&r->state);}
     return GP_SNAPSHOT_OK;
 }
 static gp_device device(unsigned index)
@@ -61,19 +63,23 @@ int main(void)
         for(i=0;i<players;i++){
             CHECK(c.players[i].frames==200000&&c.players[i].changed_frames==200000);
             CHECK(c.players[i].button_transitions==200000&&!c.players[i].state.buttons[0].pressed);
+            CHECK(c.players[i].button_count==1&&c.players[i].button_codes[0]==304&&c.players[i].presses[0]==100000&&c.players[i].releases[0]==100000);
         }
         f.loss=1;gp_capture_pump(&c);
         CHECK(c.players[0].status==GP_PLAYER_INPUT_LOST&&c.players[0].lost==1&&!c.players[0].state.button_count);
+        CHECK(c.players[0].button_count==1&&c.players[0].presses[0]==100000);
         f.loss=0;gp_capture_pump(&c);
         CHECK(c.players[0].status==GP_PLAYER_READY&&c.players[0].button_transitions==200002);
         f.disconnect=2;gp_capture_pump(&c);
         CHECK(c.players[1].status==GP_PLAYER_DISCONNECTED&&!c.players[1].state.button_count);
+        CHECK(c.players[1].button_count==1&&c.players[1].presses[0]==100002&&c.players[1].releases[0]==100002);
         f.disconnect=0;gp_capture_pump(&c);CHECK(c.players[1].status==GP_PLAYER_DISCONNECTED);
         c.players[0].frames=UINT32_MAX;gp_capture_pump(&c);CHECK(c.players[0].frames==UINT32_MAX&&c.players[0].saturated);
         {FILE *out=tmpfile();CHECK(out&&gp_capture_json(out,&c));fclose(out);}
         {FILE *out=tmpfile();char json[4096];CHECK(out&&gp_capture_json_compact(out,&c));rewind(out);
          CHECK(fgets(json,sizeof json,out)&&strstr(json,"\"encoding\":\"compact-v1\""));
          CHECK(strstr(json,"\"buttons\":[[304,0]]")&&strstr(json,"\"axes\":[[0,0,-32768,32767,0]]"));
+         CHECK(strstr(json,"\"buttonEdges\":[[304,100002,100002]]"));
          CHECK(strstr(json,"\"status\":\"disconnected\"")&&strstr(json,"\"state\":null"));fclose(out);}
         gp_capture_suspend(&c);CHECK(!f.live);gp_capture_end(&c);CHECK(!c.manager);
     }
@@ -106,6 +112,16 @@ int main(void)
     CHECK(c.players[2].status==GP_PLAYER_READY&&c.players[2].frames==2);
     f.malformed=f.bad_kind=0;gp_capture_pump(&c);
     CHECK(c.players[0].status==GP_PLAYER_DISCONNECTED&&c.players[1].status==GP_PLAYER_DISCONNECTED&&c.players[2].frames==4);
+    gp_capture_end(&c);
+    f.two_buttons=true;
+    CHECK(gp_capture_begin(&c,m,selected)==GP_SNAPSHOT_OK);
+    gp_capture_pump(&c);gp_capture_pump(&c);
+    CHECK(c.players[0].button_count==2&&c.players[0].button_codes[1]==305);
+    CHECK(c.players[0].presses[0]==2&&c.players[0].releases[0]==2&&c.players[0].presses[1]==1&&c.players[0].releases[1]==1);
+    c.players[0].presses[0]=UINT32_MAX;c.players[0].button_transitions=UINT32_MAX;
+    gp_capture_pump_ready(&c,1);
+    CHECK(c.players[0].saturated&&c.players[0].presses[0]==UINT32_MAX&&c.players[0].releases[0]==3&&c.players[0].presses[1]==2);
+    CHECK(c.players[1].presses[0]==2&&!c.players[1].saturated);
     gp_capture_end(&c);
     CHECK(f.opens==f.closes);gp_multiplayer_destroy(m);
     puts("Capture: 1.8 million independent frames, short presses, loss/resync, disconnect, saturation and cleanup passed");return 0;

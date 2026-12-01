@@ -1,7 +1,7 @@
 import {stateChanged} from "./input-state";
 import type {CaptureReading} from "./management";
 import type {TestReading} from "./multiplayer-test";
-import {nextCaptureHistory,type CaptureHistory} from "../../../services/web-input/src/capture-history";
+import {nextCaptureHistory,sameButtonEdges,type CaptureHistory} from "../../../services/web-input/src/capture-history";
 
 export const CAPTURE_ACTIVE_MS=200;
 export const CAPTURE_IDLE_MS=800;
@@ -17,8 +17,9 @@ export function updateCapturePoll(previous:CapturePoll,rows:CaptureReading[]):Ca
     const old=previous.readings.find(r=>r.slot===row.slot);
     const before=old?.capture;
     const sameState=old?.state&&row.state?!stateChanged(old.state,row.state):!old?.state&&!row.state;
-    if(!before||before.status!==row.status||before.changedFrames!==row.changedFrames||before.buttonTransitions!==row.buttonTransitions||before.lost!==row.lost||before.saturated!==row.saturated||!sameState||row.status==="lost")activity=true;
-    if(before&&sameState&&before.status===row.status&&before.frames===row.frames&&before.changedFrames===row.changedFrames&&before.buttonTransitions===row.buttonTransitions&&before.lost===row.lost&&before.saturated===row.saturated)return old!;
+    const sameEdges=sameButtonEdges(before?.buttonEdges,row.buttonEdges);
+    if(!before||before.status!==row.status||before.changedFrames!==row.changedFrames||before.buttonTransitions!==row.buttonTransitions||before.lost!==row.lost||before.saturated!==row.saturated||!sameState||!sameEdges||row.status==="lost")activity=true;
+    if(before&&sameState&&sameEdges&&before.status===row.status&&before.frames===row.frames&&before.changedFrames===row.changedFrames&&before.buttonTransitions===row.buttonTransitions&&before.lost===row.lost&&before.saturated===row.saturated)return old!;
     const state=sameState?old?.state:row.state||undefined;
     return {slot:row.slot,state,capture:{...row,state:state||null},error:row.status==="ready"?undefined:row.status==="lost"?"Event loss detected; transition counts may be incomplete.":"Controller changed, disconnected or ambiguous"};
   });

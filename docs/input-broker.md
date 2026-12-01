@@ -298,3 +298,18 @@ share the same strict response validator and reconstruct the allowed
 fields. A response is ignored when the capability screen is closed or
 hidden. No sensor samples are stored in profiles or diagnostic reports.
 Physical support and actual LS2 permissions on TV are not yet verified.
+
+### Per-button edge counters (additive)
+
+Capture player records can include `buttonEdges`, an ordered array of
+`[linuxButtonCode, presses, releases]` for the complete opening button
+schema, including zero counts. The extension applies to window and
+persistent responses, including compact-v1. Counts saturate at uint32;
+loss and disconnection retain counts but do not expose a stale snapshot.
+Only transitions between observed complete frames are counted. No edges
+are reconstructed on resynchronization, and a kernel loss may hide input.
+Older brokers can omit the extension, which is displayed as unavailable,
+not as zero. Once present (or absent), support and schema must remain
+stable throughout a persistent session. Both service and frontend check
+exact schema, bounds, aggregate consistency, monotonic deltas and edge
+direction when no loss or relevant saturation prevents that check.

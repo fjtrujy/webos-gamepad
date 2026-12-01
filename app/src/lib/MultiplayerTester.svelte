@@ -189,6 +189,13 @@
         {#if invalidated.includes(position.slot)}<p>{$t("Temporary mapping invalidated; select again or clear it.")}</p>{/if}
         {#if reading?.capture}
           <p>{$t("Frames")}: {reading.capture.frames} · {$t("Button transitions")}: {reading.capture.buttonTransitions} · {$t("Dropped markers")}: {reading.capture.lost}</p>
+          {#if reading.capture.buttonEdges}
+            <div class="raw" aria-label={$t("Per-button observed edges")}>
+              {#each reading.capture.buttonEdges as edge (edge[0])}
+                <span>{$t("Button")} {edge[0]}: {$t("Presses")} {edge[1]} · {$t("Releases")} {edge[2]}</span>
+              {/each}
+            </div>
+          {:else}<p>{$t("Per-button counts unavailable from this broker.")}</p>{/if}
           {#if reading.capture.lost||reading.capture.saturated}<p>{$t("Event loss detected; transition counts may be incomplete.")}</p>{/if}
         {/if}
       </section>

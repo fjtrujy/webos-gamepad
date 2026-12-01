@@ -9,6 +9,10 @@ typedef struct {
     gp_player_status status;
     gp_snapshot state;
     uint32_t frames, changed_frames, button_transitions, lost;
+    /* Pinned opening button schema, retained even on loss/disconnect. */
+    size_t button_count;
+    uint16_t button_codes[GP_MAX_BUTTONS];
+    uint32_t presses[GP_MAX_BUTTONS], releases[GP_MAX_BUTTONS];
     bool saturated;
 } gp_capture_player;
 typedef struct {

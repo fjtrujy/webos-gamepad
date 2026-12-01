@@ -534,6 +534,31 @@ test("capture history rejects regressions, invalid state changes and terminal re
   expect(await request("capture/stop",{session})).toMatchObject({errorCode:1});
 });
 
+test("capture edge extension is optional but strictly validated across reads",async()=>{
+  const input={event:"event6",bus:3,vendor:1118,product:654,version:272,name:"Controller",unique:"",physical:"usb",sysfs:"/devices/test/input/input6"};
+  const session="0123456789abcdef0123456789abcdef";
+  const row={slot:1,status:"ready",frames:4,changedFrames:2,buttonTransitions:2,lost:0,saturated:false,state:{buttons:[[304,0],[305,0]],axes:[]},buttonEdges:[[304,1,1],[305,0,0]]};
+  let reply:unknown;
+  const {request}=setup(()=>{},(args,done)=>done(null,JSON.stringify(args[0]==="--capture-start"?{returnValue:true,session,encoding:"compact-v1"}:args[0]==="--capture-read-compact"?reply:{returnValue:true})));
+  const start=()=>request("capture/start",{players:[{slot:1,input}]});
+  const read=(r:unknown)=>{reply={returnValue:true,encoding:"compact-v1",players:[r]};return request("capture/read",{session});};
+  for(const buttonEdges of [null,[[304,1,1]],[[304,1,1],[304,0,0]],[[305,0,0],[304,1,1]],[[304,1,1,0],[305,0,0]],[[304,-1,3],[305,0,0]],[[304,2,0],[305,0,0]],[[304,1,2],[305,0,0]]]){
+    await start();expect(await read({...row,buttonEdges})).toMatchObject({errorCode:4});
+    await request("capture/stop",{session});
+  }
+  await start();expect(await read(row)).toMatchObject({returnValue:true,players:[{buttonEdges:row.buttonEdges}]});
+  expect(await read({...row,frames:6,changedFrames:4,buttonTransitions:4,buttonEdges:[[304,1,1],[305,1,1]]})).toMatchObject({returnValue:true});
+  expect(await read({...row,frames:8,changedFrames:6,buttonTransitions:6,buttonEdges:[[304,2,2],[305,0,2]],lost:1})).toMatchObject({errorCode:4});
+  await request("capture/stop",{session});
+  await start();expect(await read(row)).toMatchObject({returnValue:true});
+  const {buttonEdges,...legacy}=row;
+  expect(await read(legacy)).toMatchObject({errorCode:4});
+  await request("capture/stop",{session});
+  await start();expect(await read(legacy)).toMatchObject({returnValue:true});
+  expect(await read(row)).toMatchObject({errorCode:4});
+  await request("capture/stop",{session});
+});
+
 test("auxiliary observation is explicit, selected, bounded and redacted",async()=>{
   const selected={event:"event9",bus:5,vendor:1356,product:3302,version:1,name:"Fixture",unique:"",physical:"",sysfs:"/devices/test/input/input9"};
   const axes=[0,1,2].map(code=>({code,value:code===0?-2147483648:code,minimum:-100,maximum:100,resolution:10,extra:"private"}));

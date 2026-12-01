@@ -200,7 +200,12 @@ export class MockLuna implements LunaTransport {
       if(!session||parameters.session!==session.token)return this.fail("Invalid capture session");
       if(method==="capture/stop"){this.captureSession=undefined;return {returnValue:true} as unknown as T;}
       const n=++session.reads;
-      const players=await Promise.all(session.players.map(async(p)=>({slot:p.slot,status:"ready",frames:4*n,changedFrames:2*n,buttonTransitions:2*n,lost:0,saturated:false,state:await this.request("input/snapshot",p.input)})));
+      const players=await Promise.all(session.players.map(async(p)=>{
+        const state=await this.request<import("./input-state").InputSnapshot>("input/snapshot",p.input);
+        return {slot:p.slot,status:"ready",frames:4*n,changedFrames:2*n,buttonTransitions:2*n,lost:0,saturated:false,
+          state:{...state,buttons:state.buttons.map(b=>({...b,pressed:false}))},
+          buttonEdges:state.buttons.map((b,i)=>[b.code,i===0?n:0,i===0?n:0])};
+      }));
       return {returnValue:true,players} as unknown as T;
     }
     if(method==="input/capture"){
