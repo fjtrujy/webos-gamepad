@@ -71,3 +71,16 @@ is not replaced by this ID.
   workflows; production hardware-writing paths remain gated.
 
 See [PLAN.md](PLAN.md) for milestones and acceptance gates.
+
+Development artifact directories are published only after the staging
+build passes package and checksum verification. Re-running the build for
+the same commit reuses the already verified output. If an older incomplete
+output exists, move it aside explicitly before rebuilding. To verify a
+local or downloaded artifact directory against a known source commit:
+
+```sh
+sh scripts/verify-ci-artifacts.sh path/to/artifacts EXPECTED_FULL_GIT_COMMIT
+```
+
+This checks consistency and integrity, not a cryptographic signature of
+the artifact producer. Do not deploy untrusted downloads.

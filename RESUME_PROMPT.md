@@ -565,3 +565,30 @@ passed 45 macOS and 53 Linux sanitizer tests and immutable IPK verification.
 Portable auxiliary trackers preserve short touch/click edges and motion
 extrema between game ticks, clear pending state on discontinuity and
 return no tracking IDs. Physical TV acceptance still pending.
+
+### 2026-12-01 offline continuation (no TV access)
+
+Origin alpha now includes strict native schema/sequence validation and
+shared persistent-capture validation, per-button observed press/release
+counts, portable game input owner, guarded mapping templates, anonymous
+WGP-SESSION-1 full-schema mappings, drift-free game clock and the
+readiness-driven four-player example. The TV UI has logical slot swaps,
+per-player temporary mapping, foreground battery overview, guided button
+mapping, rest calibration proposals and revalidated redacted diagnostics.
+50 native macOS, 58 Linux ARM64 ASan/UBSan, 133 contract and 47 full mock
+browser tests pass; Svelte has zero errors/warnings (20 legacy hints).
+Hosted CI success was confirmed at 79a9e6a, and local immutable f4324b7
+IPK/SDK/broker verified. Later packaging work stages artifacts and verifies
+the exact checksum manifest before publishing; verify HEAD and actual CI
+status on resume. No target execution, install or release was performed.
+
+When authorized to use the 2018 TV, start with passive read-only inventory
+and actual app/service jail identity; preserve Magic Remote and installed
+upstream app. Check checksum-verified isolated development IPK and
+short-lived passive broker via the documented pilot, confirm real LS2
+access, then individual native inputs and two/four independent players,
+short pulses, disconnect/reconnect, battery/LED metadata and sensor
+capabilities. Measure latency/CPU/RAM during games rather than infer from
+synthetic host timing. Recovery, hardware outputs, persistent startup and
+any driver or permission changes remain separately gated. Do not assume
+2016 TV compatibility without its own inventory.

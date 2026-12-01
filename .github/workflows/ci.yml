@@ -93,6 +93,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
+      - run: sh scripts/test-ci-artifacts.sh
       - run: sh scripts/build-ipk-in-container.sh
       - uses: actions/upload-artifact@v4
         with:

@@ -1370,3 +1370,9 @@ Record progress here after each milestone, including failures and their causes, 
   inventory, skips initial aliases/duplicates, discards changed/unavailable
   observations, and includes only allowlisted LED support and cached
   PlayStation version metadata. No names, addresses, paths or live values.
+
+- [x] Development artifacts are built in a private staging directory,
+  verified against the pinned source commit and exact three-file digest
+  manifest, then published under build/ci/<commit>. Existing verified
+  artifacts are reused; incomplete pre-existing directories are not
+  overwritten. Per-commit build lock and cleanup prevent partial reuse.

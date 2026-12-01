@@ -5,16 +5,34 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 image=$(cat "$root/scripts/webos-image.txt")
 commit=$(git -C "$root" rev-parse HEAD)
 output="$root/build/ci/$commit"
-mkdir -p "$output"
-archive=$(mktemp "${TMPDIR:-/tmp}/webos-gamepad.XXXXXX")
-trap 'rm -f "$archive"' EXIT
+mkdir -p "$root/build/ci"
+lock="$root/build/ci/.lock-$commit"
+mkdir "$lock" || { echo "Build already active (or stale lock): $lock" >&2; exit 1; }
+archive=
+stage=
+cleanup() {
+    [ -z "$archive" ] || rm -f "$archive"
+    [ -z "$stage" ] || rm -rf "$stage"
+    rmdir "$lock"
+}
+trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
+if [ -e "$output" ] || [ -L "$output" ]; then
+    if sh "$root/scripts/verify-ci-artifacts.sh" "$output" "$commit"; then
+        printf 'Reusing verified immutable artifacts: %s\n' "$output"
+        exit 0
+    fi
+    echo "Existing artifacts are incomplete or invalid; move them aside before rebuilding: $output" >&2
+    exit 1
+fi
+stage=$(mktemp -d "$root/build/ci/.stage-$commit.XXXXXX")
+archive=$(mktemp "${TMPDIR:-/tmp}/webos-gamepad.XXXXXX")
 git -C "$root" archive "$commit" > "$archive"
 
 # Build an immutable committed snapshot; no host node_modules or credentials.
 docker run --rm -i --platform linux/arm64 --entrypoint sh \
     -e BUILD_COMMIT="$commit" -e BUILD_IMAGE="$image" \
-    -v "$output:/out" "$image" -c '
+    -v "$stage:/out" "$image" -c '
     set -eu
     mkdir -p /tmp/project
     cd /tmp/project
@@ -61,4 +79,7 @@ docker run --rm -i --platform linux/arm64 --entrypoint sh \
     sha256sum "$ipk" webos-gamepad-native-sdk.tar.gz gamepad-broker > SHA256SUMS
     sha256sum -c SHA256SUMS
     ' < "$archive"
+sh "$root/scripts/verify-ci-artifacts.sh" "$stage" "$commit"
+mv "$stage" "$output"
+stage=
 printf 'Verified IPK and provenance: %s\n' "$output"
