@@ -65,23 +65,13 @@ static gp_snapshot_result open_error(void)
     return GP_SNAPSHOT_IO;
 }
 
-gp_snapshot_result gp_linux_read_state(gp_ioctl_fn control, void *context,
-                                      const gp_device *device, gp_snapshot *state)
+gp_snapshot_result gp_linux_read_input_identity(gp_ioctl_fn control,void *context,const gp_device *device)
 {
-    struct input_id id;
-    unsigned char keys[BYTES_FOR_BITS(KEY_CNT)] = {0};
-    unsigned char axes[BYTES_FOR_BITS(ABS_CNT)] = {0};
-    unsigned char pressed[BYTES_FOR_BITS(KEY_CNT)] = {0};
-    char name[GP_NAME_SIZE + 1] = {0};
-    char unique[GP_ID_SIZE + 1] = {0};
-    char physical[GP_ID_SIZE + 1] = {0};
-    unsigned code;
-    bool gamepad = false, axis_pair;
+    struct input_id id={0};
+    char name[GP_NAME_SIZE+1]={0},unique[GP_ID_SIZE+1]={0},physical[GP_ID_SIZE+1]={0};
     int rc;
-
-    if (!control || !device || !state)
-        return GP_SNAPSHOT_INVALID;
-    memset(state, 0, sizeof(*state));
+    if(!control||!device||!memchr(device->name,0,sizeof device->name)||
+       !memchr(device->unique,0,sizeof device->unique)||!memchr(device->physical,0,sizeof device->physical))return GP_SNAPSHOT_INVALID;
     if (control(context, EVIOCGID, &id) < 0)
         return GP_SNAPSHOT_GONE;
     if (id.bustype != device->bus || id.vendor != device->vendor ||
@@ -105,6 +95,19 @@ gp_snapshot_result gp_linux_read_state(gp_ioctl_fn control, void *context,
     if (strcmp(physical, device->physical) != 0)
         return GP_SNAPSHOT_GONE;
 
+    return GP_SNAPSHOT_OK;
+}
+
+gp_snapshot_result gp_linux_read_state(gp_ioctl_fn control,void *context,const gp_device *device,gp_snapshot *state)
+{
+    unsigned char keys[BYTES_FOR_BITS(KEY_CNT)]={0},axes[BYTES_FOR_BITS(ABS_CNT)]={0},pressed[BYTES_FOR_BITS(KEY_CNT)]={0};
+    unsigned code;
+    bool gamepad=false,axis_pair;
+    gp_snapshot_result rc;
+    if(!control||!device||!state)return GP_SNAPSHOT_INVALID;
+    memset(state,0,sizeof *state);
+    rc=gp_linux_read_input_identity(control,context,device);
+    if(rc!=GP_SNAPSHOT_OK)return rc;
     if (control(context, EVIOCGBIT(EV_KEY, sizeof(keys)), keys) < 0 ||
         control(context, EVIOCGBIT(EV_ABS, sizeof(axes)), axes) < 0)
         return GP_SNAPSHOT_IO;

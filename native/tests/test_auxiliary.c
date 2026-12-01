@@ -1,6 +1,7 @@
 #define _DARWIN_C_SOURCE
 #define _XOPEN_SOURCE 700
 #include "gamepad/capabilities.h"
+#include "auxiliary_internal.h"
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -36,7 +37,7 @@ static void remove_child(unsigned id){
 int main(void){
     const uint64_t mt=(UINT64_C(1)<<47)|(UINT64_C(1)<<53)|(UINT64_C(1)<<54)|(UINT64_C(1)<<57);
     gp_device d={.bus=5,.vendor=0x054c,.product=0x05c4,.version=0x8001,.name="Wireless Controller",.sysfs="/devices/0005:054C:05C4.0002/input/input8"};
-    gp_auxiliary_capabilities a;gp_capabilities c;char s[512],target[512],json[2048];FILE *out;
+    gp_auxiliary_capabilities a;gp_auxiliary_selection selection;gp_capabilities c;char s[512],target[512],json[2048];FILE *out;
     CHECK(mkdtemp(root));dir("/devices");dir(parent);dir("/devices/0005:054C:05C4.0002/input");
     dir("/bus");dir("/bus/hid");dir("/bus/hid/drivers");dir("/bus/hid/drivers/playstation");dir("/bus/hid/drivers/sony");
     link_to("/devices/0005:054C:05C4.0002/driver","/bus/hid/drivers/playstation");
@@ -47,6 +48,26 @@ int main(void){
     CHECK(gp_read_capabilities(root,&d,&c)==GP_SNAPSHOT_OK&&c.auxiliary.touchpad);
     out=tmpfile();CHECK(out&&gp_capabilities_json(out,&c));rewind(out);CHECK(fgets(json,sizeof json,out));fclose(out);
     CHECK(strstr(json,"\"auxiliary\":{\"accelerometer\":true,\"gyroscope\":true,\"touchpad\":\"separate\"}"));
+    dir("/class");dir("/class/input");
+    child(s,9,"/event19");dir(s);link_to("/class/input/event19",s);
+    child(target,9,"");child(s,9,"/event19/device");link_to(s,target);
+    attr(9,"/uniq","\n");attr(9,"/phys","\n");
+    child(s,10,"/event20");dir(s);link_to("/class/input/event20",s);
+    child(target,10,"");child(s,10,"/event20/device");link_to(s,target);
+    attr(10,"/uniq","\n");attr(10,"/phys","\n");
+    CHECK(gp_find_auxiliary(root,&d,&a,&selection)==GP_SNAPSHOT_OK&&selection.motion_found&&selection.touch_found);
+    CHECK(!strcmp(selection.motion.event,"event19")&&!strcmp(selection.touch.event,"event20"));
+    strcpy(d.unique,"02:00:00:00:00:01");CHECK(gp_find_auxiliary(root,&d,&a,&selection)==GP_SNAPSHOT_OK&&!selection.motion_found&&!selection.touch_found);d.unique[0]=0;
+    child(s,9,"/event21");dir(s);
+    CHECK(gp_find_auxiliary(root,&d,&a,&selection)==GP_SNAPSHOT_OK&&!selection.motion_found&&selection.touch_found);
+    rd(s);
+    rm("/class/input/event19");child(s,10,"/event20");link_to("/class/input/event19",s);
+    CHECK(gp_find_auxiliary(root,&d,&a,&selection)==GP_SNAPSHOT_OK&&!selection.motion_found&&selection.touch_found);
+    rm("/class/input/event19");rm("/class/input/event20");
+    child(s,9,"/event19/device");rm(s);child(s,9,"/event19");rd(s);
+    child(s,10,"/event20/device");rm(s);child(s,10,"/event20");rd(s);
+    child(s,9,"/uniq");rm(s);child(s,9,"/phys");rm(s);child(s,10,"/uniq");rm(s);child(s,10,"/phys");rm(s);
+    rd("/class/input");rd("/class");
     axes(9,7);CHECK(gp_read_auxiliary(root,&d,&a)==GP_SNAPSHOT_OK&&a.accelerometer&&!a.gyroscope&&a.touchpad);
     attr(9,"/capabilities/abs","zz\n");CHECK(gp_read_auxiliary(root,&d,&a)==GP_SNAPSHOT_OK&&!a.accelerometer&&!a.gyroscope&&a.touchpad);
     axes(9,63);attr(9,"/id/version","0001\n");CHECK(gp_read_auxiliary(root,&d,&a)==GP_SNAPSHOT_OK&&!a.accelerometer&&!a.gyroscope&&a.touchpad);

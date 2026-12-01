@@ -365,3 +365,23 @@ Resync requires unchanged capabilities, and never reconstructs events
 from a gap. On device removal discard the stream. The portable decoder
 has no OS/device access or IPC. SDK smoke links the new entry points;
 200000 synthetic touch frames and 1031 injected loss boundaries tested.
+
+### Read-only Linux auxiliary snapshots
+
+The installed `gamepad/linux_auxiliary.h` offers explicit
+`gp_linux_motion_snapshot` and `gp_linux_touch_snapshot` for a selected
+primary gamepad. These resolve only separate modern hid-playstation
+siblings, require a unique event child and canonical input class links,
+match primary unique identity and sibling ioctl identity, and pin the
+node and sysfs inode. Revalidate discovery, primary inventory and inode
+before returning. No externally supplied sibling path, integrated legacy
+touchpad access, generic pointer input, hardware writes or IPC.
+The motion reader queries complete accelerometer/gyro groups with
+EVIOCGABS range/resolution. Values are sequential observations, not an
+atomic six-axis frame. The touch reader uses EVIOCGMTSLOTS and BTN_LEFT;
+it accepts at most two contacts, validates tracking IDs and coordinates,
+and requires two identical consecutive observations. Rapid movement may
+return an error rather than inconsistent coordinates. Injected ioctl and
+synthetic sysfs tests cover wrong identity/properties, alias event nodes,
+partial axes, unsupported slots, unstable/invalid touch data and errors.
+No physical auxiliary device has been opened on the TV.

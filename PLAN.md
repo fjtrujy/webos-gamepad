@@ -1215,3 +1215,9 @@ Record progress here after each milestone, including failures and their causes, 
   committed frames, loss/rebaseline and invalid range/slot/ID checks.
   200000 synthetic touch frames; SDK consumer smoke. Next scoped Linux
   read-only auxiliary snapshot adapter and injected ioctl tests.
+
+- [x] Scoped Linux auxiliary SDK snapshots: uniquely owned separate event
+  child, canonical links and pinned instance; exact ioctl identity and
+  property/capability guards. Motion axis metadata and bounded double MT
+  snapshot. Tests inject read-only ioctls; no TV/IPC access. Next bounded
+  streaming reader using the portable auxiliary decoders.

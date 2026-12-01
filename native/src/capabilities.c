@@ -1,6 +1,7 @@
 #define _DARWIN_C_SOURCE
 #define _XOPEN_SOURCE 700
 #include "gamepad/capabilities.h"
+#include "auxiliary_internal.h"
 #include "gamepad/ds3_leds.h"
 #include <dirent.h>
 #include <errno.h>
@@ -48,7 +49,7 @@ static bool owned_child(const char *resolved, const char *parent, const char *ki
         component(resolved + n + k + 2);
 }
 
-static bool attribute(const char *dir, const char *name, char *out, size_t size)
+static bool read_attribute(const char *dir, const char *name, char *out, size_t size,bool empty)
 {
     char path[PATH_MAX], resolved[PATH_MAX];
     FILE *file;
@@ -58,15 +59,17 @@ static bool attribute(const char *dir, const char *name, char *out, size_t size)
     file = fopen(path, "r");
     if (!file) return false;
     n = fread(out, 1, size - 1, file);
-    if (ferror(file) || fgetc(file) != EOF || !n || memchr(out, 0, n)) {
+    if (ferror(file) || fgetc(file) != EOF || (!empty&&!n) || memchr(out, 0, n)) {
         fclose(file);
         return false;
     }
     fclose(file);
-    if (out[n - 1] == '\n') --n;
+    if (n&&out[n - 1] == '\n') --n;
     out[n] = 0;
-    return n > 0;
+    return empty||n>0;
 }
+static bool attribute(const char *dir,const char *name,char *out,size_t size)
+{return read_attribute(dir,name,out,size,false);}
 
 static int number(const char *text, int max)
 {
@@ -441,20 +444,59 @@ static bool input_dir_name(const char *name)
     for(p=name+5;*p;p++)if(*p<'0'||*p>'9')return false;
     return true;
 }
-gp_snapshot_result gp_read_auxiliary(const char *root,const gp_device *d,gp_auxiliary_capabilities *out)
+/* Resolve exactly one event child of the verified auxiliary input
+ * directory. Never accept a class alias into a different HID parent. */
+static bool aux_event_name(const char *s)
+{
+    const char *p;
+    if(strncmp(s,"event",5)||!s[5]||strlen(s)>=GP_HANDLER_SIZE)return false;
+    for(p=s+5;*p;p++)if(*p<'0'||*p>'9')return false;
+    return true;
+}
+static bool auxiliary_selection(const char *root,const char *child,const gp_device *primary,const char *name,gp_device *out)
+{
+    gp_device d={0};DIR *entries;struct dirent *entry;struct stat before,event;
+    char path[PATH_MAX],resolved[PATH_MAX],expected[PATH_MAX];
+    unsigned count=0,scanned=0;bool ok=true;
+    if(strlen(name)>=sizeof d.name||strlen(child+strlen(root))>=sizeof d.sysfs||
+       lstat(child,&before)||!same_directory(child,&before))return false;
+    d.bus=primary->bus;d.vendor=primary->vendor;d.product=primary->product;d.version=primary->version;
+    strcpy(d.name,name);strcpy(d.sysfs,child+strlen(root));
+    if(!read_attribute(child,"uniq",d.unique,sizeof d.unique,true)||strcmp(d.unique,primary->unique)||
+       !read_attribute(child,"phys",d.physical,sizeof d.physical,true))return false;
+    entries=opendir(child);if(!entries)return false;
+    for(;;){
+        errno=0;entry=readdir(entries);
+        if(!entry){if(errno)ok=false;break;}
+        if(++scanned>64){ok=false;break;}
+        if(!aux_event_name(entry->d_name))continue;
+        if(++count!=1){ok=false;break;}
+        if(snprintf(expected,sizeof expected,"%s/%s",child,entry->d_name)>=(int)sizeof expected||
+           lstat(expected,&event)||!same_directory(expected,&event)||
+           snprintf(path,sizeof path,"%s/class/input/%s",root,entry->d_name)>=(int)sizeof path||
+           !realpath(path,resolved)||strcmp(resolved,expected)||
+           snprintf(path,sizeof path,"%s/class/input/%s/device",root,entry->d_name)>=(int)sizeof path||
+           !realpath(path,resolved)||strcmp(resolved,child)){ok=false;break;}
+        strcpy(d.event,entry->d_name);
+    }
+    closedir(entries);
+    if(!ok||count!=1||!strcmp(d.event,primary->event)||!same_directory(child,&before))return false;
+    *out=d;return true;
+}
+gp_snapshot_result gp_find_auxiliary(const char *root,const gp_device *d,gp_auxiliary_capabilities *out,gp_auxiliary_selection *selected)
 {
     char canonical[PATH_MAX],parent[PATH_MAX],base[32],input[PATH_MAX],dir[PATH_MAX],child[PATH_MAX];
     char name[GP_NAME_SIZE+32],motion[GP_NAME_SIZE+32],touch[GP_NAME_SIZE+32];
     struct stat p_before,i_before,dir_before,c_before;
-    gp_auxiliary_capabilities result={0};
+    gp_auxiliary_capabilities result={0};gp_auxiliary_selection selection={0};
     gp_snapshot_result rc;
     DIR *entries=NULL;struct dirent *entry;
     unsigned scanned=0,motion_count=0,touch_count=0;
     bool legacy=false,ok=true;
     uint64_t axes,props;
     if(!out)return GP_SNAPSHOT_INVALID;
-    *out=result;
-    if(!d||!memchr(d->name,0,sizeof d->name)||!d->name[0]||
+    *out=result;if(selected)*selected=selection;
+    if(!d||!memchr(d->unique,0,sizeof d->unique)||!memchr(d->name,0,sizeof d->name)||!d->name[0]||
        (d->product!=0x05c4&&d->product!=0x09cc&&d->product!=0x0ce6&&d->product!=0x0df2))return GP_SNAPSHOT_UNSUPPORTED;
     rc=sony_parent(root,d,"playstation",canonical,parent,base);
     if(rc==GP_SNAPSHOT_UNSUPPORTED&&(d->product==0x05c4||d->product==0x09cc)){
@@ -492,22 +534,28 @@ gp_snapshot_result gp_read_auxiliary(const char *root,const gp_device *d,gp_auxi
                    input_bitmap(child,"capabilities/abs",&axes)&&same_directory(child,&c_before)){
                     result.accelerometer=(axes&7)==7;
                     result.gyroscope=(axes&56)==56;
+                    if(selected&&(result.accelerometer||result.gyroscope))selection.motion_found=auxiliary_selection(canonical,child,d,name,&selection.motion);
                 }
             }else{
                 ++touch_count;
                 if(input_bitmap(child,"properties",&props)&&(props&(UINT64_C(1)<<2))&&
                    input_bitmap(child,"capabilities/abs",&axes)&&
-                   (axes&GP_ABS_TOUCH_MASK)==GP_ABS_TOUCH_MASK&&same_directory(child,&c_before))
+                   (axes&GP_ABS_TOUCH_MASK)==GP_ABS_TOUCH_MASK&&same_directory(child,&c_before)){
                     result.touchpad=true;
+                    if(selected)selection.touch_found=auxiliary_selection(canonical,child,d,name,&selection.touch);
+                }
             }
         }
         closedir(entries);
         if(!ok||!same_directory(dir,&dir_before))return GP_SNAPSHOT_IO;
-        if(motion_count!=1)result.accelerometer=result.gyroscope=false;
-        if(touch_count!=1)result.touchpad=false;
+        if(motion_count!=1){result.accelerometer=result.gyroscope=false;selection.motion_found=false;}
+        if(touch_count!=1){result.touchpad=false;selection.touch_found=false;}
     }
     if(!same_directory(parent,&p_before)||!same_directory(input,&i_before)||
        sony_parent(root,d,legacy?"sony":"playstation",canonical,parent,base)!=GP_SNAPSHOT_OK)return GP_SNAPSHOT_GONE;
     if(!result.accelerometer&&!result.gyroscope&&!result.touchpad)return GP_SNAPSHOT_UNSUPPORTED;
-    *out=result;return GP_SNAPSHOT_OK;
+    *out=result;if(selected)*selected=selection;return GP_SNAPSHOT_OK;
 }
+
+gp_snapshot_result gp_read_auxiliary(const char *root,const gp_device *d,gp_auxiliary_capabilities *out)
+{return gp_find_auxiliary(root,d,out,NULL);}

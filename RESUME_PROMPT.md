@@ -513,3 +513,9 @@ Portable auxiliary decoder: gamepad/auxiliary_stream.h motion (complete
 XYZ/RX-RY-RZ groups, raw range/resolution) and MT type B (1/2 slots,
 tracking IDs, known coordinates, click), SYN_REPORT commit and loss
 resync. No hardware I/O or IPC. Next verified Linux read-only adapter.
+
+Linux auxiliary snapshots: gamepad/linux_auxiliary.h resolves modern
+PlayStation siblings internally; gp_linux_motion_snapshot and
+gp_linux_touch_snapshot pin and revalidate identity. Read-only ioctls,
+sequential motion values, touch double-read agreement. No IPC or TV.
+Next persistent native auxiliary event reader and simulated diagnostics.
