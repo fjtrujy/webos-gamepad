@@ -1335,3 +1335,9 @@ Record progress here after each milestone, including failures and their causes, 
   override without silently falling back to stored assignments.
   Contract and browser tests include addressless USB export/import,
   slot isolation and visibility invalidation.
+
+- [x] Foreground battery overview: up to four independent read-only
+  samples, saved-slot priority, sequential operations, final inventory
+  verification, low/critical indicators, expiry and explicit pause.
+  No background polling beyond the visible modal; EN/ES and contract/
+  browser tests for removal, ambiguity, limits and hidden state.

@@ -538,6 +538,27 @@ test("four-player temporary anonymous mappings are isolated and discarded on sus
   await expect(p1.getByText(/Temporary mapping invalidated/)).toHaveCount(0);
 });
 
+test("battery overview displays independent readings and clears them on pause and device removal",async({page})=>{
+  await page.goto("/?scenario=four");
+  await page.getByRole("button",{name:"Controller battery overview"}).click();
+  const screen=page.getByRole("region",{name:"Controller battery overview"});
+  await expect(screen.getByText("84%",{exact:true})).toHaveCount(4);
+  await screen.getByRole("button",{name:"Pause automatic battery refresh"}).click();
+  await expect(screen.getByText("84%",{exact:true})).toHaveCount(0);
+  await screen.getByRole("button",{name:"Refresh",exact:true}).click();
+  await expect(screen.getByText("84%",{exact:true})).toHaveCount(4);
+  await page.evaluate(()=>{Object.defineProperty(document,"hidden",{configurable:true,get:()=>true});document.dispatchEvent(new Event("visibilitychange"));});
+  await expect(screen.getByText("84%",{exact:true})).toHaveCount(0);
+  await page.goto("/?scenario=battery-monitor");
+  await page.getByRole("button",{name:"Controller battery overview"}).click();
+  await expect(screen).toContainText("Low battery");
+  await screen.getByRole("button",{name:"Refresh",exact:true}).click();
+  await expect(screen).toContainText("Critical battery");
+  await screen.getByRole("button",{name:"Refresh",exact:true}).click();
+  await expect(screen).toContainText("Controller changed, disconnected or ambiguous");
+  await expect(screen.getByText("8%",{exact:true})).toHaveCount(0);
+});
+
 test("reconnect policy is explicitly enabled, bounded and cancellable in simulation",async({page})=>{
   await page.goto("/?scenario=four");
   await page.getByRole("button",{name:"Simulate reconnect policy"}).click();

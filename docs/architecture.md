@@ -110,6 +110,13 @@ and complete schema, and invalidated by loss, changed inventory,
 read failure or visibility suspension. An invalidated override does not
 silently fall back to a stored mapping until explicitly cleared.
 
+The foreground battery overview reads at most four unambiguous native
+controllers, prioritizing saved player reservations. Operations are
+serialized and identity-checked before/after each sample, then checked
+against final inventory before publication. Readings expire separately
+after 30 seconds; pause, suspension, removal and read errors never expose
+old percentages. No background service or system notification is added.
+
 ## Native service and package
 
 - `native/` provides a portable C99 core and CMake/CTest fixtures; the helper

@@ -2,6 +2,7 @@ import {test,expect} from "@playwright/test";
 import {readFreshCapabilities,currentCapabilities,batteryBand,CAPABILITY_MAX_AGE_MS} from "../app/src/lib/capability-monitor";
 import type {Capabilities} from "../app/src/lib/capabilities";
 import type {NativeInput} from "../app/src/lib/management";
+import {readBatteryOverview,expireBatteryOverview} from "../app/src/lib/battery-overview";
 const input:NativeInput={bus:3,vendor:0x054c,product:0x0268,version:1,name:"Fixture",unique:"",physical:"usb",sysfs:"/devices/fixture/input/input6",event:"event6",joystick:"js0"};
 const caps:Capabilities={batteryPresent:true,capacity:67,charge:"charging",ledCount:4,rumble:"unknown",effectSlots:null,writeEnabled:false};
 test("read-only capability monitor samples exact identity before and after, then expires",async()=>{
@@ -35,4 +36,31 @@ test("battery thresholds distinguish unknown, critical, low and normal without f
   for(const [capacity,band] of [[null,"unknown"],[0,"critical"],[10,"critical"],[11,"low"],[20,"low"],[21,"normal"],[100,"normal"]] as const)
     expect(batteryBand({...caps,capacity})).toBe(band);
   expect(batteryBand({...caps,batteryPresent:false,capacity:null,charge:"unknown"})).toBe("unknown");
+});
+
+test("battery overview bounds and serializes reads, prioritizes reservations, expires independently",async()=>{
+  const inputs=Array.from({length:6},(_,i)=>({...input,event:`event${i}`,sysfs:`/devices/pad${i}/input/input${i}`,unique:`02:00:00:00:00:0${i+1}`}));
+  let busy=false,now=100,reads:string[]=[];
+  const result=await readBatteryOverview({listNativeInputs:async()=>inputs,readCapabilities:async d=>{
+    expect(busy).toBe(false);busy=true;reads.push(d.event);await Promise.resolve();busy=false;now+=100;
+    return {...caps,capacity:Number(d.event.slice(5))*10};
+  }},{version:1,entries:[{address:inputs[5].unique,slot:1}]},()=>true,()=>now);
+  expect(result?.rows.length).toBe(4);expect(result?.omitted).toBe(2);expect(reads[0]).toBe("event5");
+  expect(result?.rows[0]).toMatchObject({player:1,reading:{state:"fresh",caps:{capacity:50},sampledAt:100}});
+  expect(expireBatteryOverview(result!,100+CAPABILITY_MAX_AGE_MS).rows.map(r=>r.reading.state)).toEqual(["stale","fresh","fresh","fresh"]);
+});
+
+test("battery overview rejects ambiguous interfaces, late reuse and cancelled publication",async()=>{
+  const other={...input,event:"event7",sysfs:"/devices/other/input/input7"};
+  let active=true,reads=0,devices=[input,other];
+  const io={listNativeInputs:async()=>devices,readCapabilities:async(d:NativeInput)=>{
+    reads++;if(d.event===other.event)devices=[{...input,sysfs:"/devices/reused/input/input6"},other];return caps;
+  }};
+  const profiles={version:1 as const,entries:[]};
+  const result=await readBatteryOverview(io,profiles,()=>active,()=>0);
+  expect(result?.rows.map(r=>r.reading.state)).toEqual(["changed","fresh"]);expect(reads).toBe(2);
+  devices=[input,{...other,event:input.event}];reads=0;
+  expect(await readBatteryOverview(io,profiles,()=>active,()=>0)).toEqual({rows:[],omitted:2});expect(reads).toBe(0);
+  devices=[input,other];
+  expect(await readBatteryOverview({...io,readCapabilities:async()=>{active=false;return caps;}},profiles,()=>active,()=>0)).toBeUndefined();
 });

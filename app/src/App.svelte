@@ -13,6 +13,7 @@
   import MultiplayerTester from "./lib/MultiplayerTester.svelte";
   import ConfigurationBackup from "./lib/ConfigurationBackup.svelte";
   import DiagnosticReport from "./lib/DiagnosticReport.svelte";
+  import BatteryOverview from "./lib/BatteryOverview.svelte";
   import {language,t,loadLanguage,saveLanguage} from "./lib/localization";
   import { emptyProfiles, loadProfiles, replaceProfiles, resetInvalidProfiles, playerSlot, profileAddress, type Profiles } from "./lib/profiles";
   import { onMount, tick } from "svelte";
@@ -193,6 +194,7 @@
   <div class="bottom">
     <button class="focusable" on:click={() => openModal(NativeInventory)}>{$t("Native input inventory")}</button>
     <button class="focusable" on:click={() => openModal(MultiplayerTester,{profiles})}>{$t("Four-player tester")}</button>
+    <button class="focusable" on:click={() => openModal(BatteryOverview,{profiles})}>{$t("Controller battery overview")}</button>
     <button class="focusable" on:click={() => openModal(ConfigurationBackup,{restored:reloadProfiles})}>{$t("Configuration backup")}</button>
     <button class="focusable" on:click={() => openModal(DiagnosticReport)}>{$t("Diagnostic report")}</button>
     {#if isMock}<button class="focusable" on:click={reconnectDemo}>Simulate reconnect policy</button>{/if}
