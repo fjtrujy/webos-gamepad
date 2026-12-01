@@ -6,7 +6,7 @@
 typedef struct {
     unsigned primary_opens,primary_closes,aux_opens,aux_closes;
     unsigned fail_primary,fail_aux,lose_aux,bad_aux,fail_after_frame,bad_open;
-    unsigned stale_primary,stale_during_open;
+    unsigned stale_primary,stale_during_open,bad_schema,bad_initial;
     unsigned sequence[GP_PLAYER_AUX_COUNT],count,losses,disconnects;
 } fixture;
 typedef struct { unsigned index; bool lost; gp_auxiliary_sample sample; } reader;
@@ -46,6 +46,7 @@ static gp_snapshot_result aux_open(void *ctx,const gp_device *d,gp_auxiliary_kin
         r->sample.state.touch.contacts[0].tracking_id=-1;
     }
     f->aux_opens++;*out=r;
+    if(r->index==f->bad_initial)r->sample.state.motion.mask=1;
     if(r->index==f->stale_during_open)f->stale_primary=(unsigned)atoi(d->event+5);
     if(r->index==f->bad_open)return GP_SNAPSHOT_PERMISSION;
     return GP_SNAPSHOT_OK;
@@ -61,6 +62,12 @@ static gp_snapshot_result aux_pump(void *ctx,void *p,gp_auxiliary_frame_fn cb,vo
     if(r->index==f->fail_aux)return GP_SNAPSHOT_GONE;
     if(r->index==f->lose_aux){r->lost=true;cb(user,GP_EVENT_LOST,NULL);return GP_SNAPSHOT_OK;}
     if(r->index==f->bad_aux){cb(user,GP_EVENT_FRAME,NULL);return GP_SNAPSHOT_OK;}
+    if(r->index==f->bad_schema){
+        gp_auxiliary_sample invalid=r->sample;
+        if(invalid.kind==GP_AUX_MOTION)invalid.state.motion.axes[0].resolution++;
+        else invalid.state.touch.xmax++;
+        cb(user,GP_EVENT_FRAME,&invalid);cb(user,GP_EVENT_FRAME,&r->sample);return GP_SNAPSHOT_OK;
+    }
     if(r->sample.kind==GP_AUX_MOTION)r->sample.state.motion.axes[0].value++;
     else r->sample.state.touch.clicked=!r->sample.state.touch.clicked;
     cb(user,r->lost?GP_EVENT_RESYNC_REQUIRED:GP_EVENT_FRAME,&r->sample);r->lost=false;
@@ -143,6 +150,16 @@ int main(void)
     gp_multiplayer_aux_disable(m,2,GP_AUX_MOTION);CHECK(gp_multiplayer_aux_status(m,2,GP_AUX_MOTION)==GP_PLAYER_EMPTY);
     CHECK(gp_multiplayer_reconcile(m,d,3,NULL,NULL));
     CHECK(gp_multiplayer_aux_status(m,3,GP_AUX_TOUCH)==GP_PLAYER_DISCONNECTED);
+    gp_multiplayer_suspend(m,NULL,NULL);
+    CHECK(f.primary_opens==f.primary_closes&&f.aux_opens==f.aux_closes);
+    CHECK(gp_multiplayer_assign(m,0,&d[0])==GP_SNAPSHOT_OK);
+    f.bad_initial=102;CHECK(gp_multiplayer_aux_enable(m,0,GP_AUX_MOTION)==GP_SNAPSHOT_IO);
+    CHECK(gp_multiplayer_aux_status(m,0,GP_AUX_MOTION)==GP_PLAYER_EMPTY);
+    f.bad_initial=0;CHECK(gp_multiplayer_aux_enable(m,0,GP_AUX_MOTION)==GP_SNAPSHOT_OK);
+    CHECK(gp_multiplayer_aux_enable(m,0,GP_AUX_TOUCH)==GP_SNAPSHOT_OK);
+    f.bad_schema=102;f.count=0;gp_multiplayer_aux_pump(m,notify,&f);
+    CHECK(f.count==1&&f.sequence[0]==1&&gp_multiplayer_aux_status(m,0,GP_AUX_MOTION)==GP_PLAYER_DISCONNECTED);
+    CHECK(gp_multiplayer_status(m,0)==GP_PLAYER_READY&&gp_multiplayer_aux_status(m,0,GP_AUX_TOUCH)==GP_PLAYER_READY);
     gp_multiplayer_suspend(m,NULL,NULL);
     CHECK(f.primary_opens==f.primary_closes&&f.aux_opens==f.aux_closes);
     gp_multiplayer_destroy(m);

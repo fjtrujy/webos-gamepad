@@ -5,7 +5,7 @@
 #include <string.h>
 #define CHECK(x) do { if(!(x)){fprintf(stderr,"%d: %s\n",__LINE__,#x);exit(1);} }while(0)
 typedef struct {gp_snapshot state;unsigned index;bool lost;} reader;
-typedef struct {unsigned opens,closes,live;unsigned fail,loss,disconnect;} fixture;
+typedef struct {unsigned opens,closes,live;unsigned fail,loss,disconnect,malformed,bad_initial,bad_kind;} fixture;
 static gp_snapshot_result open_reader(void *context,const gp_device *d,void **out)
 {
     fixture *f=context;reader *r;
@@ -13,6 +13,7 @@ static gp_snapshot_result open_reader(void *context,const gp_device *d,void **ou
     if(index==f->fail)return GP_SNAPSHOT_PERMISSION;
     r=calloc(1,sizeof *r);CHECK(r);r->index=index;
     CHECK(gp_snapshot_add_button(&r->state,304,false));CHECK(gp_snapshot_add_axis(&r->state,0,0,-32768,32767,0));
+    if(index==f->bad_initial)r->state.axis_count=GP_MAX_AXES+1;
     ++f->opens;++f->live;*out=r;return GP_SNAPSHOT_OK;
 }
 static void close_reader(void *context,void *ptr){fixture *f=context;++f->closes;--f->live;free(ptr);}
@@ -22,6 +23,13 @@ static gp_snapshot_result pump(void *ctx,void *ptr,gp_frame_fn cb,void *user)
 {
     fixture *f=ctx;reader *r=ptr;
     if(f->disconnect==r->index)return GP_SNAPSHOT_GONE;
+    if(f->malformed==r->index){
+        gp_snapshot invalid=r->state;invalid.axis_count=GP_MAX_AXES+1;
+        cb(user,GP_EVENT_FRAME,&invalid);cb(user,GP_EVENT_FRAME,&r->state);return GP_SNAPSHOT_OK;
+    }
+    if(f->bad_kind==r->index){
+        cb(user,GP_EVENT_RESYNC_REQUIRED,&r->state);cb(user,GP_EVENT_FRAME,&r->state);return GP_SNAPSHOT_OK;
+    }
     if(f->loss==r->index){r->lost=true;cb(user,GP_EVENT_LOST,NULL);return GP_SNAPSHOT_OK;}
     if(r->lost){r->lost=false;cb(user,GP_EVENT_RESYNC_REQUIRED,&r->state);}
     r->state.buttons[0].pressed=true;cb(user,GP_EVENT_FRAME,&r->state);
@@ -44,6 +52,7 @@ int main(void)
     CHECK(m);
     for(i=0;i<4;i++){devices[i]=device(i+1);selected[i]=&devices[i];}
     f.fail=3;CHECK(gp_capture_begin(&c,m,selected)==GP_SNAPSHOT_PERMISSION);CHECK(!c.manager&&!f.live);
+    f.fail=0;f.bad_initial=3;CHECK(gp_capture_begin(&c,m,selected)==GP_SNAPSHOT_IO);CHECK(!c.manager&&!f.live);f.bad_initial=0;
     f.fail=0;selected[3]=selected[0];CHECK(gp_capture_begin(&c,m,selected)==GP_SNAPSHOT_INVALID);CHECK(!c.manager&&!f.live);
     for(players=2;players<=4;players++){
         for(i=0;i<4;i++)selected[i]=i<players?&devices[i]:NULL;
@@ -88,6 +97,16 @@ int main(void)
      CHECK(gp_capture_session_begin(&session,m,selected,token,13000)==GP_SNAPSHOT_OK);
      CHECK(!gp_capture_session_tick(&session,12999)&&!f.live);
      fclose(out);}
+    /* No malformed frame may enter the persistent counter path or be
+     * followed by a fabricated recovery; another slot remains usable. */
+    CHECK(gp_capture_begin(&c,m,selected)==GP_SNAPSHOT_OK);
+    f.malformed=1;f.bad_kind=2;gp_capture_pump(&c);
+    CHECK(c.players[0].status==GP_PLAYER_DISCONNECTED&&!c.players[0].frames&&!c.players[0].state.button_count);
+    CHECK(c.players[1].status==GP_PLAYER_DISCONNECTED&&!c.players[1].frames&&!c.players[1].state.button_count);
+    CHECK(c.players[2].status==GP_PLAYER_READY&&c.players[2].frames==2);
+    f.malformed=f.bad_kind=0;gp_capture_pump(&c);
+    CHECK(c.players[0].status==GP_PLAYER_DISCONNECTED&&c.players[1].status==GP_PLAYER_DISCONNECTED&&c.players[2].frames==4);
+    gp_capture_end(&c);
     CHECK(f.opens==f.closes);gp_multiplayer_destroy(m);
     puts("Capture: 1.8 million independent frames, short presses, loss/resync, disconnect, saturation and cleanup passed");return 0;
 }

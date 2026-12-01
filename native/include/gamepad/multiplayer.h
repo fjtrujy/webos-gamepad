@@ -28,7 +28,10 @@ bool gp_multiplayer_reconcile(gp_multiplayer *manager,
 /* Closes every reader, invalidates state, retains selections. */
 void gp_multiplayer_suspend(gp_multiplayer *manager, gp_player_frame_fn callback, void *context);
 /* Pumps each assigned reader once, starting from a rotating player.
- * Loss/disconnect notifications have a NULL snapshot. */
+ * Loss/disconnect notifications have a NULL snapshot. The opening
+ * capability schema is pinned until reassignment; malformed callbacks
+ * or incompatible schemas disconnect only that player. Discard frames
+ * from the current consumer batch after a disconnect notification. */
 void gp_multiplayer_pump(gp_multiplayer *manager, gp_player_frame_fn callback, void *context);
 /* Low four bits select ready readers; preserve round-robin fairness. */
 void gp_multiplayer_pump_ready(gp_multiplayer *,unsigned mask,gp_player_frame_fn,void *);
@@ -56,7 +59,8 @@ bool gp_multiplayer_aux_snapshot(const gp_multiplayer *,unsigned,gp_auxiliary_ki
 /* Bit 2*player + kind-1 selects a channel. Pump ready channels and all
  * enabled channels periodically (at least every 250ms). Callbacks are
  * non-reentrant and carry NULL on loss/disconnect, including a failed
- * pump after earlier callbacks. The caller pumps primary readers first. */
+ * pump after earlier callbacks. Invalid samples or changed sensor schemas
+ * disconnect just that channel. The caller pumps primary readers first. */
 void gp_multiplayer_aux_pump_ready(gp_multiplayer *,unsigned mask,gp_player_aux_frame_fn,void *);
 void gp_multiplayer_aux_pump(gp_multiplayer *,gp_player_aux_frame_fn,void *);
 

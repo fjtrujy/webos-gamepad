@@ -1286,3 +1286,12 @@ Record progress here after each milestone, including failures and their causes, 
   touch/click edges and motion samples verified. macOS and Linux ARM64
   measurements show lower idle work/dispatch latency but increased CPU
   under staggered loads; no TV performance claims or timing thresholds.
+
+- [x] Pin validated primary and auxiliary opening schemas in the
+  multiplayer owner. Reject malformed initial snapshots, invalid
+  callback order and capability changes even after a drop/rebaseline.
+  Faulty channels disconnect without forwarding the invalid frame or
+  later callbacks from that pump; other players/channels stay usable.
+  Regression coverage includes oversized primary counts in persistent
+  capture and invalid auxiliary schemas. Mac 46/46 and Linux ARM64
+  ASan/UBSan 54/54 pass.
