@@ -1352,3 +1352,10 @@ Record progress here after each milestone, including failures and their causes, 
   optional backwards-compatible tuple extension validated at both IPC
   consumers, exact per-button direction/delta and total checks. 49/49
   macOS, 131 contracts, 46/46 mock browser tests, Svelte clean.
+
+- [x] Optional portable game clock: exact rational monotonic deadlines at
+  1..1000 Hz, bounded one-step consumption, explicit skipped-tick count,
+  overflow and rollback rejection. The four-player SDK example polls
+  readiness between absolute 60 Hz ticks, checks inventory periodically
+  and retries lost channels; no relative sleep drift or catch-up burst.
+  50/50 macOS native tests pass; TV timing remains unmeasured.

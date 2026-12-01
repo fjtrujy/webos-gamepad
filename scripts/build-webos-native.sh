@@ -20,7 +20,7 @@ docker run --rm --platform linux/arm64 --entrypoint sh \
     cp /tmp/build/gamepad-broker-client /out/gamepad-broker-client
     sh /src/scripts/verify-webos-elf.sh /tmp/build/gamepad-monitor --allow-librt
     sh /src/scripts/verify-webos-elf.sh /tmp/build/gamepad-aux-monitor --allow-librt
-    sh /src/scripts/verify-webos-elf.sh /tmp/build/gamepad-four-player
+    sh /src/scripts/verify-webos-elf.sh /tmp/build/gamepad-four-player --allow-librt
     cmake --install /tmp/build --prefix /tmp/sdk
     cmake -S /tmp/sdk/share/webos-gamepad/examples -B /tmp/client \
         -DCMAKE_TOOLCHAIN_FILE="$WEBOS_SDK/share/buildroot/toolchainfile.cmake" \
@@ -29,7 +29,7 @@ docker run --rm --platform linux/arm64 --entrypoint sh \
     sh /src/scripts/verify-webos-elf.sh /tmp/client/gamepad-client-smoke --allow-librt
     sh /src/scripts/verify-webos-elf.sh /tmp/client/gamepad-monitor --allow-librt
     sh /src/scripts/verify-webos-elf.sh /tmp/client/gamepad-aux-monitor --allow-librt
-    sh /src/scripts/verify-webos-elf.sh /tmp/client/gamepad-four-player
+    sh /src/scripts/verify-webos-elf.sh /tmp/client/gamepad-four-player --allow-librt
     tar -C /tmp/sdk -czf /out/webos-gamepad-native-sdk.tar.gz .
     cp /tmp/build/gamepad-inventory /out/gamepad-inventory.tmp
     chmod 755 /out/gamepad-inventory.tmp

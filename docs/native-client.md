@@ -584,3 +584,19 @@ reset the appropriate tracker when replacing a controller or disabling
 a channel. Do not retain earlier callbacks from a failed pump: invalidate
 the corresponding consumer before taking its frame. These APIs require
 single-owner, nonconcurrent use and perform no allocation or device I/O.
+
+### Optional game clock and readiness-driven example
+
+`gamepad/game_clock.h` is a pure scheduling helper: the caller supplies
+nonnegative monotonic nanoseconds and a frequency from 1 to 1000 Hz.
+Tick zero is due immediately. `gp_game_clock_deadline` returns the next
+absolute rational deadline, and `gp_game_clock_take` consumes at most
+one tick while reporting how many older simulation ticks were skipped.
+It does not sleep, access devices or choose an engine's catch-up policy.
+Reinitialize after clock invalidation; backwards time and unrepresentable
+deadlines are rejected. The four-player example uses this helper at 60 Hz,
+waits on input readiness until the earliest simulation/inventory/recovery
+deadline, reconciles complete inventory every 250 ms and retries lost
+channels at 10 ms. It reports skipped simulation ticks separately from
+input loss; timing on a physical TV has not been measured. Engines with
+an existing clock may continue to use only `game_input.h`.

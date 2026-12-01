@@ -3,6 +3,8 @@
 #include "gamepad/button_profile.h"
 #include "gamepad/action_tracker.h"
 #include "gamepad/game_input.h"
+#include "gamepad/game_clock.h"
+#include <inttypes.h>
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -79,6 +81,22 @@ static bool read_inventory(gp_device *devices, size_t *count)
     return result == GP_OK;
 }
 
+#define NS_PER_MS INT64_C(1000000)
+#define NS_PER_SECOND INT64_C(1000000000)
+static int64_t monotonic_ns(void)
+{
+    struct timespec ts;
+    if(clock_gettime(CLOCK_MONOTONIC,&ts)||ts.tv_sec<0||ts.tv_nsec<0||ts.tv_nsec>=NS_PER_SECOND||
+       (uint64_t)ts.tv_sec>(uint64_t)(INT64_MAX-ts.tv_nsec)/NS_PER_SECOND)return -1;
+    return (int64_t)ts.tv_sec*NS_PER_SECOND+ts.tv_nsec;
+}
+static int64_t minimum(int64_t a,int64_t b){return a<b?a:b;}
+static void report(const player *players,unsigned count)
+{
+    for(unsigned i=0;i<count;i++)printf("P%u %s x=%ld y=%ld actions=%u\n",i+1,
+        players[i].ready?"ready":"unavailable",(long)players[i].x,(long)players[i].y,players[i].actions);
+}
+
 static bool assign_profile(const char *path,gp_game_input *input,unsigned slot,player *p)
 {
     char text[GP_SESSION_PROFILE_MAX + 1];
@@ -151,7 +169,7 @@ int main(int argc, char **argv)
     gp_multiplayer *manager = NULL;
     gp_game_input *input = NULL;
     size_t count = 0, selected, matches, j;
-    unsigned i, tick, limit, seconds;
+    unsigned i, limit, seconds;
     char *end;
     unsigned long requested;
     int result = 1;
@@ -189,28 +207,61 @@ int main(int argc, char **argv)
         }
         players[i].x = players[i].y = 5000;
     }
-    /* Validate against complete inventory before consuming game input,
-     * and periodically thereafter. Any failed inventory suspends all. */
-    for (tick = 0; tick < seconds * 60; ++tick) {
-        struct timespec delay = {0, 16666667};
-        if (tick % 15 == 0) {
-            if (!read_inventory(devices, &count) ||
-                !gp_game_input_reconcile(input, devices, count)) {
-                gp_game_input_suspend(input);
-                goto done;
+    /* Poll input between absolute 60 Hz simulation deadlines, rather
+     * than sleeping a relative frame duration after doing work. */
+    {
+        gp_game_clock clock;
+        int64_t start=monotonic_ns(),now,previous,stop,full,loss,next,wake,report_due;
+        uint64_t ticks=0,skipped_total=0,skipped;
+        if(start<0||start>INT64_MAX-62*NS_PER_SECOND||!gp_game_clock_init(&clock,start,60))goto done;
+        stop=start+(int64_t)seconds*NS_PER_SECOND;
+        full=loss=report_due=previous=start;
+        for(;;){
+            gp_multiplayer_ready ready,pending;
+            gp_game_clock_result step_result;
+            int rc,timeout;
+            now=monotonic_ns();if(now<previous)goto done;previous=now;
+            if(now>=stop)break;
+            if(!gp_game_clock_deadline(&clock,&next))goto done;
+            pending=gp_game_input_lost(input);
+            wake=minimum(stop,minimum(full,next));
+            if(pending.primary||pending.auxiliary)wake=minimum(wake,loss);
+            timeout=wake<=now?0:(int)((wake-now+NS_PER_MS-1)/NS_PER_MS);
+            rc=gp_game_input_wait(input,timeout,&ready);
+            if(rc<0){if(errno==EINTR)continue;goto done;}
+            now=monotonic_ns();if(now<previous)goto done;previous=now;
+            if(now>=stop)break;
+            if(now>=full){
+                if(!read_inventory(devices,&count)||!gp_game_input_reconcile(input,devices,count)){
+                    gp_game_input_suspend(input);goto done;
+                }
+                now=monotonic_ns();if(now<previous)goto done;previous=now;
+                if(now>=stop)break;
+                ready.primary=(1u<<GP_PLAYER_COUNT)-1u;ready.auxiliary=(1u<<GP_PLAYER_AUX_COUNT)-1u;
+                full=now+GP_PLAYER_WAIT_MAX_MS*NS_PER_MS;
+            }
+            if(now>=loss){
+                pending=gp_game_input_lost(input);ready.primary|=pending.primary;ready.auxiliary|=pending.auxiliary;
+                loss=now+GP_PLAYER_LOSS_RETRY_MS*NS_PER_MS;
+            }
+            gp_game_input_pump_ready(input,ready);
+            now=monotonic_ns();if(now<previous)goto done;previous=now;
+            if(now>=stop)break;
+            step_result=gp_game_clock_take(&clock,now,&skipped);
+            if(step_result==GP_GAME_CLOCK_INVALID)goto done;
+            if(step_result==GP_GAME_CLOCK_DUE){
+                ++ticks;skipped_total+=skipped;
+                for(i=0;i<limit;i++){
+                    gp_game_frame state;
+                    consume(&players[i],gp_game_input_take(input,i,&state)?&state.actions:NULL);
+                }
+                if(now>=report_due){report(players,limit);report_due=now+NS_PER_SECOND;}
+                if(ferror(stdout))goto done;
             }
         }
-        gp_game_input_pump(input);
-        for (i = 0; i < limit; ++i) {
-            gp_game_frame state;
-            consume(&players[i],gp_game_input_take(input,i,&state)?&state.actions:NULL);
-            if (tick % 60 == 0 || tick + 1 == seconds * 60)
-                printf("P%u %s x=%ld y=%ld actions=%u\n", i + 1,
-                    players[i].ready ? "ready" : "unavailable",
-                    (long)players[i].x, (long)players[i].y, players[i].actions);
-        }
-        if (ferror(stdout)) goto done;
-        while (nanosleep(&delay, &delay) && errno == EINTR) {}
+        report(players,limit);
+        printf("Simulation ticks=%" PRIu64 " skipped=%" PRIu64 " (not an input-loss counter)\n",ticks,skipped_total);
+        if(ferror(stdout))goto done;
     }
     result = 0;
 done:
