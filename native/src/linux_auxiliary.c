@@ -11,6 +11,10 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
+/* Stable Linux input UAPI value, missing in the older SDK headers. */
+#ifndef INPUT_PROP_ACCELEROMETER
+#define INPUT_PROP_ACCELEROMETER 0x06
+#endif
 #define BYTES(n) (((n)+7u)/8u)
 static bool bit(const unsigned char *b,unsigned n){return (b[n/8]&(1u<<(n%8)))!=0;}
 static bool model(const gp_device *d)
