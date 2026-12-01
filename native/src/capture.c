@@ -1,4 +1,5 @@
 #include "gamepad/capture.h"
+#include <inttypes.h>
 #include <string.h>
 
 static void increment(uint32_t *value,gp_capture_player *p)
@@ -79,12 +80,25 @@ void gp_capture_end(gp_capture *c)
     if(c->manager)for(i=0;i<GP_PLAYER_COUNT;i++)gp_multiplayer_release(c->manager,i);
     memset(c,0,sizeof *c);
 }
-bool gp_capture_json(FILE *out,const gp_capture *c)
+static bool compact_state(FILE *out,const gp_snapshot *s)
+{
+    size_t i;
+    if(s->button_count>GP_MAX_BUTTONS||s->axis_count>GP_MAX_AXES)return false;
+    fputs("{\"buttons\":[",out);
+    for(i=0;i<s->button_count;i++)fprintf(out,"%s[%u,%u]",i?",":"",(unsigned)s->buttons[i].code,s->buttons[i].pressed?1u:0u);
+    fputs("],\"axes\":[",out);
+    for(i=0;i<s->axis_count;i++){
+        const gp_axis *a=&s->axes[i];
+        fprintf(out,"%s[%u,%" PRId32 ",%" PRId32 ",%" PRId32 ",%" PRId32 "]",i?",":"",(unsigned)a->code,a->value,a->minimum,a->maximum,a->flat);
+    }
+    fputs("]}",out);return !ferror(out);
+}
+static bool capture_json(FILE *out,const gp_capture *c,bool compact)
 {
     unsigned i;
     bool first=true;
     if(!out||!c||!c->manager)return false;
-    fputs("{\"returnValue\":true,\"players\":[",out);
+    fputs(compact?"{\"returnValue\":true,\"encoding\":\"compact-v1\",\"players\":[":"{\"returnValue\":true,\"players\":[",out);
     for(i=0;i<GP_PLAYER_COUNT;i++){
         const gp_capture_player *p=&c->players[i];
         if(p->status==GP_PLAYER_EMPTY)continue;
@@ -93,9 +107,11 @@ bool gp_capture_json(FILE *out,const gp_capture *c)
             (unsigned long)p->frames,(unsigned long)p->changed_frames,(unsigned long)p->button_transitions,
             (unsigned long)p->lost,p->saturated?"true":"false");
         first=false;
-        if(p->status==GP_PLAYER_READY){if(!gp_snapshot_json(out,&p->state))return false;}
+        if(p->status==GP_PLAYER_READY){if(!(compact?compact_state(out,&p->state):gp_snapshot_json(out,&p->state)))return false;}
         else fputs("null",out);
         fputs("}",out);
     }
     fputs("]}\n",out);return !ferror(out);
 }
+bool gp_capture_json(FILE *out,const gp_capture *c){return capture_json(out,c,false);}
+bool gp_capture_json_compact(FILE *out,const gp_capture *c){return capture_json(out,c,true);}

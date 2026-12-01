@@ -110,6 +110,30 @@ static void produce(fixture *f,int control,int ack,int64_t start,unsigned cycles
     if(read(ack,&byte,1)!=1)_exit(2);
     _exit(0);
 }
+static int encode_benchmark(void)
+{
+    gp_capture c={0};unsigned i,j,mode,n;FILE *out;
+    const unsigned rounds=10000;
+    long bytes[2];double elapsed[2];
+    c.manager=gp_multiplayer_create();CHECK(c.manager);
+    for(i=0;i<4;i++){
+        gp_capture_player *p=&c.players[i];p->status=GP_PLAYER_READY;p->frames=123456;p->changed_frames=2345;p->button_transitions=1234;
+        for(j=0;j<16;j++)CHECK(gp_snapshot_add_button(&p->state,304+j,(j&1)!=0));
+        for(j=0;j<6;j++)CHECK(gp_snapshot_add_axis(&p->state,j,123,-32768,32767,16));
+    }
+    for(mode=0;mode<2;mode++){
+        bool (*encode)(FILE *,const gp_capture *)=mode?gp_capture_json_compact:gp_capture_json;
+        clock_t start,finish;
+        out=tmpfile();CHECK(out&&encode(out,&c));bytes[mode]=ftell(out);CHECK(bytes[mode]>0);fclose(out);
+        out=fopen("/dev/null","w");CHECK(out);
+        start=clock();CHECK(start!=(clock_t)-1);
+        for(n=0;n<rounds;n++)CHECK(encode(out,&c));
+        CHECK(fflush(out)==0);finish=clock();CHECK(finish>start);fclose(out);
+        elapsed[mode]=(double)(finish-start)*1e6/CLOCKS_PER_SEC/rounds;
+        printf("%s: 4 players, 16 buttons and 6 axes each, %ld bytes/read, %.3f CPU us/read\n",mode?"compact":"legacy",bytes[mode],elapsed[mode]);
+    }
+    CHECK(bytes[1]<bytes[0]);gp_multiplayer_destroy(c.manager);return 0;
+}
 int main(int argc,char **argv)
 {
     static fixture f;
@@ -121,6 +145,7 @@ int main(int argc,char **argv)
     bool readiness,batch,active,stagger=false,done=false;
     int ctrl[2],ack[2],status;int64_t start,finish,maintenance;
     struct rusage before,after;pid_t child;FILE *sink;
+    if(argc==2&&!strcmp(argv[1],"encode"))return encode_benchmark();
     if(argc<3||argc>5||(strcmp(argv[1],"tick")&&strcmp(argv[1],"ready")&&strcmp(argv[1],"batch"))||
        (strcmp(argv[2],"idle")&&strcmp(argv[2],"active")&&strcmp(argv[2],"staggered"))){
         fputs("Usage: gamepad-capture-benchmark tick|ready|batch idle|active|staggered [2|3|4] [cycles:1..10000]\n",stderr);return 2;

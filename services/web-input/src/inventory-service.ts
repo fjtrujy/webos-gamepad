@@ -30,7 +30,7 @@ const consentLifetime = 60000;
 const baselineLifetime = 5000;
 const u32=(n:unknown):n is number=>typeof n==="number"&&isFinite(n)&&Math.floor(n)===n&&n>=0&&n<=4294967295;
 
-function capturePlayers(value:unknown,slots:number[]):Record<string,unknown>[]|undefined{
+function capturePlayers(value:unknown,slots:number[],compact=false):Record<string,unknown>[]|undefined{
   if(!Array.isArray(value)||value.length!==slots.length)return;
   const seen:number[]=[];
   const clean:Record<string,unknown>[]=[];
@@ -40,12 +40,20 @@ function capturePlayers(value:unknown,slots:number[]):Record<string,unknown>[]|u
       !u32(p.buttonTransitions)||!u32(p.lost)||p.changedFrames>p.frames||p.buttonTransitions>p.changedFrames*36||typeof p.saturated!=="boolean")return;
     let state:Record<string,unknown>|null=null;
     if(p.status==="ready"){
-      if(!p.state||p.state.returnValue!==true||!Array.isArray(p.state.buttons)||p.state.buttons.length>36||!Array.isArray(p.state.axes)||p.state.axes.length>64)return;
+      if(!p.state||typeof p.state!=="object"||Array.isArray(p.state)||(!compact&&p.state.returnValue!==true)||!Array.isArray(p.state.buttons)||p.state.buttons.length>36||!Array.isArray(p.state.axes)||p.state.axes.length>64)return;
       const buttons=[],axes=[];let last=-1;
-      for(const b of p.state.buttons){if(!b||!isU16(b.code)||!((b.code>=0x120&&b.code<=0x13f)||(b.code>=0x220&&b.code<=0x223))||b.code<=last||typeof b.pressed!=="boolean")return;last=b.code;buttons.push({code:b.code,pressed:b.pressed});}
+      for(const raw of p.state.buttons){
+        if(compact&&(!Array.isArray(raw)||raw.length!==2||(raw[1]!==0&&raw[1]!==1)))return;
+        const b=compact?{code:raw[0],pressed:raw[1]===1}:raw;
+        if(!b||!isU16(b.code)||!((b.code>=0x120&&b.code<=0x13f)||(b.code>=0x220&&b.code<=0x223))||b.code<=last||typeof b.pressed!=="boolean")return;last=b.code;buttons.push({code:b.code,pressed:b.pressed});
+      }
       last=-1;
       const i32=(n:unknown):n is number=>typeof n==="number"&&isFinite(n)&&Math.floor(n)===n&&n>=-2147483648&&n<=2147483647;
-      for(const a of p.state.axes){if(!a||!isU16(a.code)||a.code>63||a.code<=last||!i32(a.minimum)||!i32(a.maximum)||!i32(a.value)||!i32(a.flat)||a.minimum>=a.maximum||a.flat<0)return;last=a.code;axes.push({code:a.code,value:a.value,minimum:a.minimum,maximum:a.maximum,flat:a.flat});}
+      for(const raw of p.state.axes){
+        if(compact&&(!Array.isArray(raw)||raw.length!==5))return;
+        const a=compact?{code:raw[0],value:raw[1],minimum:raw[2],maximum:raw[3],flat:raw[4]}:raw;
+        if(!a||!isU16(a.code)||a.code>63||a.code<=last||!i32(a.minimum)||!i32(a.maximum)||!i32(a.value)||!i32(a.flat)||a.minimum>=a.maximum||a.flat<0)return;last=a.code;axes.push({code:a.code,value:a.value,minimum:a.minimum,maximum:a.maximum,flat:a.flat});
+      }
       state={returnValue:true,buttons,axes};
     }else if(p.state!==null)return;
     seen.push(p.slot);clean.push({slot:p.slot,status:p.status,frames:p.frames,changedFrames:p.changedFrames,buttonTransitions:p.buttonTransitions,lost:p.lost,saturated:p.saturated,state});
@@ -70,7 +78,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
   // Only one pending selection. A service restart invalidates consent;
   // the native tmpfs ledger independently prevents duplicate transfers.
   let pending: { selection:string; instance:string; issued:number; baselineAt:number|undefined } | undefined;
-  let captureSession:{token:string;slots:number[]}|undefined;
+  let captureSession:{token:string;slots:number[];compact:boolean}|undefined;
   let feedbackToken:string|undefined;
   let pilot:{token:string;phase:string}|undefined;
   service.register("health", message => {
@@ -146,13 +154,16 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
           message.respond({returnValue:true,simulation:true,players});return;
         }
         if(mode==="capture"){
-          const players=capturePlayers(result.players,slots);
+          const compact=message.payload?.session!==undefined&&captureSession?.compact===true;
+          if(compact?result.encoding!=="compact-v1":result.encoding!==undefined)throw Error("Invalid capture encoding");
+          const players=capturePlayers(result.players,slots,compact);
           if(!players)throw new Error("Invalid capture result");
           message.respond({returnValue:true,players});return;
         }
         if(mode==="capture-start"){
           if(typeof result.session!=="string"||!/^[0-9a-f]{32}$/.test(result.session))throw Error("Invalid capture session");
-          captureSession={token:result.session,slots:slots.slice()};
+          if(result.encoding!==undefined&&result.encoding!=="compact-v1")throw Error("Invalid capture encoding");
+          captureSession={token:result.session,slots:slots.slice(),compact:result.encoding==="compact-v1"};
           message.respond({returnValue:true,session:result.session});return;
         }
         if(mode==="capture-stop"){
@@ -292,7 +303,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       message.respond({returnValue:false,errorCode:1,errorText:"Invalid capture session"});return;
     }
     const current=captureSession;
-    invoke(message,done=>sample([stop?"--capture-stop":"--capture-read",current.token],done),stop?"capture-stop":"capture",undefined,current.slots);
+    invoke(message,done=>sample([stop?"--capture-stop":current.compact?"--capture-read-compact":"--capture-read",current.token],done),stop?"capture-stop":"capture",undefined,current.slots);
   }
   service.register("capture/read",message=>accessCapture(message,false));
   service.register("capture/stop",message=>accessCapture(message,true));

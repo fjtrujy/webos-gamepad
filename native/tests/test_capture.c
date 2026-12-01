@@ -62,6 +62,10 @@ int main(void)
         f.disconnect=0;gp_capture_pump(&c);CHECK(c.players[1].status==GP_PLAYER_DISCONNECTED);
         c.players[0].frames=UINT32_MAX;gp_capture_pump(&c);CHECK(c.players[0].frames==UINT32_MAX&&c.players[0].saturated);
         {FILE *out=tmpfile();CHECK(out&&gp_capture_json(out,&c));fclose(out);}
+        {FILE *out=tmpfile();char json[4096];CHECK(out&&gp_capture_json_compact(out,&c));rewind(out);
+         CHECK(fgets(json,sizeof json,out)&&strstr(json,"\"encoding\":\"compact-v1\""));
+         CHECK(strstr(json,"\"buttons\":[[304,0]]")&&strstr(json,"\"axes\":[[0,0,-32768,32767,0]]"));
+         CHECK(strstr(json,"\"status\":\"disconnected\"")&&strstr(json,"\"state\":null"));fclose(out);}
         gp_capture_suspend(&c);CHECK(!f.live);gp_capture_end(&c);CHECK(!c.manager);
     }
     {gp_capture_session session={0};const char token[]="0123456789abcdef0123456789abcdef";

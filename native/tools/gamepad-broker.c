@@ -256,9 +256,9 @@ static int dispatch(FILE *out,int argc,char **args,gp_broker_consent *consent,bo
     bool observe=argc>1&&!strcmp(args[1],"--observe");
     gp_device d;gp_snapshot_result rc;
     gp_broker_recovery_io io={&lifetime,recovery_inspect,recovery_observe,recovery_activate,recovery_clock};
-    if(argc==3&&!strcmp(args[1],"--capture-read")){
+    if(argc==3&&(!strcmp(args[1],"--capture-read")||!strcmp(args[1],"--capture-read-compact"))){
         if(!stream.capture.manager||strcmp(stream.token,args[2])){rc=GP_SNAPSHOT_GONE;goto error;}
-        if(!gp_capture_session_read(&stream,args[2],now_ms(),out))return 1;
+        if(!(!strcmp(args[1],"--capture-read-compact")?gp_capture_session_read_compact(&stream,args[2],now_ms(),out):gp_capture_session_read(&stream,args[2],now_ms(),out)))return 1;
         return ferror(out)?1:0;
     }
     if(argc==3&&!strcmp(args[1],"--capture-stop")){
@@ -293,7 +293,7 @@ static int dispatch(FILE *out,int argc,char **args,gp_broker_consent *consent,bo
             rc=gp_capture_session_begin(&stream,stream_manager,selected,token,now_ms());
             if(rc!=GP_SNAPSHOT_OK)goto error;
             next_reconcile=0;
-            fprintf(out,"{\"returnValue\":true,\"session\":\"%s\"}\n",token);
+            fprintf(out,"{\"returnValue\":true,\"session\":\"%s\",\"encoding\":\"compact-v1\"}\n",token);
             return ferror(out)?1:0;
         }
         rc=gp_linux_capture_window(selected,out);

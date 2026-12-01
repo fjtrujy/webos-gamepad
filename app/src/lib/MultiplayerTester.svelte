@@ -11,6 +11,7 @@
   import { axisName, axisPercent,stateChanged } from "./input-state";
   import {sameNativeInventory} from "./controller-identity";
   import ControllerPreview from "./ControllerPreview.svelte";
+  import {initialCapturePoll,updateCapturePoll} from "./capture-poll";
   export let profiles: Profiles;
   let positions: TestPosition[] = [1,2,3,4].map(slot=>({slot}));
   let available = candidates([]);
@@ -23,6 +24,7 @@
   let simultaneous=false;
   let persistent=false,streamFailed=false;
   let session:{token:string;slots:number[]}|undefined;
+  let poll=initialCapturePoll();
   let timer: ReturnType<typeof setTimeout>;
   let mappings: ReturnType<typeof loadMappings> = [];
   let axisMappings: ReturnType<typeof loadAxisProfiles> = [];
@@ -42,7 +44,7 @@
     simultaneous=!simultaneous;generation++;readings=[];error="";clearTimeout(timer);void sweep();
   }
   function changePersistent(){
-    persistent=!persistent;streamFailed=false;generation++;readings=[];error="";clearTimeout(timer);void sweep();
+    persistent=!persistent;streamFailed=false;generation++;readings=[];poll=initialCapturePoll();error="";clearTimeout(timer);void sweep();
   }
   async function stopSession(){
     const old=session;session=undefined;
@@ -65,11 +67,11 @@
           for(const p of positions)if(p.input)players.push({slot:p.slot,input:p.input});
           if(!players.length||players.some(p=>!available.some(c=>sameInput(c.native[0],p.input))))throw Error("Invalid capture selection");
           const id=await manager.startCapture(players);
-          session={token:id,slots:players.map(p=>p.slot)};
+          session={token:id,slots:players.map(p=>p.slot)};poll=initialCapturePoll();
           if(!active())return;
         }
         const rows=await manager.readCapture(session.token,session.slots);
-        if(active())readings=rows.map(r=>({slot:r.slot,state:r.state||undefined,capture:r,error:r.status==="ready"?undefined:r.status==="lost"?"Event loss detected; transition counts may be incomplete.":"Controller changed, disconnected or ambiguous"}));
+        if(active()){poll=updateCapturePoll(poll,rows);if(readings!==poll.readings)readings=poll.readings;}
         return;
       }
       const inputs = await manager.listNativeInputs();
@@ -98,7 +100,7 @@
     } finally {
       if(!active()||!persistent)await stopSession();
       running=false;
-      if (alive && !document.hidden && !(persistent&&streamFailed)) timer=setTimeout(sweep,token===generation?(persistent?200:simultaneous?100:350):0);
+      if (alive && !document.hidden && !(persistent&&streamFailed)) timer=setTimeout(sweep,token===generation?(persistent?poll.delay:simultaneous?100:350):0);
     }
   }
   function bindings(position: TestPosition, reading: TestReading) {

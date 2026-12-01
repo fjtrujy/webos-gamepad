@@ -453,3 +453,11 @@ Linux ARM64 synthetic 4-pad idle CPU 25.249->3.686ms, active p95
 docs/capture-performance.md for reproduction and limitations. Actual
 TV performance remains unmeasured; no hardware feedback IPC or TV
 deployment. Continue offline DualSense and transport profiling.
+
+Capture transport milestone: optional compact-v1 advertised at capture
+start, new --capture-read-compact command, LS2 validates full tuples and
+normalizes to unchanged app schema; old broker uses legacy command.
+Native four-player encode benchmark 4113 -> 1737 bytes, Linux CPU similar.
+UI adaptive 200/400/800ms quiet polling, stable snapshots and rejects
+counter regression/disconnected resurrection; actual capture independent.
+No TV access. Next DualSense read-only capabilities and offline validation.

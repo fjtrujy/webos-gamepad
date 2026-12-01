@@ -19,6 +19,7 @@ bool gp_capture_session_tick_ready(gp_capture_session *,int64_t now,unsigned mas
 /* Earliest lease or pending loss-recovery deadline. Active session only. */
 int64_t gp_capture_session_next_wake(const gp_capture_session *);
 bool gp_capture_session_read(gp_capture_session *,const char *token,int64_t now,FILE *);
+bool gp_capture_session_read_compact(gp_capture_session *,const char *token,int64_t now,FILE *);
 bool gp_capture_session_stop(gp_capture_session *,const char *token);
 void gp_capture_session_close(gp_capture_session *);
 #endif

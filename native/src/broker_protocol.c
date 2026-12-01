@@ -24,7 +24,7 @@ static bool allowed(int argc,char **argv)
         if(argc==6)return !strcmp(argv[1],"--feedback-player")&&bounded(argv[4],4)&&!strcmp(argv[5],"confirmed");
         return argc==8&&!strcmp(argv[1],"--feedback-pulse")&&bounded(argv[4],100)&&bounded(argv[5],100)&&bounded(argv[6],2000)&&!strcmp(argv[7],"confirmed");
     }
-    if(argc==3&&(!strcmp(argv[1],"--capture-read")||!strcmp(argv[1],"--capture-stop"))){
+    if(argc==3&&(!strcmp(argv[1],"--capture-read")||!strcmp(argv[1],"--capture-read-compact")||!strcmp(argv[1],"--capture-stop"))){
         size_t i;
         if(strlen(argv[2])!=32)return false;
         for(i=0;i<32;i++)if(!((argv[2][i]>='0'&&argv[2][i]<='9')||(argv[2][i]>='a'&&argv[2][i]<='f')))return false;

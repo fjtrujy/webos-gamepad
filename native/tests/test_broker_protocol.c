@@ -37,6 +37,9 @@ int main(void)
      CHECK(gp_broker_encode(3,stream,buffer,&size)&&gp_broker_parse(buffer,size,decoded,&count)&&count==3);
      stream[1]="--capture-stop";CHECK(gp_broker_encode(3,stream,buffer,&size));
      stream[2]="invalid";CHECK(!gp_broker_encode(3,stream,buffer,&size));}
+    {char *stream[]={"broker","--capture-read-compact","0123456789abcdef0123456789abcdef"};
+     CHECK(gp_broker_encode(3,stream,buffer,&size)&&gp_broker_parse(buffer,size,decoded,&count)&&count==3);
+     stream[2]="invalid";CHECK(!gp_broker_encode(3,stream,buffer,&size));}
     {char *pulse[]={"broker","--feedback-pulse","0123456789abcdef0123456789abcdef","1","50","25","500","confirmed"};
      CHECK(gp_broker_encode(8,pulse,buffer,&size)&&gp_broker_parse(buffer,size,decoded,&count)&&count==8);
      pulse[7]="false";CHECK(!gp_broker_encode(8,pulse,buffer,&size));pulse[7]="confirmed";

@@ -25,6 +25,8 @@ bool gp_linux_capture_reconcile(gp_capture *);
 void gp_capture_suspend(gp_capture *capture);
 void gp_capture_end(gp_capture *capture);
 bool gp_capture_json(FILE *out,const gp_capture *capture);
+/* Lossless full snapshots with positional button/axis tuples; no delta state. */
+bool gp_capture_json_compact(FILE *,const gp_capture *);
 
 /* Single simultaneous 500ms window, with all selected readers open.
  * Independent windows do not monitor gaps between calls. */

@@ -112,10 +112,10 @@ case "$1" in
     echo '{"returnValue":true,"players":[{"slot":1,"status":"ready","frames":4,"changedFrames":2,"buttonTransitions":2,"lost":0,"saturated":false,"state":{"returnValue":true,"buttons":[{"code":304,"pressed":false}],"axes":[]}}]}' ;;
   --capture-start)
     [ "$#" = 11 ] && [ "$2" = 1 ] && [ "$3" = event6 ] || exit 1
-    echo '{"returnValue":true,"session":"0123456789abcdef0123456789abcdef"}' ;;
-  --capture-read)
+    echo '{"returnValue":true,"session":"0123456789abcdef0123456789abcdef","encoding":"compact-v1"}' ;;
+  --capture-read-compact)
     [ "$#" = 2 ] && [ "$2" = 0123456789abcdef0123456789abcdef ] || exit 1
-    echo '{"returnValue":true,"players":[{"slot":1,"status":"ready","frames":8,"changedFrames":4,"buttonTransitions":4,"lost":0,"saturated":false,"state":{"returnValue":true,"buttons":[{"code":304,"pressed":false}],"axes":[]}}]}' ;;
+    echo '{"returnValue":true,"encoding":"compact-v1","players":[{"slot":1,"status":"ready","frames":8,"changedFrames":4,"buttonTransitions":4,"lost":0,"saturated":false,"state":{"buttons":[[304,0]],"axes":[]}}]}' ;;
   --capture-stop)
     [ "$#" = 2 ] && [ "$2" = 0123456789abcdef0123456789abcdef ] || exit 1
     echo '{"returnValue":true}' ;;
@@ -176,7 +176,7 @@ esac
           assert.deepEqual(await request("input/capture",{players:[{slot:1,input:selected}]}),{returnValue:true,players:[{slot:1,status:"ready",frames:4,changedFrames:2,buttonTransitions:2,lost:0,saturated:false,state:{returnValue:true,buttons:[{code:304,pressed:false}],axes:[]}}]});responses++;
           const started=await request("capture/start",{players:[{slot:1,input:selected}]});
           assert.deepEqual(started,{returnValue:true,session:"0123456789abcdef0123456789abcdef"});responses++;
-          assert.equal((await request("capture/read",{session:started.session})).players[0].frames,8);responses++;
+          assert.deepEqual(await request("capture/read",{session:started.session}),{returnValue:true,players:[{slot:1,status:"ready",frames:8,changedFrames:4,buttonTransitions:4,lost:0,saturated:false,state:{returnValue:true,buttons:[{code:304,pressed:false}],axes:[]}}]});responses++;
           assert.deepEqual(await request("capture/stop",{session:started.session}),{returnValue:true});responses++;
           assert.equal((await request("capture/read",{session:started.session})).errorCode,1);responses++;
           const lab=await request("feedback/simulation",{action:"start"});

@@ -371,3 +371,23 @@ test("one-shot synthetic pilot binds tokens, phases and explicit consent",async(
   expect(await run({action:"cancel",token:session})).toEqual(reply);
   expect(calls.map(c=>c[0])).toEqual(["--feedback-pilot-prepare","--feedback-pilot-arm","--feedback-pilot-fire","--feedback-pilot-status","--feedback-pilot-cancel"]);
 });
+
+test("persistent capture negotiates compact snapshots and rejects malformed tuples",async()=>{
+  const input={event:"event6",bus:3,vendor:1118,product:654,version:272,name:"Controller",unique:"",physical:"usb",sysfs:"/devices/test/input/input6"};
+  const session="0123456789abcdef0123456789abcdef";
+  const row={slot:1,status:"ready",frames:20,changedFrames:2,buttonTransitions:2,lost:0,saturated:false,state:{buttons:[[304,1]],axes:[[0,-2147483648,-2147483648,2147483647,0]]}};
+  let response:unknown={returnValue:true,encoding:"compact-v1",players:[row]};
+  const calls:string[][]=[];
+  const {request}=setup(()=>{},(args,done)=>{calls.push(args);done(null,JSON.stringify(args[0]==="--capture-start"?{returnValue:true,session,encoding:"compact-v1"}:args[0]==="--capture-read-compact"?response:{returnValue:true}));});
+  expect(await request("capture/start",{players:[{slot:1,input}]})).toEqual({returnValue:true,session});
+  expect(await request("capture/read",{session})).toEqual({returnValue:true,players:[{...row,state:{returnValue:true,buttons:[{code:304,pressed:true}],axes:[{code:0,value:-2147483648,minimum:-2147483648,maximum:2147483647,flat:0}]}}]});
+  for(const state of [{buttons:[[304,true]],axes:[]},{buttons:[[304,2]],axes:[]},{buttons:[[304,1,0]],axes:[]},{buttons:[[304,1],[304,0]],axes:[]},{buttons:[[1,1]],axes:[]},{buttons:[],axes:[[0,0,1,1,0]]},{buttons:[],axes:[[0,0,-1,1,-1]]},{buttons:[],axes:[[64,0,-1,1,0]]},{buttons:[],axes:[[0,0,-1,1]]},{buttons:[],axes:[[0,2147483648,-1,1,0]]}]){
+    response={returnValue:true,encoding:"compact-v1",players:[{...row,state}]};
+    expect(await request("capture/read",{session})).toMatchObject({errorCode:4});
+  }
+  response={returnValue:true,players:[row]};expect(await request("capture/read",{session})).toMatchObject({errorCode:4});
+  response={returnValue:true,encoding:"compact-v1",players:[{...row,status:"lost",state:null,lost:1}]};
+  expect(await request("capture/read",{session})).toEqual({returnValue:true,players:[{...row,status:"lost",state:null,lost:1}]});
+  expect(await request("capture/stop",{session})).toEqual({returnValue:true});
+  expect(calls.slice(1,-1).every(a=>a[0]==="--capture-read-compact"&&a[1]===session)).toBe(true);
+});

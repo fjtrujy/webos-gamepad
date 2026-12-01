@@ -22,7 +22,7 @@ export function runNative(exec:NativeExec,args:string[],done:NativeDone):void {
     if(args.length<11||args.length>41||(args.length-1)%10!==0){done(new Error("Invalid capture request"),"");return;}
     exec("gamepad-broker-client",args,done);return;
   }
-  if(args[0]==="--capture-read"||args[0]==="--capture-stop"){
+  if(args[0]==="--capture-read"||args[0]==="--capture-read-compact"||args[0]==="--capture-stop"){
     if(args.length!==2||!/^[0-9a-f]{32}$/.test(args[1])){done(new Error("Invalid capture session"),"");return;}
     exec("gamepad-broker-client",args,done);return;
   }

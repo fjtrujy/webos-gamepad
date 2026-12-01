@@ -1151,3 +1151,10 @@ Record progress here after each milestone, including failures and their causes, 
   See docs/capture-performance.md. Next: profile real ARMv7/sysfs
   costs when TV authorized; meanwhile offline DualSense capabilities
   and capture/UI transport performance. No TV access.
+
+- [x] Compact persistent capture transport negotiated at session start,
+  strict tuple validation and legacy fallback only by advertised encoding;
+  full snapshots preserved. Four-player fixture 4113 -> 1737 bytes/read.
+  Adaptive diagnostic polling 200/400/800ms, stable state references and
+  monotonic counters; no physical write route or TV access. Next: DualSense
+  read-only capability metadata and additional offline regression work.

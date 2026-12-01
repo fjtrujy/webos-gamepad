@@ -96,3 +96,38 @@ cost and end-to-end LS2/UI latency, and characterize loss/recovery
 under burst load. Preserve the current identity and lifetime guards.
 No benchmark process, physical broker or new package has been run
 on the TV.
+
+## Compact full snapshots and adaptive diagnostic polling
+
+The broker advertises `encoding: compact-v1` when starting a persistent
+capture. A matching LS2 service requests `--capture-read-compact`; a
+broker without that field continues using the original `--capture-read`.
+An unexpected encoding or malformed tuple fails closed, never retries a
+native operation or falls back to local readers. The legacy command and
+LS2 response shape remain unchanged. The compact wire carries the same
+complete snapshots: button tuples `[code, pressed01]`, axis tuples
+`[code, value, minimum, maximum, flat]`, and unchanged player counters.
+Disconnected/lost state is null. The service validates exact tuple lengths,
+ordered unique codes, numeric bounds and status, then expands to the
+existing app-facing objects. No cached metadata or delta reconstruction.
+
+Run `gamepad-capture-benchmark encode` for the four-player serialization
+fixture (16 buttons, 6 axes per player, 10,000 serializations to /dev/null).
+Linux ARM64: 4,113 bytes/read legacy vs 1,737 compact (57.8% less payload),
+7.598 vs 7.727 CPU us/read. macOS: 14.064 vs 12.710 CPU us/read. This is
+native serialization only, not a measured total IPC speedup. The LS2-to-UI
+response still contains full objects. One client process is still spawned
+per request; no persistent privileged connection or new transport is added.
+
+The persistent diagnostic screen polls at 200 ms when active, 400 ms after
+three quiet reads and 800 ms after six. Cumulative frame counts alone do
+not reset the backoff. Changes in button transitions, changed-frame count,
+state, loss, saturation or status do; a lost reader stays at 200 ms.
+Identical snapshots keep their reference, and identical full readings do
+not replace the UI array. Counter regression, saturation regression and
+resurrection of a disconnected slot stop the session. Capture continues
+at the broker during UI backoff. The slower display refresh is intentional
+for the diagnostic, not a game-input latency target. No more than 800 ms
+is deliberately waited between completed reads; the broker's existing
+5s lease still fails closed on slow transport. A service restart invalidates
+the token. All performance measurements on real webOS remain pending.

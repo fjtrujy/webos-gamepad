@@ -42,14 +42,16 @@ int64_t gp_capture_session_next_wake(const gp_capture_session *s)
 {return s->recovery_due&&s->recovery_due<s->deadline?s->recovery_due:s->deadline;}
 bool gp_capture_session_tick(gp_capture_session *s,int64_t now)
 {return gp_capture_session_tick_ready(s,now,15u);}
-bool gp_capture_session_read(gp_capture_session *s,const char *token,int64_t now,FILE *out)
+static bool session_read(gp_capture_session *s,const char *token,int64_t now,FILE *out,bool compact)
 {
     if(!s||!s->capture.manager||!gp_capture_token_valid(token)||strcmp(s->token,token)||!out)return false;
     if(!gp_capture_session_tick(s,now))return false;
     if(now>INT64_MAX-GP_CAPTURE_LEASE_MS){gp_capture_session_close(s);return false;}
-    if(!gp_capture_json(out,&s->capture)){gp_capture_session_close(s);return false;}
+    if(!(compact?gp_capture_json_compact(out,&s->capture):gp_capture_json(out,&s->capture))){gp_capture_session_close(s);return false;}
     s->deadline=now+GP_CAPTURE_LEASE_MS;return true;
 }
+bool gp_capture_session_read(gp_capture_session *s,const char *token,int64_t now,FILE *out){return session_read(s,token,now,out,false);}
+bool gp_capture_session_read_compact(gp_capture_session *s,const char *token,int64_t now,FILE *out){return session_read(s,token,now,out,true);}
 bool gp_capture_session_stop(gp_capture_session *s,const char *token)
 {
     if(!s||!s->capture.manager||!gp_capture_token_valid(token)||strcmp(s->token,token))return false;
