@@ -1251,3 +1251,11 @@ Record progress here after each milestone, including failures and their causes, 
   fixture selection; native example tests and installed auxiliary monitor
   help check on both CI platforms. Updated test matrix distinguishes
   offline evidence from pending target acceptance.
+
+- [x] Observation window integrity: gamepad and auxiliary aggregators
+  reject changed capabilities, invalid callback ordering and overflowing
+  window counts; malformed data cannot be recovered by a later loss/resync.
+  Button transition counts commit only after full schema validation.
+  macOS 41/41 and Linux ARM64 ASan/UBSan 49/49 tests passed; the optional
+  macOS sanitizer run timed out during unrelated test startup and was stopped.
+  Rebuild native SDK consumers against the updated observation structs.

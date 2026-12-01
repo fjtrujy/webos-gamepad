@@ -6,7 +6,7 @@ bool gp_observation_init(gp_observation *o, const gp_snapshot *s)
     gp_event_stream check;
     if (!o) return false;
     memset(o, 0, sizeof(*o));
-    if (!gp_event_stream_init(&check, s)) return false;
+    if (!gp_event_stream_init(&check, s)) { o->failed = true; return false; }
     o->state = *s;
     o->valid = true;
     return true;
@@ -17,34 +17,41 @@ void gp_observation_frame(void *context, gp_event_result kind, const gp_snapshot
     gp_observation *o = context;
     bool changed = false;
     size_t i;
-    if (!o) return;
-    if (kind == GP_EVENT_LOST) { ++o->lost; o->valid = false; return; }
-    if (!s || s->button_count > GP_MAX_BUTTONS || s->axis_count > GP_MAX_AXES) {
-        o->valid = false; return;
+    unsigned transitions = 0;
+    if (!o || o->failed) return;
+    if (kind == GP_EVENT_LOST) {
+        if (s || o->lost >= 1024) goto fail;
+        ++o->lost; o->valid = false; return;
     }
-    if (kind == GP_EVENT_RESYNC_REQUIRED) {
-        o->state = *s; o->valid = true; return;
-    }
-    if (kind != GP_EVENT_FRAME || !o->valid) return;
-    if (s->button_count != o->state.button_count || s->axis_count != o->state.axis_count) {
-        o->valid = false; return;
-    }
+    if (kind != GP_EVENT_FRAME && kind != GP_EVENT_RESYNC_REQUIRED) goto fail;
+    if (!s || s->button_count > GP_MAX_BUTTONS || s->axis_count > GP_MAX_AXES ||
+        s->button_count != o->state.button_count || s->axis_count != o->state.axis_count) goto fail;
     for (i = 0; i < s->button_count; ++i) {
-        if (s->buttons[i].code != o->state.buttons[i].code) { o->valid = false; return; }
-        if (s->buttons[i].pressed != o->state.buttons[i].pressed) { ++o->button_transitions; changed = true; }
+        if (s->buttons[i].code != o->state.buttons[i].code) goto fail;
+        if (s->buttons[i].pressed != o->state.buttons[i].pressed) { ++transitions; changed = true; }
     }
     for (i = 0; i < s->axis_count; ++i) {
-        if (s->axes[i].code != o->state.axes[i].code) { o->valid = false; return; }
-        if (s->axes[i].value != o->state.axes[i].value) changed = true;
+        const gp_axis *a = &s->axes[i], *b = &o->state.axes[i];
+        if (a->code != b->code || a->minimum != b->minimum || a->maximum != b->maximum || a->flat != b->flat) goto fail;
+        if (a->value != b->value) changed = true;
     }
+    if (kind == GP_EVENT_RESYNC_REQUIRED) {
+        if (o->valid || !o->lost) goto fail;
+        o->state = *s; o->valid = true; return;
+    }
+    if (!o->valid || o->frames >= 1024) goto fail;
     ++o->frames;
+    o->button_transitions += transitions;
     if (changed) ++o->changed_frames;
     o->state = *s;
+    return;
+fail:
+    o->failed = true; o->valid = false;
 }
 
 bool gp_observation_json(FILE *out, const gp_observation *o)
 {
-    if (!out || !o || !o->valid || o->frames > 1024 || o->changed_frames > o->frames ||
+    if (!out || !o || !o->valid || o->failed || o->frames > 1024 || o->changed_frames > o->frames ||
         o->lost > 1024 || o->button_transitions > o->changed_frames * GP_MAX_BUTTONS) return false;
     fprintf(out, "{\"returnValue\":true,\"frames\":%u,\"changedFrames\":%u,\"buttonTransitions\":%u,\"lost\":%u,\"state\":",
         o->frames, o->changed_frames, o->button_transitions, o->lost);

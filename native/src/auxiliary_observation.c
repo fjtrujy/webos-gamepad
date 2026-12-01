@@ -13,7 +13,7 @@ bool gp_auxiliary_observation_init(gp_auxiliary_observation *o,const gp_auxiliar
     gp_auxiliary_sample initial;
     if(!o)return false;
     memset(o,0,sizeof *o);
-    if(!canonical(s,&initial))return false;
+    if(!canonical(s,&initial)){o->failed=true;return false;}
     o->sample=initial;o->valid=true;return true;
 }
 static bool compare(const gp_auxiliary_sample *a,const gp_auxiliary_sample *b,bool *changed)
@@ -44,22 +44,29 @@ static bool compare(const gp_auxiliary_sample *a,const gp_auxiliary_sample *b,bo
 void gp_auxiliary_observation_frame(void *ctx,gp_event_result kind,const gp_auxiliary_sample *s)
 {
     gp_auxiliary_observation *o=ctx;gp_auxiliary_sample sample;bool changed;
-    if(!o)return;
-    if(kind==GP_EVENT_LOST){if(o->lost<1025)o->lost++;o->valid=false;return;}
-    if(!canonical(s,&sample)||!compare(&o->sample,&sample,&changed)){o->valid=false;return;}
+    if(!o||o->failed)return;
+    if(kind==GP_EVENT_LOST){
+        if(s||o->lost>=1024)goto fail;
+        o->lost++;o->valid=false;return;
+    }
+    if(!canonical(s,&sample)||!compare(&o->sample,&sample,&changed))goto fail;
     if(kind==GP_EVENT_RESYNC_REQUIRED){
-        if(!o->valid&&o->resyncs<o->lost){o->sample=sample;o->valid=true;o->resyncs++;}
+        if(o->valid||o->resyncs>=o->lost)goto fail;
+        o->sample=sample;o->valid=true;o->resyncs++;
         return;
     }
-    if(kind!=GP_EVENT_FRAME||!o->valid)return;
-    if(o->frames<1025)o->frames++;
-    if(changed&&o->changed_frames<1025)o->changed_frames++;
+    if(kind!=GP_EVENT_FRAME||!o->valid||o->frames>=1024)goto fail;
+    o->frames++;
+    if(changed)o->changed_frames++;
     o->sample=sample;
+    return;
+fail:
+    o->failed=true;o->valid=false;
 }
 bool gp_auxiliary_observation_json(FILE *out,const gp_auxiliary_observation *o)
 {
     gp_auxiliary_sample s;unsigned i;
-    if(!out||!o||!o->valid||o->frames>1024||o->changed_frames>o->frames||
+    if(!out||!o||!o->valid||o->failed||o->frames>1024||o->changed_frames>o->frames||
        o->lost>1024||o->resyncs>o->lost||(o->lost&&!o->resyncs)||!canonical(&o->sample,&s))return false;
     fprintf(out,"{\"returnValue\":true,\"kind\":\"%s\",\"frames\":%u,\"changedFrames\":%u,\"lost\":%u,\"resyncs\":%u,\"state\":",
         s.kind==GP_AUX_MOTION?"motion":"touch",o->frames,o->changed_frames,o->lost,o->resyncs);

@@ -22,6 +22,30 @@ int main(void)
     f = tmpfile(); CHECK(f && gp_observation_json(f, &o)); fclose(f);
     gp_observation_frame(&o, GP_EVENT_LOST, NULL);
     f = tmpfile(); CHECK(f && !gp_observation_json(f, &o)); fclose(f);
+    /* A loss can be followed by multiple drop markers and one rebaseline. */
+    gp_observation_frame(&o, GP_EVENT_LOST, NULL);
+    gp_observation_frame(&o, GP_EVENT_RESYNC_REQUIRED, &s);
+    CHECK(o.valid && o.lost == 3 && !o.failed);
+    s.buttons[0].pressed = false;
+    s.axes[0].flat = 1;
+    gp_observation_frame(&o, GP_EVENT_FRAME, &s);
+    CHECK(o.failed && !o.valid && o.button_transitions == 2 && o.frames == 4);
+    s.axes[0].flat = 0;
+    gp_observation_frame(&o, GP_EVENT_LOST, NULL);
+    gp_observation_frame(&o, GP_EVENT_RESYNC_REQUIRED, &s);
+    CHECK(o.failed && !o.valid);
+    CHECK(gp_observation_init(&o, &s));
+    gp_observation_frame(&o, GP_EVENT_RESYNC_REQUIRED, &s);
+    CHECK(o.failed && !o.valid);
+    CHECK(gp_observation_init(&o, &s));
+    gp_observation_frame(&o, GP_EVENT_LOST, NULL);
+    gp_observation_frame(&o, GP_EVENT_FRAME, &s);
+    CHECK(o.failed && !o.valid);
+    CHECK(gp_observation_init(&o, &s));
+    for (unsigned i = 0; i < 1024; ++i) gp_observation_frame(&o, GP_EVENT_FRAME, &s);
+    CHECK(o.valid && o.frames == 1024);
+    gp_observation_frame(&o, GP_EVENT_FRAME, &s);
+    CHECK(o.failed && o.frames == 1024 && !o.valid);
     puts("Event observation counts brief transitions, excludes resync and rejects unresolved loss");
     return 0;
 }

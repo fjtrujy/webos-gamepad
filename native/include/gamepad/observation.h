@@ -5,8 +5,10 @@
 typedef struct {
     gp_snapshot state;
     unsigned frames, changed_frames, button_transitions, lost;
-    bool valid;
+    bool valid, failed;
 } gp_observation;
+/* Loss may be recovered by a matching resync; a malformed callback or
+ * exceeded window budget latches failed until the next init. */
 bool gp_observation_init(gp_observation *observation, const gp_snapshot *initial);
 void gp_observation_frame(void *context, gp_event_result kind, const gp_snapshot *state);
 bool gp_observation_json(FILE *out, const gp_observation *observation);
