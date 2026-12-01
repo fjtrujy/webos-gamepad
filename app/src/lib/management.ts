@@ -1,3 +1,4 @@
+import {parsePilotResponse,type PilotRequest,type PilotResponse} from "./pilot-simulation";
 import { Observable, firstValueFrom, map, take, takeUntil, takeWhile, timer, timeout } from "rxjs";
 import type { Device } from "./interfaces/bluetooth-device.interface";
 import { validSnapshot, validObservation, type InputSnapshot, type InputObservation } from "./input-state";
@@ -93,6 +94,7 @@ function selection(input: NativeInput) {
 
 export interface GamepadManager {
   feedbackLab(request:FeedbackLabRequest):Promise<FeedbackLabResponse>;
+  pilotSimulation(request:PilotRequest):Promise<PilotResponse>;
   startCapture(players:CaptureSelection[]):Promise<string>;
   readCapture(session:string,slots:number[]):Promise<CaptureReading[]>;
   stopCapture(session:string):Promise<void>;
@@ -166,6 +168,10 @@ export function displayPasskey(passkey: number | undefined): string {
 
 export class BluetoothGamepadManager implements GamepadManager {
   constructor(private readonly luna: LunaTransport, private readonly nativeLuna = luna) {}
+
+  async pilotSimulation(request:PilotRequest):Promise<PilotResponse>{
+    return parsePilotResponse(checked(await this.nativeLuna.request<LunaResult>("feedback/pilot-simulation",{...request})),request);
+  }
 
   async feedbackLab(request:FeedbackLabRequest):Promise<FeedbackLabResponse>{
     const result=checked(await this.nativeLuna.request<LunaResult&FeedbackLabResponse>("feedback/simulation",{...request}));

@@ -811,3 +811,34 @@ test("native feedback lab is explicit, synthetic and session-scoped",async({page
   await lab.getByRole("button",{name:"Close feedback test session"}).click();
   await expect(lab.getByRole("button",{name:"Open feedback test session"})).toBeVisible();
 });
+
+test("one-shot native feedback rehearsal requires two separate confirmations",async({page})=>{
+  await page.goto("/?scenario=feedback-lab");
+  await page.getByRole("button",{name:"Diagnostic report",exact:true}).click();
+  const screen=page.getByRole("region",{name:"Diagnostic report"});
+  const lab=screen.getByRole("region",{name:"One-shot feedback rehearsal"});
+  await expect(lab).toHaveCount(0);
+  await screen.getByRole("button",{name:"Check native broker"}).click();
+  await lab.getByRole("button",{name:"Inspect simulated player LED"}).click();
+  await expect(lab).toContainText("Pilot phase: prepared");
+  await expect(lab.getByRole("button",{name:"Confirm one simulated action"})).toHaveCount(0);
+  await lab.getByRole("button",{name:"Authorize simulated session"}).click();
+  await expect(lab).toContainText("Pilot phase: armed");
+  await expect(lab).toContainText("LED: 1");
+  await lab.getByRole("button",{name:"Confirm one simulated action"}).click();
+  await expect(lab).toContainText("LED: 2");
+  await expect(lab.getByRole("button",{name:"Confirm one simulated action"})).toHaveCount(0);
+  await lab.getByRole("button",{name:"Cancel simulated pilot"}).click();
+  await expect(lab).toContainText("Cleanup result: 0");
+  await expect(lab).toContainText("LED: 1");
+  await lab.getByRole("button",{name:"Inspect simulated motor"}).click();
+  await lab.getByRole("button",{name:"Authorize simulated session"}).click();
+  await lab.getByRole("button",{name:"Confirm one simulated action"}).click();
+  await expect(lab).toContainText("Motor active");
+  await expect(lab).toContainText("Motor idle",{timeout:3000});
+  await screen.getByRole("button",{name:"Back to devices"}).click();
+  await page.getByRole("button",{name:"Diagnostic report",exact:true}).click();
+  await screen.getByRole("button",{name:"Check native broker"}).click();
+  await lab.getByRole("button",{name:"Inspect simulated motor"}).click();
+  await expect(lab).toContainText("Pilot phase: prepared");
+});

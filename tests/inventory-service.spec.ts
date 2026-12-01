@@ -15,8 +15,8 @@ function setup(run: Parameters<typeof registerInventoryService>[1],
 
 test("service exposes only inventory and explicitly gated XInput recovery", async () => {
   const { handlers, request } = setup(done => done(null, '{"returnValue":true,"devices":[]}'));
-  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"]);
-  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 11, readOnly: false, xinputInitialization: true });
+  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "feedback/pilot-simulation", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"]);
+  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 12, readOnly: false, xinputInitialization: true });
   expect(await request("input/list", { subscribe: false })).toEqual({ returnValue: true, devices: [] });
 });
 
@@ -341,4 +341,33 @@ test("legacy DS4 lightbar metadata is model-scoped, bounded and read-only",async
   expect(await request("input/capabilities",input)).toMatchObject({errorCode:4});
   reply={...base,playerLedMask:2};
   expect(await request("input/capabilities",input)).toMatchObject({errorCode:4});
+});
+
+test("one-shot synthetic pilot binds tokens, phases and explicit consent",async()=>{
+  const challenge="0123456789abcdef0123456789abcdef",session="abcdef0123456789abcdef0123456789";
+  const base={returnValue:true,simulation:true,physicalVerified:false,attempted:false,adapterAttempted:false,result:0,cleanup:null,quarantined:false,motorActive:false,ledMask:1};
+  let reply:Record<string,unknown>={...base,phase:"prepared",challenge};
+  const calls:string[][]=[];
+  const {request}=setup(()=>{},(args,done)=>{calls.push(args);done(null,JSON.stringify(reply));});
+  const run=(p:Record<string,unknown>)=>request("feedback/pilot-simulation",p);
+  expect(await request("feedback/pilot-simulation",{action:"prepare",feature:"rumble",player:0},false,"other.app")).toMatchObject({errorCode:6});
+  expect(await run({action:"prepare",feature:"rumble",player:0,path:"/dev/input/event6"})).toMatchObject({errorCode:1});
+  expect(await run({action:"prepare",feature:"led",player:0})).toMatchObject({errorCode:1});
+  expect(await run({action:"fire",token:session,confirmed:true})).toMatchObject({errorCode:1});
+  expect(calls).toHaveLength(0);
+  expect(await run({action:"prepare",feature:"rumble",player:0})).toEqual(reply);
+  expect(await run({action:"arm",token:challenge,confirmed:false})).toMatchObject({errorCode:1});
+  expect(await run({action:"fire",token:challenge,confirmed:true})).toMatchObject({errorCode:1});
+  reply={...base,phase:"armed",session};
+  expect(await run({action:"arm",token:challenge,confirmed:true})).toEqual(reply);
+  expect(await run({action:"arm",token:challenge,confirmed:true})).toMatchObject({errorCode:1});
+  reply={...base,phase:"observing",attempted:true,adapterAttempted:true,motorActive:true};
+  expect(await run({action:"fire",token:session,confirmed:true,duration:2000})).toMatchObject({errorCode:1});
+  expect(await run({action:"fire",token:session,confirmed:true})).toEqual(reply);
+  expect(await run({action:"fire",token:session,confirmed:true})).toMatchObject({errorCode:1});
+  reply={...reply,physicalVerified:true};
+  expect(await run({action:"status",token:session})).toMatchObject({errorCode:4});
+  reply={...base,phase:"closed",attempted:true,adapterAttempted:true,cleanup:0};
+  expect(await run({action:"cancel",token:session})).toEqual(reply);
+  expect(calls.map(c=>c[0])).toEqual(["--feedback-pilot-prepare","--feedback-pilot-arm","--feedback-pilot-fire","--feedback-pilot-status","--feedback-pilot-cancel"]);
 });

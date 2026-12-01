@@ -61,6 +61,10 @@
         {
           "name": "feedback/simulation",
           "description": "Operate synthetic feedback fixtures only in explicitly selected broker simulation mode"
+        },
+        {
+          "name": "feedback/pilot-simulation",
+          "description": "Rehearse one-shot feedback consent using synthetic fixtures only"
         }
       ]
     }

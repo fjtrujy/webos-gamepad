@@ -8,6 +8,14 @@ static bool allowed(int argc,char **argv)
 {
     if(argc==1)return true;
     if(argc==2)return !strcmp(argv[1],"--status")||!strcmp(argv[1],"--feedback-start");
+    if(argc>=3&&!strncmp(argv[1],"--feedback-pilot-",17)){
+        if(argc==4&&!strcmp(argv[1],"--feedback-pilot-prepare"))return
+            (!strcmp(argv[2],"rumble")&&!strcmp(argv[3],"0"))||
+            (!strcmp(argv[2],"led")&&strlen(argv[3])==1&&argv[3][0]>='1'&&argv[3][0]<='4');
+        if(!token(argv[2]))return false;
+        if(argc==3)return !strcmp(argv[1],"--feedback-pilot-status")||!strcmp(argv[1],"--feedback-pilot-cancel");
+        return argc==4&&(!strcmp(argv[1],"--feedback-pilot-arm")||!strcmp(argv[1],"--feedback-pilot-fire"))&&!strcmp(argv[3],"confirmed");
+    }
     if(argc>=3&&!strncmp(argv[1],"--feedback-",11)){
         if(!token(argv[2]))return false;
         if(argc==3)return !strcmp(argv[1],"--feedback-read")||!strcmp(argv[1],"--feedback-stop");

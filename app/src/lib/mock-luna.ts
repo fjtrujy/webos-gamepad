@@ -25,6 +25,7 @@ export class MockLuna implements LunaTransport {
   private activated = false;
   private captureSession?:{token:string;players:any[];reads:number};
   private captureSequence=0;
+  private pilotLab?:{token:string;phase:"prepared"|"armed"|"observing"|"closed";feature:"rumble"|"led";player:number;deadline:number;until:number;attempted:boolean;ledMask:number};
   private feedbackLab?:{token:string;simulation:FeedbackSimulation;deadline:number};
   private xinputPrepared = false;
   private xinputQuiet = false;
@@ -130,7 +131,38 @@ export class MockLuna implements LunaTransport {
   }
 
   async request<T>(method: string, parameters: Record<string, unknown> = {}): Promise<T> {
+    if(method==="feedback/pilot-simulation"){
+      if(this.scenario!=="feedback-lab")return this.fail("Feedback simulation mode required",14);
+      const now=Math.floor(performance.now());
+      if(this.feedbackLab&&now>=this.feedbackLab.deadline)this.feedbackLab=undefined;
+      if(this.feedbackLab)return this.fail("Close feedback group first");
+      let lab=this.pilotLab;
+      if(lab&&now>=lab.deadline){lab.phase="closed";lab.ledMask=1;lab.until=0;}
+      const action=parameters.action;
+      const issue=()=>("00000000000000000000000000000000"+(++this.captureSequence).toString(16)).slice(-32);
+      let issued:Record<string,string>={};
+      if(action==="prepare"){
+        if(lab&&lab.phase!=="closed")return this.fail("Pilot already active");
+        if(!((parameters.feature==="rumble"&&parameters.player===0)||(parameters.feature==="led"&&Number.isInteger(parameters.player)&&Number(parameters.player)>=1&&Number(parameters.player)<=4)))return this.fail("Invalid pilot action");
+        lab={token:issue(),phase:"prepared",feature:parameters.feature as "rumble"|"led",player:Number(parameters.player),deadline:now+30000,until:0,attempted:false,ledMask:1};
+        this.pilotLab=lab;issued={challenge:lab.token};
+      }else{
+        if(!lab||parameters.token!==lab.token)return this.fail("Invalid pilot token");
+        if(action==="arm"&&lab.phase==="prepared"&&parameters.confirmed===true){
+          lab.phase="armed";lab.token=issue();lab.deadline=Math.min(lab.deadline,now+5000);issued={session:lab.token};
+        }else if(action==="fire"&&lab.phase==="armed"&&parameters.confirmed===true){
+          if(lab.deadline-now<1000){lab.phase="closed";}else{
+            lab.phase="observing";lab.attempted=true;
+            if(lab.feature==="rumble")lab.until=now+500;else lab.ledMask=1<<(lab.player-1);
+          }
+        }else if(action==="cancel"){
+          lab.phase="closed";lab.ledMask=1;lab.until=0;
+        }else if(action!=="status"||lab.phase==="prepared")return this.fail("Invalid pilot command");
+      }
+      return {returnValue:true,simulation:true,physicalVerified:false,phase:lab.phase,attempted:lab.attempted,adapterAttempted:lab.attempted&&(lab.feature==="rumble"||lab.player!==1),result:0,cleanup:lab.phase==="closed"?0:null,quarantined:false,motorActive:lab.until>now,ledMask:lab.ledMask,...issued} as unknown as T;
+    }
     if(method==="feedback/simulation"){
+      if(this.pilotLab&&this.pilotLab.phase!=="closed"&&performance.now()<this.pilotLab.deadline)return this.fail("Close synthetic pilot first");
       if(this.scenario!=="feedback-lab")return this.fail("Feedback simulation mode required",14);
       const now=Math.floor(performance.now());
       if(this.feedbackLab&&now>=this.feedbackLab.deadline)this.feedbackLab=undefined;

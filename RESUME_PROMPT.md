@@ -420,3 +420,12 @@ normal GAMEPAD_EXPERIMENTAL_FEEDBACK=OFF remains. See
 docs/physical-feedback-pilot.md for proposed dispatcher contract and future
 authorized hardware test checklist. Continue offline with dispatcher
 contract fixtures and capability/battery/reconnection work.
+
+One-shot feedback rehearsal: API v12 feedback/pilot-simulation and
+--feedback-pilot-* commands restricted to existing feedback-simulation
+broker mode, mutually exclusive with group lab. broker_pilot_lab uses
+the actual private feedback_pilot state machine with only memory-backed
+fixture, server clock and random tokens. Separate inspection/arm/fire
+UI, cancel and lease cleanup; strict synthetic-only result validation.
+No physical route, selection, Linux provider call or TV access.
+Continue offline with battery/reconnection and capture performance.

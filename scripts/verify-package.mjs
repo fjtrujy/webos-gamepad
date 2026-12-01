@@ -27,7 +27,7 @@ const service = JSON.parse(extract(serviceDir + "services.json"));
 const servicePackage = JSON.parse(extract(serviceDir + "package.json"));
 check(app.id === appId && service.id === serviceId && servicePackage.name === serviceId,
   "Package namespace mismatch");
-const commands=["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"];
+const commands=["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "feedback/pilot-simulation", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"];
 check(JSON.stringify(service.services[0].commands.map(command=>command.name).sort())===JSON.stringify(commands),"Unexpected LS2 command manifest");
 check(!files.some(name => name.includes("com.superd22.bluetoothhid")), "Package would overwrite upstream");
 const html = extract(appDir + "index.html").toString();
@@ -122,6 +122,10 @@ case "$1" in
   --status) [ "$#" = 1 ] || exit 1; echo '{"returnValue":true,"mode":"passive","protocolVersion":2,"remainingMs":30000}' ;;
   --feedback-start) [ "$#" = 1 ] || exit 1; echo '{"returnValue":true,"simulation":true,"session":"0123456789abcdef0123456789abcdef"}' ;;
   --feedback-stop) [ "$#" = 2 ] && [ "$2" = 0123456789abcdef0123456789abcdef ] || exit 1; echo '{"returnValue":true,"simulation":true}' ;;
+  --feedback-pilot-prepare) [ "$#" = 3 ] && [ "$2" = led ] && [ "$3" = 2 ] || exit 1; echo '{"returnValue":true,"simulation":true,"physicalVerified":false,"phase":"prepared","attempted":false,"adapterAttempted":false,"result":0,"cleanup":null,"quarantined":false,"motorActive":false,"ledMask":1,"challenge":"0123456789abcdef0123456789abcdef"}' ;;
+  --feedback-pilot-arm) [ "$#" = 3 ] && [ "$2" = 0123456789abcdef0123456789abcdef ] && [ "$3" = confirmed ] || exit 1; echo '{"returnValue":true,"simulation":true,"physicalVerified":false,"phase":"armed","attempted":false,"adapterAttempted":false,"result":0,"cleanup":null,"quarantined":false,"motorActive":false,"ledMask":1,"session":"abcdef0123456789abcdef0123456789"}' ;;
+  --feedback-pilot-fire) [ "$#" = 3 ] && [ "$2" = abcdef0123456789abcdef0123456789 ] && [ "$3" = confirmed ] || exit 1; echo '{"returnValue":true,"simulation":true,"physicalVerified":false,"phase":"observing","attempted":true,"adapterAttempted":true,"result":0,"cleanup":null,"quarantined":false,"motorActive":false,"ledMask":2}' ;;
+  --feedback-pilot-cancel) [ "$#" = 2 ] && [ "$2" = abcdef0123456789abcdef0123456789 ] || exit 1; echo '{"returnValue":true,"simulation":true,"physicalVerified":false,"phase":"closed","attempted":true,"adapterAttempted":true,"result":0,"cleanup":0,"quarantined":false,"motorActive":false,"ledMask":1}' ;;
   --observe) exit 3 ;;
   --xinput-inspect)
     [ "$#" = 10 ] && [ "$2" = event6 ] && [ "$3" = 3 ] && [ "$4" = 1118 ] && [ "$5" = 654 ] && [ "$6" = 272 ] || exit 1
@@ -143,7 +147,7 @@ esac
       assert.equal(result.errorCode, 6);
     } });
     let responses = 0;
-    process.on("exit", () => assert.equal(responses, 19));
+    process.on("exit", () => assert.equal(responses, 25));
     service.handlers["input/list"]({ sender: "com.fjtrujy.webosgamepad", payload: {}, respond(result) {
       assert.deepEqual(result, { returnValue: true, devices: [{ name: "Fixture gamepad" }] });
       responses++;
@@ -180,6 +184,15 @@ esac
           assert.equal((await request("feedback/simulation",{action:"pulse",session:lab.session,slot:1,strong:50,weak:25,duration:500,confirmed:false})).errorCode,1);responses++;
           assert.deepEqual(await request("feedback/simulation",{action:"stop",session:lab.session}),{returnValue:true,simulation:true});responses++;
           assert.equal((await request("feedback/simulation",{action:"read",session:lab.session})).errorCode,1);responses++;
+          const prepared=await request("feedback/pilot-simulation",{action:"prepare",feature:"led",player:2});
+          assert.equal(prepared.phase,"prepared");responses++;
+          assert.equal((await request("feedback/pilot-simulation",{action:"arm",token:prepared.challenge,confirmed:false})).errorCode,1);responses++;
+          const armed=await request("feedback/pilot-simulation",{action:"arm",token:prepared.challenge,confirmed:true});
+          assert.equal(armed.phase,"armed");responses++;
+          assert.equal((await request("feedback/pilot-simulation",{action:"fire",token:armed.session,confirmed:true})).ledMask,2);responses++;
+          assert.equal((await request("feedback/pilot-simulation",{action:"fire",token:armed.session,confirmed:true})).errorCode,1);responses++;
+          const closed=await request("feedback/pilot-simulation",{action:"cancel",token:armed.session});
+          assert.equal(closed.cleanup,0);assert.equal(closed.ledMask,1);assert.equal(closed.physicalVerified,false);responses++;
           console.log("Extracted service verified broker success, missing-listener fallback and fail-closed errors");
         })().catch(error=>{console.error(error);process.exitCode=1;});
       } });

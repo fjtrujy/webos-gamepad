@@ -98,6 +98,7 @@ jailed_client --capture-read 0123456789abcdef0123456789abcdef | grep -q '"errorC
 jailed_client --capture-stop 0123456789abcdef0123456789abcdef | grep -q '"errorCode":12'
 echo 'Persistent capture rejects missing devices and unissued tokens'
 jailed_client --feedback-start | grep -q '"errorCode":14'
+jailed_client --feedback-pilot-prepare rumble 0 | grep -q '"errorCode":14'
 kill "$pid"; wait "$pid"; pid=
 "$broker" --serve-feedback-simulation "$name" 5904 5000 40 >>"$log" 2>&1 & pid=$!
 sleep 1
@@ -124,3 +125,36 @@ token=$(printf '%s\n' "$response" | sed -n 's/.*"session":"\([0-9a-f]*\)".*/\1/p
 sleep 6
 jailed_client --feedback-read "$token" | grep -q '"errorCode":11'
 echo 'Feedback simulation wire: explicit mode, synthetic-only isolation, independent outputs, stop and lease expiry verified'
+response=$(jailed_client --feedback-pilot-prepare led 2)
+challenge=$(printf '%s\n' "$response" | sed -n 's/.*"challenge":"\([0-9a-f]*\)".*/\1/p')
+[ "${#challenge}" = 32 ]
+printf '%s\n' "$response" | grep -q '"phase":"prepared"'
+jailed_client --feedback-start | grep -q '"errorCode":11'
+response=$(jailed_client --feedback-pilot-arm "$challenge" confirmed)
+session=$(printf '%s\n' "$response" | sed -n 's/.*"session":"\([0-9a-f]*\)".*/\1/p')
+[ "${#session}" = 32 ] && [ "$session" != "$challenge" ]
+printf '%s\n' "$response" | grep -q '"phase":"armed"'
+jailed_client --feedback-pilot-fire "$challenge" confirmed | grep -q '"errorCode":11'
+jailed_client --feedback-pilot-fire "$session" confirmed | grep -q '"ledMask":2'
+jailed_client --feedback-pilot-fire "$session" confirmed | grep -q '"errorCode":11'
+response=$(jailed_client --feedback-pilot-cancel "$session")
+printf '%s\n' "$response" | grep -q '"cleanup":0'
+printf '%s\n' "$response" | grep -q '"ledMask":1'
+printf '%s\n' "$response" | grep -q '"physicalVerified":false'
+echo 'One-shot synthetic pilot wire: separate tokens, replay rejection and LED restoration verified'
+response=$(jailed_client --feedback-pilot-prepare rumble 0)
+challenge=$(printf '%s\n' "$response" | sed -n 's/.*"challenge":"\([0-9a-f]*\)".*/\1/p')
+[ "${#challenge}" = 32 ]
+response=$(jailed_client --feedback-pilot-arm "$challenge" confirmed)
+session=$(printf '%s\n' "$response" | sed -n 's/.*"session":"\([0-9a-f]*\)".*/\1/p')
+[ "${#session}" = 32 ]
+response=$(jailed_client --feedback-pilot-fire "$session" confirmed)
+printf '%s\n' "$response" | grep -q '"adapterAttempted":true'
+printf '%s\n' "$response" | grep -q '"physicalVerified":false'
+sleep 1
+jailed_client --feedback-pilot-status "$session" | grep -q '"motorActive":false'
+sleep 5
+response=$(jailed_client --feedback-pilot-status "$session")
+printf '%s\n' "$response" | grep -q '"phase":"closed"'
+printf '%s\n' "$response" | grep -q '"cleanup":0'
+echo 'One-shot synthetic pilot wire: bounded pulse and nonrenewable lease verified'

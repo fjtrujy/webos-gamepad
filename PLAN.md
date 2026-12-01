@@ -1119,3 +1119,12 @@ Record progress here after each milestone, including failures and their causes, 
   Remaining: actual authenticated dispatcher/consent UI integration under
   a separate experimental gate, physical validation and battery/reconnect
   work. No TV access or hardware output.
+
+- [x] Offline one-shot pilot rehearsal: native broker memory-only provider
+  uses the actual feedback_pilot contract; API v12 feedback/pilot-simulation
+  validates action fields, phase, tokens and synthetic response. Diagnostic
+  UI separates inspection, authorization, final confirmation and cleanup.
+  Group lab and pilot mutually exclusive; no physical selector or route.
+  Browser/contract and real authenticated socket coverage, packaged LS2
+  smoke. Next: battery/reconnection work and capture profiling; physical
+  pilot integration and deployment remain explicitly deferred.

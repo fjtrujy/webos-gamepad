@@ -5,6 +5,14 @@ export type NativeExec = (name:string, args:string[], done:NativeDone) => void;
 const passive = ["--snapshot","--observe","--capabilities"];
 
 export function runNative(exec:NativeExec,args:string[],done:NativeDone):void {
+  if(args[0]&&args[0].indexOf("--feedback-pilot-")===0){
+    const op=args[0],token=/^[0-9a-f]{32}$/;
+    const valid=op==="--feedback-pilot-prepare"?args.length===3&&((args[1]==="rumble"&&args[2]==="0")||(args[1]==="led"&&/^[1-4]$/.test(args[2]))):
+      (op==="--feedback-pilot-arm"||op==="--feedback-pilot-fire")?args.length===3&&token.test(args[1])&&args[2]==="confirmed":
+      (op==="--feedback-pilot-status"||op==="--feedback-pilot-cancel")&&args.length===2&&token.test(args[1]);
+    if(!valid){done(new Error("Invalid synthetic pilot command"),"");return;}
+    exec("gamepad-broker-client",args,done);return;
+  }
   if(args[0]&&args[0].indexOf("--feedback-")===0){
     const sizes:Record<string,number>={"--feedback-start":1,"--feedback-read":2,"--feedback-stop":2,"--feedback-disconnect":3,"--feedback-player":5,"--feedback-pulse":7};
     if(!Object.prototype.hasOwnProperty.call(sizes,args[0])||args.length!==sizes[args[0]]||(args.length>1&&!/^[0-9a-f]{32}$/.test(args[1]))){done(new Error("Invalid feedback simulation request"),"");return;}

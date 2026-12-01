@@ -72,8 +72,9 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
   let pending: { selection:string; instance:string; issued:number; baselineAt:number|undefined } | undefined;
   let captureSession:{token:string;slots:number[]}|undefined;
   let feedbackToken:string|undefined;
+  let pilot:{token:string;phase:string}|undefined;
   service.register("health", message => {
-    message.respond({ returnValue: true, apiVersion: 11, readOnly: false, xinputInitialization: true });
+    message.respond({ returnValue: true, apiVersion: 12, readOnly: false, xinputInitialization: true });
   });
 
   service.register("broker/status", message=>{
@@ -85,7 +86,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
     invoke(message,done=>sample(["--status"],done),"broker-status");
   });
 
-  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe" | "xinput-inspect" | "xinput-activate" | "broker-status" | "capture" | "capture-start" | "capture-stop" | "feedback-start" | "feedback-read" | "feedback-stop", accepted?: (result: Record<string,unknown>)=>void, slots:number[]=[]): void {
+  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe" | "xinput-inspect" | "xinput-activate" | "broker-status" | "capture" | "capture-start" | "capture-stop" | "feedback-start" | "feedback-read" | "feedback-stop" | "pilot", accepted?: (result: Record<string,unknown>)=>void, slots:number[]=[]): void {
     if (busy) {
       message.respond({ returnValue: false, errorCode: 2, errorText: "Inventory already running" });
       return;
@@ -110,6 +111,23 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
           return;
         }
         if (!result || result.returnValue !== true) throw new Error("Invalid native result");
+        if(mode==="pilot"){
+          const action=message.payload.action,phase=result.phase;
+          const validPhase=action==="prepare"?phase==="prepared":action==="arm"?phase==="armed":action==="fire"?phase==="observing"||phase==="closed":action==="cancel"?phase==="closed":phase==="armed"||phase==="observing"||phase==="closed";
+          if(result.simulation!==true||result.physicalVerified!==false||!validPhase||typeof result.attempted!=="boolean"||typeof result.adapterAttempted!=="boolean"||
+             (result.adapterAttempted&&!result.attempted)||!isU16(result.result)||result.result>6||
+             (phase==="closed"?(!isU16(result.cleanup)||result.cleanup>6):result.cleanup!==null)||
+             typeof result.quarantined!=="boolean"||typeof result.motorActive!=="boolean"||!isU16(result.ledMask)||result.ledMask>15||
+             ((phase==="prepared"||phase==="armed")&&(result.attempted||result.motorActive||result.adapterAttempted))||
+             (phase==="closed"&&result.motorActive))throw Error("Invalid synthetic pilot state");
+          const key=action==="prepare"?"challenge":action==="arm"?"session":undefined;
+          const issued=key?result[key]:undefined;
+          if(key&&(typeof issued!=="string"||!/^[0-9a-f]{32}$/.test(issued)||(pilot&&pilot.token===issued)))throw Error("Invalid pilot token");
+          if((key!=="challenge"&&result.challenge!==undefined)||(key!=="session"&&result.session!==undefined))throw Error("Unexpected pilot token");
+          if(key)pilot={token:issued as string,phase:phase as string};
+          else if(pilot)pilot.phase=phase as string;
+          message.respond({returnValue:true,simulation:true,physicalVerified:false,phase,attempted:result.attempted,adapterAttempted:result.adapterAttempted,result:result.result,cleanup:result.cleanup,quarantined:result.quarantined,motorActive:result.motorActive,ledMask:result.ledMask,...(key?{[key]:issued}:{})});return;
+        }
         if(mode.indexOf("feedback-")===0){
           if(result.simulation!==true)throw Error("Expected simulation-only response");
           if(mode==="feedback-start"){
@@ -199,6 +217,28 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       return;
     }
     invoke(message, run, "inventory");
+  });
+
+  service.register("feedback/pilot-simulation",message=>{
+    if(message.sender!==APP_ID){message.respond({returnValue:false,errorCode:6,errorText:"Synthetic pilot caller not authorized"});return;}
+    const p=message.payload;
+    const invalid=()=>message.respond({returnValue:false,errorCode:1,errorText:"Invalid synthetic pilot request"});
+    if(message.isSubscription||!p||typeof p!=="object"||Array.isArray(p)||typeof p.action!=="string"){invalid();return;}
+    const fields:Record<string,string[]>={prepare:["feature","player"],arm:["token","confirmed"],fire:["token","confirmed"],status:["token"],cancel:["token"]};
+    const action=p.action;
+    if(!Object.prototype.hasOwnProperty.call(fields,action)||Object.keys(p).some(k=>k!=="action"&&!(k==="subscribe"&&p[k]===false)&&fields[action].indexOf(k)<0)){invalid();return;}
+    const args=["--feedback-pilot-"+action];
+    if(action==="prepare"){
+      if(!((p.feature==="rumble"&&p.player===0)||(p.feature==="led"&&isU16(p.player)&&p.player>=1&&p.player<=4))){invalid();return;}
+      args.push(p.feature,String(p.player));
+    }else{
+      if(!pilot||typeof p.token!=="string"||p.token!==pilot.token||
+         (action==="arm"&&pilot.phase!=="prepared")||(action==="fire"&&pilot.phase!=="armed")||(action==="status"&&pilot.phase==="prepared")){invalid();return;}
+      args.push(p.token);
+      if(action==="arm"||action==="fire"){if(p.confirmed!==true){invalid();return;}args.push("confirmed");}
+    }
+    pending=undefined;
+    invoke(message,done=>sample(args,done),"pilot");
   });
 
   service.register("feedback/simulation",message=>{

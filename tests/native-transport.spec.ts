@@ -97,3 +97,12 @@ test("feedback simulation only uses broker with no fallback",async()=>{
   }
   expect((await fixture(["--feedback-unknown",token],null)).calls).toEqual([]);
 });
+
+test("one-shot synthetic pilot has exact broker-only transport",async()=>{
+  const token="0123456789abcdef0123456789abcdef";
+  for(const req of [["--feedback-pilot-prepare","rumble","0"],["--feedback-pilot-prepare","led","2"],["--feedback-pilot-arm",token,"confirmed"],["--feedback-pilot-fire",token,"confirmed"],["--feedback-pilot-status",token],["--feedback-pilot-cancel",token]]){
+    const f=await fixture(req,failed(3));expect(f.calls).toEqual([{name:"gamepad-broker-client",args:req}]);
+  }
+  for(const req of [["--feedback-pilot-prepare","rumble","1"],["--feedback-pilot-fire",token,"false"],["--feedback-physical-fire",token,"confirmed"]])
+    expect((await fixture(req,null)).calls).toEqual([]);
+});

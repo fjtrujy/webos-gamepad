@@ -6,6 +6,7 @@
 #include "gamepad/capture.h"
 #include "capture_session.h"
 #include "broker_feedback.h"
+#include "broker_pilot_lab.h"
 #endif
 #include <errno.h>
 #include <fcntl.h>
@@ -34,11 +35,16 @@ static gp_multiplayer *stream_manager;
 static int64_t next_reconcile;
 static struct stat stream_jail;
 static gp_broker_feedback feedback;
+static gp_broker_pilot_lab pilot_lab;
 static bool feedback_lab;
 static void stream_tick(int64_t now)
 {
     struct stat current;
-    if(stopped){gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);return;}
+    if(stopped){gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);gp_feedback_pilot_close(&pilot_lab.pilot);return;}
+    if(gp_pilot_lab_active(&pilot_lab)){
+        if(stat(JAIL,&current)||current.st_dev!=stream_jail.st_dev||current.st_ino!=stream_jail.st_ino){gp_feedback_pilot_close(&pilot_lab.pilot);stopped=1;return;}
+        (void)gp_feedback_pilot_tick(&pilot_lab.pilot);
+    }
     if(gp_broker_feedback_active(&feedback)){
         if(stat(JAIL,&current)||current.st_dev!=stream_jail.st_dev||current.st_ino!=stream_jail.st_ino){gp_broker_feedback_close(&feedback);stopped=1;return;}
         (void)gp_broker_feedback_tick(&feedback,now);
@@ -74,6 +80,10 @@ static int64_t now_ms(void)
     if(clock_gettime(CLOCK_MONOTONIC,&t))return -1;
     return (int64_t)t.tv_sec*1000+t.tv_nsec/1000000;
 }
+#ifndef GP_BROKER_CLIENT_ONLY
+static int64_t pilot_clock(void *ctx){(void)ctx;return stopped?-1:now_ms();}
+static bool pilot_nonce(void *ctx,char out[33]){(void)ctx;return new_token(out);}
+#endif
 static bool ready(int fd,short events,int64_t deadline)
 {
     struct pollfd p={fd,events,0};
@@ -87,7 +97,7 @@ static bool ready(int fd,short events,int64_t deadline)
         remaining=deadline-now_ms();
         if(remaining<=0)return false;
         if(stream.capture.manager&&remaining>10)remaining=10;
-        if(gp_broker_feedback_active(&feedback)&&remaining>25)remaining=25;
+        if((gp_broker_feedback_active(&feedback)||gp_pilot_lab_active(&pilot_lab))&&remaining>25)remaining=25;
 #endif
         n=poll(&p,1,(int)remaining);
         if(n>0)return (p.revents&events)!=0;
@@ -190,6 +200,13 @@ static int dispatch(FILE *out,int argc,char **args,gp_broker_consent *consent,bo
             fputs("{\"returnValue\":false,\"errorCode\":14,\"errorText\":\"Feedback simulation mode required\"}\n",out);return ferror(out)?1:0;
         }
         if(now<0||now>=lifetime)return 1;
+        if(!strncmp(args[1],"--feedback-pilot-",17)){
+            if(!gp_broker_feedback_active(&feedback))return gp_pilot_lab_dispatch(&pilot_lab,argc,args,out,lifetime,pilot_clock,pilot_nonce);
+            fputs("{\"returnValue\":false,\"errorCode\":11,\"errorText\":\"Close feedback group first\"}\n",out);return ferror(out)?1:0;
+        }
+        if(gp_pilot_lab_active(&pilot_lab)){
+            fputs("{\"returnValue\":false,\"errorCode\":11,\"errorText\":\"Close synthetic pilot first\"}\n",out);return ferror(out)?1:0;
+        }
         if(argc==2&&!strcmp(args[1],"--feedback-start")){
             char token[33];
             if(new_token(token)&&gp_broker_feedback_start(&feedback,token,now)){
@@ -301,11 +318,11 @@ static void request(int fd,uid_t uid,gid_t gid,const struct stat *jail,int64_t l
     out=open_memstream(&response,&count);
     if(!out){gp_broker_consent_clear(consent);return;}
     rc=dispatch(out,argc,args,consent,recovery,lifetime);
-    if(fclose(out)||rc||!count||count>GP_BROKER_MAX_RESPONSE){free(response);gp_broker_consent_clear(consent);gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);return;}
+    if(fclose(out)||rc||!count||count>GP_BROKER_MAX_RESPONSE){free(response);gp_broker_consent_clear(consent);gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);gp_feedback_pilot_close(&pilot_lab.pilot);return;}
     length_encode(header,count);
     deadline=now_ms()+IO_MS;
     if(deadline>lifetime)deadline=lifetime;
-    if(!transfer(fd,header,4,true,deadline)||!transfer(fd,response,count,true,deadline)){gp_broker_consent_clear(consent);gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);}
+    if(!transfer(fd,header,4,true,deadline)||!transfer(fd,response,count,true,deadline)){gp_broker_consent_clear(consent);gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);gp_feedback_pilot_close(&pilot_lab.pilot);}
     free(response);
 }
 static int serve(const char *name,uid_t uid,gid_t gid,unsigned seconds,bool recovery)
@@ -330,7 +347,7 @@ static int serve(const char *name,uid_t uid,gid_t gid,unsigned seconds,bool reco
         if(peer(client,uid,gid,&jail))request(client,uid,gid,&jail,deadline,&consent,recovery);
         close(client);
     }
-    gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);gp_multiplayer_destroy(stream_manager);stream_manager=NULL;
+    gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);gp_feedback_pilot_close(&pilot_lab.pilot);gp_multiplayer_destroy(stream_manager);stream_manager=NULL;
     close(fd);puts("BROKER STOPPED");return 0;
 }
 #endif

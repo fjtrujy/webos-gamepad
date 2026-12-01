@@ -107,3 +107,37 @@ the actual TV remain unmeasured.
 5. Only after single-device results are understood, validate independent
    pads, disconnects, reconnects and performance on the actual TV.
    Expand the contract only with new evidence and explicit approval.
+
+## Implemented offline rehearsal (API v12)
+
+The previous logical operations now have a separate, simulation-only
+transport: `feedback/pilot-simulation` (prepare, arm, fire, status,
+cancel). This method accepts only a fixed synthetic controller and
+one action, not the physical inventory identity. Its broker commands
+are `--feedback-pilot-*` and can run only in the explicitly selected
+`--serve-feedback-simulation` mode. The normal passive and recovery
+modes reject them. The real physical command names remain absent.
+The synthetic single-action pilot and the four-fixture feedback group
+cannot run concurrently.
+
+The native dispatcher invokes the same feedback_pilot state machine
+using a memory-only provider, broker monotonic clock and random tokens.
+It never calls the Linux feedback provider. The LS2 service validates
+caller, exact fields, action, current token and phase; the transport
+has no fallback. Every successful response is explicitly synthetic
+and physicalVerified=false. Invalid consent is rejected before native
+dispatch. The app also validates these response markers and fields.
+
+The diagnostic screen reveals the rehearsal only after checking the
+broker mode. Separate inspection, authorization and final confirmation
+buttons exercise a fixed 500 ms/25% motor pulse or temporary player 2
+LED. Cancel, modal exit and visibility loss request cleanup; the
+nonrenewable broker lease is the fallback if a request is lost.
+The browser mock models the same phases but is not physical validation.
+Linux authenticated socket tests exercise the real C state machine,
+separate random tokens, replay rejection, exclusivity, restoration,
+pulse termination and nonrenewable expiry. The extracted IPK smoke
+tests the packaged service with an injected helper.
+
+There is still no physical dispatcher, UI activation, deployment or
+hardware validation. The normal hardware-write compile gate remains OFF.
