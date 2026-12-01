@@ -1107,3 +1107,15 @@ Record progress here after each milestone, including failures and their causes, 
   and capability screen. DS3 mapping retained; DS5 is not inferred from
   DS4 naming. No RGB writes or physical tests. Next: offline physical
   pilot contract/fault validation and battery/reconnection architecture.
+
+- [x] Offline physical-feedback pilot contract: private one-device,
+  one-action native prepare/arm/fire/status/cancel state machine; read-only
+  exact-instance inspection, distinct one-shot challenge and session
+  token, nonrenewable bounded lease, fixed 25%/500ms rumble or one DS3
+  player LED, fresh handle/clock checks, conditional cleanup and quarantine.
+  Fault-injected tests; current broker protocol rejects physical command
+  names and LS2 manifest stays unchanged. Documented future dispatcher
+  and authorized TV validation in docs/physical-feedback-pilot.md.
+  Remaining: actual authenticated dispatcher/consent UI integration under
+  a separate experimental gate, physical validation and battery/reconnect
+  work. No TV access or hardware output.

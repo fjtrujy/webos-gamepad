@@ -408,3 +408,15 @@ DS3 and DS4 share discovery guards; DualSense mapping is not inferred.
 Native SDK gp_capabilities grew; rebuild against matched headers/library.
 No physical writes, RGB adapter or TV execution. Continue offline physical
 pilot contract and fault validation, battery and reconnection architecture.
+
+Physical feedback pilot offline milestone: private feedback_pilot C state
+machine and gp_linux_feedback_inspect (read-only exact inventory and
+input/node inode fingerprint, advertised capability). One device/action,
+30s one-shot challenge, separate session token, nonrenewable max 5s lease,
+fixed 25%/500ms FF or one DS3 LED assignment, fresh identity and adapter
+boundary deadline checks, cancellation/cleanup status and quarantine.
+Injected fault tests only. No wire/LS2/CLI/UI physical command or deployment;
+normal GAMEPAD_EXPERIMENTAL_FEEDBACK=OFF remains. See
+docs/physical-feedback-pilot.md for proposed dispatcher contract and future
+authorized hardware test checklist. Continue offline with dispatcher
+contract fixtures and capability/battery/reconnection work.

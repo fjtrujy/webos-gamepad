@@ -42,6 +42,10 @@ int main(void)
      pulse[7]="false";CHECK(!gp_broker_encode(8,pulse,buffer,&size));pulse[7]="confirmed";
      pulse[4]="101";CHECK(!gp_broker_encode(8,pulse,buffer,&size));pulse[4]="50";
      pulse[3]="5";CHECK(!gp_broker_encode(8,pulse,buffer,&size));}
+    {char *pilot[]={"broker","--feedback-physical-fire","0123456789abcdef0123456789abcdef","confirmed"};
+     CHECK(!gp_broker_encode(4,pilot,buffer,&size));
+     pilot[1]="--feedback-physical-arm";CHECK(!gp_broker_encode(4,pilot,buffer,&size));
+     pilot[1]="--feedback-physical-prepare";CHECK(!gp_broker_encode(2,pilot,buffer,&size));}
     memset(buffer,0,sizeof buffer);CHECK(!gp_broker_parse(buffer,sizeof buffer,decoded,&count));
     puts("Broker protocol: fixed passive allowlist and bounded frames passed");
     return 0;

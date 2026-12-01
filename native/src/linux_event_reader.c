@@ -3,6 +3,7 @@
 #include "gamepad/feedback.h"
 #include "linux_ff_internal.h"
 #include "linux_leds_internal.h"
+#include "linux_feedback_provider.h"
 #include "led_owner.h"
 #include "gamepad/ds3_leds.h"
 #include <stdlib.h>
@@ -155,12 +156,6 @@ failed:
 gp_snapshot_result gp_linux_event_open(const gp_device *selected,gp_linux_event_reader **out)
 { return event_open(selected,out,false); }
 
-#ifdef GAMEPAD_EXPERIMENTAL_FEEDBACK
-struct gp_linux_ff {
-    gp_linux_event_reader *reader;
-    gp_ff_owner owner;
-    struct stat input_inode,node_inode;
-};
 static bool same_inode(const struct stat *a,const struct stat *b)
 { return a->st_dev==b->st_dev&&a->st_ino==b->st_ino; }
 static bool feedback_identity(gp_linux_event_reader *r,const struct stat *input_inode,const struct stat *node_inode)
@@ -175,6 +170,38 @@ static bool feedback_identity(gp_linux_event_reader *r,const struct stat *input_
     if(lstat(path,&input)||!S_ISDIR(input.st_mode)||!same_inode(&input,input_inode))return false;
     return resnapshot(r,&state)==GP_SNAPSHOT_OK;
 }
+gp_snapshot_result gp_linux_feedback_inspect(void *context,const gp_device *device,gp_feedback_inspection *out)
+{
+    gp_linux_event_reader *r=NULL;
+    gp_snapshot_result rc;
+    struct stat input,node;
+    char path[GP_SYSFS_SIZE+16];
+    gp_feedback caps;
+    gp_ds3_leds leds;
+    unsigned features=0;
+    (void)context;
+    if(!out)return GP_SNAPSHOT_INVALID;
+    memset(out,0,sizeof *out);
+    rc=event_open(device,&r,false);if(rc!=GP_SNAPSHOT_OK)return rc;
+    snprintf(path,sizeof path,"/sys%s",device->sysfs);
+    if(lstat(path,&input)||!S_ISDIR(input.st_mode)||fstat(r->fd,&node)||!feedback_identity(r,&input,&node)){
+        rc=GP_SNAPSHOT_GONE;goto done;
+    }
+    if(gp_linux_read_feedback(control,r,&caps)==GP_SNAPSHOT_OK&&caps.rumble==GP_RUMBLE_SUPPORTED&&caps.effects>0&&caps.effects<=FF_GAIN)
+        features|=GP_FEATURE_RUMBLE;
+    if(gp_read_ds3_leds("/sys",device,&leds)==GP_SNAPSHOT_OK&&leds.mapped)features|=GP_FEATURE_LEDS;
+    if(!feedback_identity(r,&input,&node)||!fresh_candidate(device)){rc=GP_SNAPSHOT_GONE;goto done;}
+    out->instance=(gp_feedback_instance){(uint64_t)input.st_dev,(uint64_t)input.st_ino,(uint64_t)node.st_dev,(uint64_t)node.st_ino};
+    out->features=features;rc=GP_SNAPSHOT_OK;
+done:
+    gp_linux_event_close(r);return rc;
+}
+#ifdef GAMEPAD_EXPERIMENTAL_FEEDBACK
+struct gp_linux_ff {
+    gp_linux_event_reader *reader;
+    gp_ff_owner owner;
+    struct stat input_inode,node_inode;
+};
 static bool ff_check(void *context)
 {
     gp_linux_ff *ff=context;
@@ -337,6 +364,10 @@ void gp_linux_event_close(gp_linux_event_reader *r)
     }
 }
 #else
+gp_snapshot_result gp_linux_feedback_inspect(void *context,const gp_device *device,gp_feedback_inspection *out)
+{
+    (void)context;(void)device;if(out)memset(out,0,sizeof *out);return GP_SNAPSHOT_UNSUPPORTED;
+}
 gp_snapshot_result gp_linux_event_open(const gp_device *selected, gp_linux_event_reader **out)
 {
     (void)selected;

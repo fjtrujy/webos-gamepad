@@ -31,6 +31,9 @@ int main(void)
      memset(&h,0xff,sizeof h);
      CHECK(p.open(p.context,NULL,GP_FEATURE_LEDS,&h)==expected&&!h.handle&&!h.io.check);
      CHECK(p.open(p.context,NULL,(gp_feedback_feature)3,&h)==GP_SNAPSHOT_INVALID&&!h.handle);}
+    {gp_feedback_inspection i;memset(&i,0xff,sizeof i);
+     CHECK(gp_linux_feedback_inspect(NULL,NULL,&i)!=GP_SNAPSHOT_OK);
+     CHECK(!i.features&&!i.instance.input_ino&&!i.instance.node_ino);}
     puts("Hardware feedback compile-time gate and invalid-selection rejection verified");
     return 0;
 }
