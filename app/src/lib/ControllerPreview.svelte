@@ -1,7 +1,7 @@
 <script lang="ts">
   import {t,localMessage} from "./localization";
-  import { mappedButtons, type Action, type Binding } from "./button-mapping";
-  import { logicalAxisValue, type AxisBinding } from "./controller-profile";
+  import type { Action, Binding } from "./button-mapping";
+  import { logicalAxisValue, mappedControlButtons, type AxisBinding } from "./controller-profile";
   import type { InputSnapshot } from "./input-state";
   export let state: InputSnapshot;
   export let bindings: Binding[];
@@ -25,7 +25,7 @@
     {action:"L3",label:"L3",x:236,y:285,width:48,height:28},
     {action:"R3",label:"R3",x:356,y:285,width:48,height:28}
   ];
-  $: logicalButtons = mappedButtons(state, bindings);
+  $: logicalButtons = mappedControlButtons(state, bindings, axes);
   $: values = Array.from({length:6}, (_, i) => logicalAxisValue(state, axes, i));
   $: visualButtons = controls.map(control => {
     const mapped = logicalButtons.find(button => button.action === control.action);

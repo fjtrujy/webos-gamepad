@@ -116,7 +116,27 @@ capability signature. Export remains explicit. The C functions `gp_controller_pr
 bound axis ranges. The consumer must explicitly resolve player conflicts
 and apply the mapping; no profile automatically assigns a player.
 
-The manager also supports importing either format into the selected
+For digital D-pads reported as Linux HAT axes, the export becomes
+`WGP-PAD-2` and may include roles 6 (horizontal) and 7 (vertical):
+
+```text
+A 6 16 -1 1 0 0 0
+A 7 17 -1 1 0 0 0
+```
+
+These records require an exact HAT code 16..23, range -1..1, flat 0,
+center 0 and deadzone 0. Optional inversion swaps the two directions.
+They populate existing logical Left/Right and Up/Down button bits,
+not new analog channels; diagonals are supported. Direct button
+assignments for either direction of a mapped pair are mutually exclusive.
+A malformed live HAT value invalidates the native mapped state. The UI
+leaves an invalid pair unavailable rather than guessing. Profiles without
+HAT bindings still export WGP-PAD-1, and both older formats remain readable.
+Rebuild native clients against this SDK: gp_mapping has room for eight
+bindings, while gp_mapped_state retains six analog channels and sixteen
+logical buttons.
+
+The manager also supports importing these formats into the selected
 controller's mapping preview. Paste the original LF text, validate,
 then explicitly replace the unsaved preview. Identity and ranges must
 match; stored mappings remain unchanged until explicitly saved. The
@@ -140,7 +160,7 @@ gamepad-four-player 10 event7 player1.txt event8 player2.txt
 ```
 
 The self-test needs no input devices. The live example accepts one to
-four explicit WGP-PAD-1 files, at most 1024 bytes each. Argument order
+four explicit WGP-PAD-1 or WGP-PAD-2 files, at most 1024 bytes each. Argument order
 selects player slots, regardless of the suggested reservation in the
 profile. It verifies the complete inventory, selected identity and
 profile capabilities before using input, then periodically reconciles

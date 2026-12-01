@@ -12,7 +12,9 @@ typedef enum {
     GP_LEFT_X, GP_LEFT_Y, GP_RIGHT_X, GP_RIGHT_Y, GP_LEFT_TRIGGER, GP_RIGHT_TRIGGER,
     GP_LOGICAL_AXIS_COUNT
 } gp_logical_axis;
-typedef enum { GP_AXIS_CENTERED, GP_AXIS_UNIPOLAR } gp_axis_mode;
+/* Hat bindings produce digital actions, not additional analog outputs. */
+enum { GP_DPAD_X=GP_LOGICAL_AXIS_COUNT, GP_DPAD_Y, GP_MAPPING_AXIS_COUNT };
+typedef enum { GP_AXIS_CENTERED, GP_AXIS_UNIPOLAR, GP_AXIS_HAT } gp_axis_mode;
 
 typedef struct { uint16_t code; uint8_t action; } gp_button_binding;
 typedef struct {
@@ -25,7 +27,7 @@ typedef struct {
 } gp_axis_binding;
 typedef struct {
     gp_button_binding buttons[GP_ACTION_COUNT];
-    gp_axis_binding axes[GP_LOGICAL_AXIS_COUNT];
+    gp_axis_binding axes[GP_MAPPING_AXIS_COUNT];
     size_t button_count, axis_count;
 } gp_mapping;
 typedef struct {

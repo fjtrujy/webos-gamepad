@@ -882,3 +882,28 @@ test("battery monitor refreshes charge state and clears stale values on disconne
   await expect(screen.getByText("8%",{exact:true})).toHaveCount(0);
   await expect(screen.getByRole("button",{name:"Resume automatic capability refresh"})).toBeDisabled();
 });
+
+
+test("digital cruceta and modern trigger profile is previewed, saved and exported",async({page})=>{
+  await page.goto("/?scenario=hat-controller");
+  const card=page.getByRole("group",{name:"Native Fixture HAT DS4"});
+  const tester=page.getByRole("region",{name:"Controller input tester"});
+  const mapping=tester.getByRole("region",{name:"Button mapping preview"});
+  await card.getByRole("button",{name:"Test input"}).click();
+  await tester.getByRole("button",{name:"Map buttons"}).click();
+  await mapping.getByRole("button",{name:"Preview suggested layout"}).click();
+  await mapping.getByRole("button",{name:"Apply suggested preview"}).click();
+  await expect(mapping.getByTestId("logical-button-Left")).toHaveAttribute("data-state","pressed");
+  await expect(mapping.getByTestId("logical-button-Down")).toHaveAttribute("data-state","pressed");
+  await expect(mapping.getByTestId("logical-button-Right")).toHaveAttribute("data-state","released");
+  await expect(mapping.getByTestId("logical-left-analog-trigger")).toHaveAttribute("data-state","mapped");
+  await mapping.getByRole("button",{name:"Save button mapping"}).click();
+  await mapping.getByRole("button",{name:"Configure native axis profile"}).click();
+  await mapping.getByRole("button",{name:"Save axis assignments"}).click();
+  await mapping.getByRole("button",{name:"Export complete native profile"}).click();
+  await expect(mapping.getByRole("textbox",{name:"Complete native profile"})).toHaveValue(/^WGP-PAD-2\n/);
+  await page.reload();
+  await card.getByRole("button",{name:"Test input"}).click();
+  await tester.getByRole("button",{name:"Map buttons"}).click();
+  await expect(mapping.getByTestId("logical-button-Left")).toHaveAttribute("data-state","pressed");
+});

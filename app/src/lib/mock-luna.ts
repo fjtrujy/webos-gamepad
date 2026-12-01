@@ -3,8 +3,8 @@ import { TypeOfDevice, type Device } from "./interfaces/bluetooth-device.interfa
 import {FeedbackSimulation} from "./feedback-simulation";
 import type { LunaTransport, NativeInput, PairingEvent } from "./management";
 
-export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey" | "ds3-inactive" | "ds3-activation-error" | "ds3-no-input" | "ds3-legacy-usb" | "xinput-inactive" | "feedback-lab" | "battery-monitor";
-export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "xinput-inactive", "feedback-lab", "battery-monitor"];
+export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey" | "ds3-inactive" | "ds3-activation-error" | "ds3-no-input" | "ds3-legacy-usb" | "xinput-inactive" | "feedback-lab" | "battery-monitor" | "hat-controller";
+export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "xinput-inactive", "feedback-lab", "battery-monitor", "hat-controller"];
 
 function device(index: number, name: string, paired: boolean, connected: boolean): Device {
   return {
@@ -93,6 +93,7 @@ export class MockLuna implements LunaTransport {
     if(this.scenario==="battery-monitor")return this.batteryReads>=3?[]:[usb];
     if (this.scenario === "usb" || this.scenario === "unavailable" || this.scenario === "ds3-legacy-usb") return [usb];
     if(this.scenario==="xinput-inactive")return [{...usb,vendor:0x045e,product:0x028e,version:0x0110,name:"Fixture XInput clone",event:"event23",joystick:"js3",sysfs:"/devices/mock/xpad/input/input23"}];
+    if(this.scenario==="hat-controller")return [{...usb,bus:5,product:0x05c4,version:0x8001,name:"Fixture HAT DS4",unique:"02:00:00:00:00:11",event:"event21",joystick:"js1",sysfs:"/devices/mock/ds4/input/input21"}];
     if (this.scenario === "mixed") return [
       { ...usb, bus: 5, product: 0x05c4, name: "Fixture DS4", unique: "02:00:00:00:00:11", event: "event21", joystick: "js1", sysfs: "/devices/mock/ds4/input/input21" },
       { ...usb, bus: 5, product: 0x0ce6, name: "Fixture DualSense", unique: "02:00:00:00:00:12", event: "event22", joystick: "js2", sysfs: "/devices/mock/ds5/input/input22" },
@@ -268,6 +269,10 @@ export class MockLuna implements LunaTransport {
       if (this.scenario === "mixed" && input.product === 0x05c4) {
         state.buttons.push(...[307,308,310,311,314,315,317,318,544,545,546,547]
           .map(code=>({code,pressed:false})));
+      }
+      if(this.scenario==="hat-controller"){
+        state.buttons=[304,305,307,308,310,311,312,313,314,315,316,317,318].map(code=>({code,pressed:false}));
+        state.axes=[0,1,2,3,4,5,16,17].map(code=>({code,value:code<16?(code===2||code===5?0:128):code===16?-1:1,minimum:code<16?0:-1,maximum:code<16?255:1,flat:0}));
       }
       if (this.scenario === "ds3-legacy-usb") {
         state.buttons=Array.from({length:16},(_,i)=>({code:288+i,pressed:i===14&&phase===1}));

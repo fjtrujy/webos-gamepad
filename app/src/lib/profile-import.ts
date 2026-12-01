@@ -22,7 +22,8 @@ export function importNativeProfile(text:string,key:string,state:InputSnapshot):
     throw new Error("Invalid profile text; use the original LF format");
   const lines=text.split("\n");
   const version=lines.shift();
-  const full=version==="WGP-PAD-1";
+  const hats=version==="WGP-PAD-2";
+  const full=version==="WGP-PAD-1"||hats;
   if(!full&&version!=="WGP-BUTTONS-1")throw new Error("Unsupported profile format");
   if(lines.shift()!==key)throw new Error("Profile does not match the selected controller");
   if(lines.pop()!==""||lines.pop()!=="END")throw new Error("Missing profile terminator");
@@ -37,8 +38,8 @@ export function importNativeProfile(text:string,key:string,state:InputSnapshot):
   for(const line of lines){
     const fields=line.split(" ");
     if(full&&fields[0]==="A"){
-      if(fields.length!==8||axes.length>=6)throw new Error("Invalid axis record");
-      axes.push({role:number(fields[1],0,5),code:number(fields[2],0,63),
+      if(fields.length!==8||axes.length>=(hats?8:6))throw new Error("Invalid axis record");
+      axes.push({role:number(fields[1],0,hats?7:5),code:number(fields[2],0,63),
         minimum:number(fields[3],-2147483648,2147483647),
         maximum:number(fields[4],-2147483648,2147483647),
         center:number(fields[5],-2147483648,2147483647),
@@ -52,6 +53,7 @@ export function importNativeProfile(text:string,key:string,state:InputSnapshot):
   // Reuse export validation to reject duplicate roles/codes, malformed
   // signatures and mismatched ranges. Button-only imports retain axes.
   exportControllerProfile(key,buttons,axes,player||0,state);
+  if(hats&&!axes.some(a=>a.role>=6))throw Error("Invalid HAT profile version");
   if(!full)exportButtonProfile(key,buttons);
   return full?{buttons,axes,player}:{buttons};
 }

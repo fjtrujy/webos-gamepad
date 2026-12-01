@@ -1,5 +1,5 @@
 import {controllerFamily} from "./controller-family";
-import {assignNativeAxis,type AxisBinding} from "./controller-profile";
+import {assignNativeAxis,DPAD_X,DPAD_Y,isDigitalHat,type AxisBinding} from "./controller-profile";
 import {validSnapshot,type InputSnapshot} from "./input-state";
 import {validBindings,type Action,type Binding} from "./button-mapping";
 import type {NativeInput} from "./management";
@@ -44,13 +44,25 @@ export function suggestedMapping(input:NativeInput,state:InputSnapshot):MappingT
   const buttons=(legacy?legacyDs3Buttons:standardButtons).filter(([,code])=>codes.includes(code)).map(([action,code])=>({action,code}));
   if(!validBindings(buttons,codes))return undefined;
   let axes:AxisBinding[]=[];
-  // Only suggest complete stick pairs. Trigger roles are deliberately
-  // left unassigned: USB/BT driver layouts can differ.
+  // Only suggest complete stick pairs. Trigger roles require the exact
+  // modern PlayStation driver convention and capability signature.
   for(const [role,x,y] of [[0,0,1],legacy?[2,2,5]:[2,3,4]]){
     const a=state.axes.find(axis=>axis.code===x),b=state.axes.find(axis=>axis.code===y);
     if(!a||!b||a.maximum-a.minimum<2||b.maximum-b.minimum<2)continue;
     axes=assignNativeAxis(axes,role,a);
     axes=assignNativeAxis(axes,role+1,b);
+  }
+  if(!legacy){
+    for(const [role,code,negative,positive] of [[DPAD_X,16,"Left","Right"],[DPAD_Y,17,"Up","Down"]] as const){
+      const axis=state.axes.find(a=>a.code===code);
+      if(axis&&isDigitalHat(axis)&&!buttons.some(b=>b.action===negative||b.action===positive))
+        axes=assignNativeAxis(axes,role,axis);
+    }
+    const modern=(family.id==="ds4"||family.id==="dualsense")&&(input.version&0x8000)!==0 &&
+      codes.length===13&&[304,305,307,308,310,311,312,313,314,315,316,317,318].every(c=>codes.includes(c))&&
+      state.axes.length===8&&[0,1,2,3,4,5].every(code=>state.axes.some(a=>a.code===code&&a.minimum===0&&a.maximum===255&&a.flat===0))&&
+      [16,17].every(code=>state.axes.some(a=>a.code===code&&isDigitalHat(a)));
+    if(modern)for(const [role,code] of [[4,2],[5,5]])axes=assignNativeAxis(axes,role,state.axes.find(a=>a.code===code)!);
   }
   return {label:family.label+(legacy?" · legacy Linux USB layout":" · standard Linux layout"),buttons,axes};
 }

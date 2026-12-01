@@ -1166,3 +1166,11 @@ Record progress here after each milestone, including failures and their causes, 
   and physical behavior on old webOS remain unverified. Next: improve
   controller layout suggestions and native mapping coverage for hats and
   triggers; maintain compatibility and explicit previews.
+
+- [x] Digital HAT D-pad mapping: explicit horizontal/vertical roles,
+  diagonal/inverted values, conflict checks against physical buttons,
+  strict WGP-PAD-2 C/TS import/export, legacy formats retained.
+  Modern PlayStation trigger preview requires the version convention
+  and exact complete capability shape; never infer triggers on older
+  or ambiguous layouts. Shared fixture, native, contracts and browser
+  save/reload coverage. Rebuild consumers of gp_mapping with updated SDK.

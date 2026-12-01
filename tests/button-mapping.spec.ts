@@ -5,7 +5,7 @@ import { axisProfileKey, loadAxisProfiles, saveAxisProfile, AXIS_PROFILE_KEY } f
 import {importNativeProfile} from "../app/src/lib/profile-import";
 import {suggestedMapping} from "../app/src/lib/mapping-template";
 import { candidates, initialPositions, assignPosition, readPositions } from "../app/src/lib/multiplayer-test";
-import { assignNativeAxis, exportControllerProfile, logicalAxisValue } from "../app/src/lib/controller-profile";
+import { assignNativeAxis, exportControllerProfile, logicalAxisValue, mappedControlButtons, hatConflict } from "../app/src/lib/controller-profile";
 import type { NativeInput } from "../app/src/lib/management";
 import type { InputSnapshot } from "../app/src/lib/input-state";
 import {stateChanged} from "../app/src/lib/input-state";
@@ -199,4 +199,33 @@ test("four-player sweep is serialized, rotates, rejects reused instances and ign
   expect(readings.find(r=>r.slot===3).error).toContain("changed");
   let active=true;
   await readPositions(positions,0,{listNativeInputs:async()=>inputs,sampleInput:async()=>{active=false;return snapshot;}},()=>active,()=>{throw new Error("late publication");});
+});
+
+
+test("digital HAT profiles round-trip and map diagonal directions without analog channels",()=>{
+  const state={...snapshot,axes:[{code:16,value:-1,minimum:-1,maximum:1,flat:0},{code:17,value:-1,minimum:-1,maximum:1,flat:0}]};
+  const key=mappingKey(input,input.unique,state,[input])!;
+  const text=readFileSync("native/tests/fixtures/controller-profile-hat.txt","utf8");
+  const imported=importNativeProfile(text,key,state);
+  expect(exportControllerProfile(key,imported.buttons,imported.axes!,imported.player!,state)).toBe(text);
+  expect(mappedControlButtons(state,imported.buttons,imported.axes!).filter(b=>b.pressed).map(b=>b.action)).toEqual(["South","Left","Down"]);
+  expect(logicalAxisValue(state,imported.axes!,6)).toBeUndefined();
+  expect(mappedControlButtons({...state,axes:state.axes.map(a=>({...a,value:0}))},[],imported.axes!).every(b=>!b.pressed)).toBe(true);
+  expect(mappedControlButtons({...state,axes:[{...state.axes[0],value:2},state.axes[1]]},[],imported.axes!).map(b=>b.action)).toEqual(["Up","Down"]);
+  expect(hatConflict([{action:"Left",code:304}],imported.axes!)).toBe(true);
+  expect(()=>exportControllerProfile(key,[{action:"Left",code:304}],imported.axes!,2,state)).toThrow();
+  for(const invalid of [text.replace("WGP-PAD-2","WGP-PAD-1"),text.replace("A 7 17","A 6 17"),text.replace("A 7 17","A 7 16"),text.replace("A 6 16 -1 1 0 0 0","A 6 16 -1 1 0 1 0")])
+    expect(()=>importNativeProfile(invalid,key,state)).toThrow();
+  const store=storage(),axisKey=axisProfileKey(input,input.unique,state,[input])!;
+  saveAxisProfile(store,axisKey,imported.axes!);
+  expect(loadAxisProfiles(store)[0].bindings).toEqual(imported.axes);
+});
+
+test("modern PlayStation trigger suggestions require exact driver convention and signature",()=>{
+  const modern={...input,product:0x0ce6,version:0x8001};
+  const state={buttons:[304,305,307,308,310,311,312,313,314,315,316,317,318].map(code=>({code,pressed:false})),
+    axes:[0,1,2,3,4,5,16,17].map(code=>({code,value:code<16?128:0,minimum:code<16?0:-1,maximum:code<16?255:1,flat:0}))};
+  expect(suggestedMapping(modern,state)!.axes.map(a=>[a.role,a.code])).toEqual([[0,0],[1,1],[2,3],[3,4],[4,2],[5,5],[6,16],[7,17]]);
+  expect(suggestedMapping({...modern,version:1},state)!.axes.map(a=>a.role)).toEqual([0,1,2,3,6,7]);
+  expect(suggestedMapping(modern,{...state,buttons:[...state.buttons,{code:544,pressed:false}]})!.axes.map(a=>a.role)).toEqual([0,1,2,3,6]);
 });

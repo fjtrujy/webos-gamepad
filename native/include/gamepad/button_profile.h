@@ -23,6 +23,7 @@ bool gp_button_profile_map(const gp_button_profile *profile, const gp_device *de
 
 /* WGP-PAD-1 extends the button-only format with explicit logical axis
  * bindings and a suggested player reservation (0 unassigned, 1..4).
+ * WGP-PAD-2 adds explicit digital hat roles 6/7; at least one required.
  * No player assignment or hardware action is performed by parsing. */
 typedef struct {
     gp_button_profile controls;

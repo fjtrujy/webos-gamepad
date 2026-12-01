@@ -72,11 +72,13 @@ static bool parse_profile(const char *text, size_t size, gp_button_profile *out,
     gp_mapped_state checked;
     cursor c;
     unsigned code, action;
+    bool hats=false,has_hat=false;
     if (!out) return false;
     memset(out, 0, sizeof(*out));
     if (!text || !size || size > GP_BUTTON_PROFILE_MAX) return false;
     c = (cursor){text, text + size};
-    if (!literal(&c, player ? "WGP-PAD-1\n" : "WGP-BUTTONS-1\n") || !address(&c, p.address) ||
+    if(player)hats=literal(&c,"WGP-PAD-2\n");
+    if ((!hats&&!literal(&c, player ? "WGP-PAD-1\n" : "WGP-BUTTONS-1\n")) || !address(&c, p.address) ||
         !field(&c, &p.bus) || (p.bus != 3 && p.bus != 5) ||
         !field(&c, &p.vendor) || !field(&c, &p.product) || !field(&c, &p.version) ||
         !consume(&c, '/')) return false;
@@ -95,8 +97,9 @@ static bool parse_profile(const char *text, size_t size, gp_button_profile *out,
             unsigned deadzone, inverted;
             int32_t minimum, maximum, center;
             gp_axis_binding b = {0};
-            if (p.mapping.axis_count >= GP_LOGICAL_AXIS_COUNT ||
-                !number(&c, GP_LOGICAL_AXIS_COUNT - 1, &action) || !consume(&c, ' ') ||
+            unsigned roles=hats?GP_MAPPING_AXIS_COUNT:GP_LOGICAL_AXIS_COUNT;
+            if (p.mapping.axis_count >= roles ||
+                !number(&c, roles - 1, &action) || !consume(&c, ' ') ||
                 !number(&c, GP_MAX_AXES - 1, &code) || !consume(&c, ' ') ||
                 !signed_number(&c, &minimum) || !consume(&c, ' ') ||
                 !signed_number(&c, &maximum) || !consume(&c, ' ') ||
@@ -105,8 +108,9 @@ static bool parse_profile(const char *text, size_t size, gp_button_profile *out,
                 !number(&c, 1, &inverted) || !consume(&c, '\n')) return false;
             b.code = (uint16_t)code;
             b.logical_axis = (uint8_t)action;
-            b.mode = action >= GP_LEFT_TRIGGER ? GP_AXIS_UNIPOLAR : GP_AXIS_CENTERED;
-            if (b.mode == GP_AXIS_UNIPOLAR && center != 0) return false;
+            b.mode = action>=GP_DPAD_X?GP_AXIS_HAT:action >= GP_LEFT_TRIGGER ? GP_AXIS_UNIPOLAR : GP_AXIS_CENTERED;
+            if (b.mode != GP_AXIS_CENTERED && center != 0) return false;
+            if(b.mode==GP_AXIS_HAT)has_hat=true;
             b.minimum = minimum; b.maximum = maximum; b.center = center;
             b.deadzone_percent = (uint8_t)deadzone; b.inverted = inverted != 0;
             if (!gp_snapshot_add_axis(&signature, code, minimum, minimum, maximum, 0)) return false;
@@ -119,7 +123,7 @@ static bool parse_profile(const char *text, size_t size, gp_button_profile *out,
             !number(&c, UINT16_MAX, &code) || !consume(&c, '\n')) return false;
         p.mapping.buttons[p.mapping.button_count++] = (gp_button_binding){(uint16_t)code, (uint8_t)action};
     }
-    if (c.p != c.end || !gp_map_snapshot(&p.mapping, &signature, &checked)) return false;
+    if (c.p != c.end || (hats&&!has_hat) || !gp_map_snapshot(&p.mapping, &signature, &checked)) return false;
     *out = p;
     return true;
 }

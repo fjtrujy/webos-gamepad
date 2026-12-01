@@ -34,10 +34,11 @@ bool gp_map_snapshot(const gp_mapping *m, const gp_snapshot *s, gp_mapped_state 
 {
     gp_mapped_state result = {0};
     uint64_t axis_codes = 0;
+    uint32_t roles = 0;
     size_t i, j;
     if (!out) return false;
     memset(out, 0, sizeof(*out));
-    if (!m || !s || m->button_count > GP_ACTION_COUNT || m->axis_count > GP_LOGICAL_AXIS_COUNT ||
+    if (!m || !s || m->button_count > GP_ACTION_COUNT || m->axis_count > GP_MAPPING_AXIS_COUNT ||
         s->button_count > GP_MAX_BUTTONS || s->axis_count > GP_MAX_AXES) return false;
     for (i = 0; i < m->button_count; ++i) {
         const gp_button_binding *b = &m->buttons[i];
@@ -60,15 +61,29 @@ bool gp_map_snapshot(const gp_mapping *m, const gp_snapshot *s, gp_mapped_state 
         uint64_t codebit;
         size_t matches = 0;
         const gp_axis *axis = NULL;
-        if (b->logical_axis >= GP_LOGICAL_AXIS_COUNT || b->code >= GP_MAX_AXES) return false;
-        if ((b->logical_axis >= GP_LEFT_TRIGGER) != (b->mode == GP_AXIS_UNIPOLAR)) return false;
+        if (b->logical_axis >= GP_MAPPING_AXIS_COUNT || b->code >= GP_MAX_AXES) return false;
         bit = UINT32_C(1) << b->logical_axis;
         codebit = UINT64_C(1) << b->code;
-        if ((result.axes_available & bit) || (axis_codes & codebit)) return false;
+        if ((roles & bit) || (axis_codes & codebit)) return false;
         for (j = 0; j < s->axis_count; ++j)
             if (s->axes[j].code == b->code) { ++matches; axis = &s->axes[j]; }
-        if (matches != 1 || !axis_value(b, axis, &result.axes[b->logical_axis])) return false;
-        result.axes_available |= bit;
+        if(matches!=1)return false;
+        if(b->logical_axis>=GP_DPAD_X){
+            unsigned negative=b->logical_axis==GP_DPAD_X?GP_LEFT:GP_UP;
+            unsigned positive=b->logical_axis==GP_DPAD_X?GP_RIGHT:GP_DOWN;
+            uint32_t pair=(UINT32_C(1)<<negative)|(UINT32_C(1)<<positive);
+            int32_t value=axis->value;
+            if(b->mode!=GP_AXIS_HAT||b->code<16||b->code>23||b->minimum!=-1||b->maximum!=1||b->center||b->deadzone_percent||
+               axis->minimum!=-1||axis->maximum!=1||axis->flat||value<-1||value>1||(result.buttons_available&pair))return false;
+            if(b->inverted)value=-value;
+            result.buttons_available|=pair;
+            if(value)result.buttons_pressed|=UINT32_C(1)<<(value<0?negative:positive);
+        }else{
+            if(b->mode!=(b->logical_axis>=GP_LEFT_TRIGGER?GP_AXIS_UNIPOLAR:GP_AXIS_CENTERED)||
+               !axis_value(b,axis,&result.axes[b->logical_axis]))return false;
+            result.axes_available|=bit;
+        }
+        roles|=bit;
         axis_codes |= codebit;
     }
     *out = result;

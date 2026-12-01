@@ -469,3 +469,9 @@ multi_index, global brightness separate; white pattern not player number.
 Independent read-only metadata, strict LS2/model/UI validation. SDK
 struct changed: rebuild clients. No TV access or driver/feedback writes.
 Next: layout suggestions and hat/trigger mapping coverage offline.
+
+Digital cruceta milestone: WGP-PAD-2 adds explicit HAT roles 6/7 mapped to
+the existing four D-pad logical button bits. WGP-PAD-1 and WGP-BUTTONS-1
+remain readable; exports without HAT remain v1. gp_mapping ABI expanded;
+rebuild clients. Modern PlayStation trigger suggestions require exact
+0x8000 version convention and full input signature. All offline.

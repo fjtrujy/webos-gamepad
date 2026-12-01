@@ -3,7 +3,7 @@
   import type { NativeInput } from "./management";
   import { errorMessage } from "./management";
   import { axisName, type InputSnapshot, type InputAxis } from "./input-state";
-  import { axisRoles, assignNativeAxis, exportControllerProfile, type AxisBinding } from "./controller-profile";
+  import { axisRoles, assignNativeAxis, exportControllerProfile, hatConflict, mappedControlButtons, type AxisBinding } from "./controller-profile";
   import { calibrationKey, loadCalibrations } from "./calibration";
   import { loadProfiles } from "./profiles";
   import ControllerPreview from "./ControllerPreview.svelte";
@@ -11,7 +11,7 @@
   import { sameInput } from "./controller-identity";
   import { importNativeProfile,type ImportedProfile } from "./profile-import";
   import { suggestedMapping } from "./mapping-template";
-  import { actions, assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons, exportButtonProfile,
+  import { actions, assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, exportButtonProfile,
     type Action, type Binding } from "./button-mapping";
   export let input: NativeInput;
   export let state: InputSnapshot;
@@ -55,12 +55,13 @@
   $: persistent = !!key && key === mappingKey(input,address,state,alternatives);
   $: compatible = sameInput(initialInput,input) && !!signature && signature === buttonSignature(state);
   $: axisPreviewCompatible = compatible && initialAxes === axisCapabilitySignature(state);
-  $: mapped = compatible ? mappedButtons(state, bindings) : [];
+  $: mapped = compatible ? mappedControlButtons(state, bindings, axisPreviewCompatible?axisBindings:[]) : [];
   $: template = compatible ? suggestedMapping(input,state) : undefined;
   function applyTemplate(){
     if(!templateConfirmed||!compatible)return;
     const suggestion=suggestedMapping(input,state);
     if(!suggestion)return;
+    if(hatConflict(suggestion.buttons,axisPreviewCompatible&&!axisBindings.length?suggestion.axes:axisBindings)){error="D-pad button and HAT assignments conflict";return;}
     bindings=suggestion.buttons;
     // Keep existing calibration and axis choices; fill only an empty
     // axis preview, when its full capability signature is still valid.
@@ -73,7 +74,9 @@
   function assign(code?: number) {
     if (!compatible) return;
     try {
-      bindings = assignButton(bindings, selected, code, state.buttons.map(button => button.code));
+      const next = assignButton(bindings, selected, code, state.buttons.map(button => button.code));
+      if(hatConflict(next,axisBindings))throw Error("D-pad button and HAT assignments conflict");
+      bindings=next;
       exported = "";
       completeExport = "";
       message = "Unsaved mapping preview"; error = "";
@@ -87,7 +90,10 @@
   function save(remove = false) {
     if (!persistent || !compatible) return;
     try {
-      saveMapping(window.localStorage, key, remove ? [] : bindings);
+      const next=remove?[]:bindings;
+      const savedAxes=axisKey?loadAxisProfiles(window.localStorage).find(entry=>entry.key===axisKey)?.bindings||[]:[];
+      if(hatConflict(next,axisBindings)||hatConflict(next,savedAxes))throw Error("D-pad button and HAT assignments conflict");
+      saveMapping(window.localStorage, key, next);
       if (remove) bindings = [];
       exported = "";
       completeExport = "";
@@ -104,7 +110,9 @@
     try {
       const id = persistent ? calibrationKey(input, address, axis.code) : undefined;
       const saved = axisRole < 4 && id ? loadCalibrations(window.localStorage).entries.find(entry => entry.key === id)?.settings : undefined;
-      axisBindings = assignNativeAxis(axisBindings, axisRole, axis, saved);
+      const next=assignNativeAxis(axisBindings, axisRole, axis, saved);
+      if(hatConflict(bindings,next))throw Error("D-pad button and HAT assignments conflict");
+      axisBindings=next;
       axisMessage = "Unsaved axis assignments";
       completeExport = ""; error = "";
     } catch (failure) { error = errorMessage(failure); }
@@ -121,7 +129,10 @@
   function persistAxes(remove = false) {
     if (!persistent || !axisCompatible || !axisPreviewCompatible) return;
     try {
-      saveAxisProfile(window.localStorage,axisKey,remove ? [] : axisBindings);
+      const next=remove?[]:axisBindings;
+      const savedButtons=loadMappings(window.localStorage).find(entry=>entry.key===key)?.bindings||[];
+      if(hatConflict(bindings,next)||hatConflict(savedButtons,next))throw Error("D-pad button and HAT assignments conflict");
+      saveAxisProfile(window.localStorage,axisKey,next);
       if (remove) axisBindings = [];
       completeExport = "";
       axisMessage = remove ? "Saved axis assignments removed" : "Axis assignments saved";
@@ -131,7 +142,7 @@
   function validateImport() {
     pendingImport=undefined; importError=""; importMessage="";
     if(!persistent||!compatible||!axisCompatible)return;
-    try { pendingImport=importNativeProfile(importText,key,state); }
+    try { const next=importNativeProfile(importText,key,state); if(hatConflict(next.buttons,next.axes??axisBindings))throw Error("D-pad button and HAT assignments conflict"); pendingImport=next; }
     catch(failure){importError=errorMessage(failure);}
   }
   function applyImport(){
@@ -139,6 +150,7 @@
     // Validate the current snapshot again; never apply stale capabilities.
     try{
       const next=importNativeProfile(importText,key,state);
+      if(hatConflict(next.buttons,next.axes??axisBindings))throw Error("D-pad button and HAT assignments conflict");
       bindings=next.buttons;
       if(next.axes!==undefined){axisBindings=next.axes;axisMessage="Unsaved axis assignments";showAxes=true;}
       message="Unsaved mapping preview";exported="";completeExport="";
@@ -211,6 +223,7 @@
       {#if showAxes}
         <section aria-label={$t("Native axis assignments")}>
           <p>{$t("Choose explicit axis roles. Stick assignments use saved compatible calibration or default center; triggers use their full range. Save explicitly to retain assignments.")}</p>
+          <p>{$t("D-pad axes require digital HAT controls. Release conflicting button assignments before saving.")}</p>
           {#if axisPreviewCompatible}
           <div class="buttons">
             {#each axisRoles as role, index}

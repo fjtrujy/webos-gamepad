@@ -134,7 +134,7 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1], "--self-test")) return self_test();
     if (argc == 2 && !strcmp(argv[1], "--help")) {
         puts("Usage: gamepad-four-player seconds eventN profile.txt [eventN profile.txt ...]\n"
-             "1..60 seconds; one to four explicit WGP-PAD-1 profiles, player numbers by argument order.\n"
+             "1..60 seconds; one to four explicit WGP-PAD-1 or WGP-PAD-2 profiles, player numbers by argument order.\n"
              "Read-only; --self-test requires no devices.");
         return 0;
     }
