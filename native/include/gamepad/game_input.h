@@ -4,6 +4,7 @@
 #include "gamepad/button_profile.h"
 #include "gamepad/action_tracker.h"
 #include "gamepad/auxiliary_tracker.h"
+#include "gamepad/mapping_template.h"
 
 /* Single-owner game-loop adapter over an empty, caller-owned multiplayer
  * manager. Borrow the manager exclusively until destroy; do not mutate it
@@ -27,6 +28,9 @@ gp_snapshot_result gp_game_input_assign(gp_game_input *,unsigned,const gp_device
  * devices without a trustworthy persistent address. The caller supplies
  * every binding; no name/model-based guesses or persistent association. */
 gp_snapshot_result gp_game_input_assign_mapping(gp_game_input *,unsigned,const gp_device *,const gp_mapping *);
+/* Explicitly opt into the capability-gated Linux template on the pinned
+ * opening snapshot. No suggestion or profile is applied implicitly. */
+gp_snapshot_result gp_game_input_assign_suggested(gp_game_input *,unsigned,const gp_device *,gp_mapping_template *);
 void gp_game_input_release(gp_game_input *,unsigned);
 /* Enable requested sensors explicitly. An already-enabled lost channel
  * remains enabled, but its frame is unavailable until a valid resync. */

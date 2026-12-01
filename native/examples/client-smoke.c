@@ -7,6 +7,7 @@
 #include "gamepad/auxiliary_mapping.h"
 #include "gamepad/auxiliary_tracker.h"
 #include "gamepad/game_input.h"
+#include "gamepad/mapping_template.h"
 
 /* External SDK consumer smoke test; requires no input devices. */
 int main(void)
@@ -19,6 +20,7 @@ int main(void)
     gp_multiplayer *players;
     if (!gp_snapshot_add_button(&initial, 304, false) ||
         !gp_event_stream_init(&stream, &initial)) return 1;
+    if(gp_mapping_suggest(NULL,&initial,&map)!=GP_TEMPLATE_NONE||map.button_count)return 20;
     map.button_count = 1;
     map.buttons[0] = (gp_button_binding){304, GP_SOUTH};
     gp_event_stream_feed(&stream, (gp_event){GP_EV_KEY,304,1});

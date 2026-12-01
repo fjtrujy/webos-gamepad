@@ -226,6 +226,9 @@ test("modern PlayStation trigger suggestions require exact driver convention and
   const state={buttons:[304,305,307,308,310,311,312,313,314,315,316,317,318].map(code=>({code,pressed:false})),
     axes:[0,1,2,3,4,5,16,17].map(code=>({code,value:code<16?128:0,minimum:code<16?0:-1,maximum:code<16?255:1,flat:0}))};
   expect(suggestedMapping(modern,state)!.axes.map(a=>[a.role,a.code])).toEqual([[0,0],[1,1],[2,3],[3,4],[4,2],[5,5],[6,16],[7,17]]);
+  const suggestion=suggestedMapping(modern,state)!;
+  expect(exportControllerProfile(mappingKey(modern,modern.unique,state,[modern])!,suggestion.buttons,suggestion.axes,0,state))
+    .toBe(readFileSync("native/tests/fixtures/mapping-template-modern.txt","utf8"));
   expect(suggestedMapping({...modern,version:1},state)!.axes.map(a=>a.role)).toEqual([0,1,2,3,6,7]);
   expect(suggestedMapping(modern,{...state,buttons:[...state.buttons,{code:544,pressed:false}]})!.axes.map(a=>a.role)).toEqual([0,1,2,3,6]);
 });

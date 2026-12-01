@@ -1314,3 +1314,10 @@ Record progress here after each milestone, including failures and their causes, 
   primary-first cleanup, explicit replacement and suspend. SDK example
   and installed consumer integration, 240000 synthetic callbacks and
   generic-addressless mapping coverage. No automatic remapping or writes.
+
+- [x] Portable native mapping suggestions mirror the app's guarded Linux
+  standard/legacy DS3 USB templates. Shared WGP-PAD-2 modern fixture,
+  exact trigger signature, complete stick pairs, direct-button/HAT
+  exclusion and generic/ambiguous rejection. Explicit game input opt-in
+  evaluates the pinned opening schema; example supports `--suggest`.
+  Physical mappings remain unverified until real controller testing.

@@ -151,8 +151,9 @@ int main(int argc, char **argv)
     int result = 1;
     if (argc == 2 && !strcmp(argv[1], "--self-test")) return self_test();
     if (argc == 2 && !strcmp(argv[1], "--help")) {
-        puts("Usage: gamepad-four-player seconds eventN profile.txt [eventN profile.txt ...]\n"
-             "1..60 seconds; one to four explicit WGP-PAD-1 or WGP-PAD-2 profiles, player numbers by argument order.\n"
+        puts("Usage: gamepad-four-player seconds eventN profile.txt|--suggest [eventN profile.txt|--suggest ...]\n"
+             "1..60 seconds; one to four explicit WGP-PAD-1 or WGP-PAD-2 profiles, or opt-in Linux layout suggestions.\n"
+             "Player numbers by argument order; suggestions require physical verification.\n"
              "Read-only; --self-test requires no devices.");
         return 0;
     }
@@ -169,11 +170,17 @@ int main(int argc, char **argv)
         selected = matches = 0;
         for (j = 0; j < count; ++j)
             if (!strcmp(devices[j].event, argv[2 + i * 2])) { selected = j; ++matches; }
-        if (matches != 1 || !read_profile(argv[3 + i * 2], &players[i].profile)) goto done;
+        if (matches != 1) goto done;
         players[i].device = devices[selected];
-        if (gp_game_input_assign(input, i, &players[i].device, &players[i].profile) != GP_SNAPSHOT_OK) goto done;
-        if (players[i].profile.player && players[i].profile.player != i + 1)
-            fprintf(stderr, "Player %u: explicit argument order overrides suggested reservation\n", i + 1);
+        if(!strcmp(argv[3+i*2],"--suggest")){
+            gp_mapping_template kind;
+            if(gp_game_input_assign_suggested(input,i,&players[i].device,&kind)!=GP_SNAPSHOT_OK)goto done;
+            fprintf(stderr,"Player %u: using explicit %s suggestion; verify physical controls\n",i+1,kind==GP_TEMPLATE_LEGACY_DS3_USB?"legacy DS3 USB":"standard Linux");
+        }else{
+            if(!read_profile(argv[3+i*2],&players[i].profile)||gp_game_input_assign(input,i,&players[i].device,&players[i].profile)!=GP_SNAPSHOT_OK)goto done;
+            if(players[i].profile.player&&players[i].profile.player!=i+1)
+                fprintf(stderr,"Player %u: explicit argument order overrides suggested reservation\n",i+1);
+        }
         players[i].x = players[i].y = 5000;
     }
     /* Validate against complete inventory before consuming game input,

@@ -160,6 +160,20 @@ session-only mapping. No address-based persistence is inferred for the
 latter. A failed initial mapping closes that slot; replacement requires
 an explicit release. The wrapper copies the mapping.
 
+`gamepad/mapping_template.h` exposes `gp_mapping_suggest` for editable
+session-only suggestions based on reported model and actual capabilities,
+matching the app's template policy. It requires the complete standard
+face-button cluster or the exact legacy DS3 USB capability shape. Stick
+pairs must both exist; hat directions never conflict with direct D-pad
+buttons. Triggers are only suggested for the exact modern PlayStation
+signature, never for a generic device or legacy DS3 pressure axes. A
+shared exported fixture checks C/TypeScript parity. These suggestions
+are not hardware authentication or verified physical button layouts.
+`gp_game_input_assign_suggested` is an explicit opt-in that evaluates
+the template on the pinned initial snapshot, not an earlier cached one.
+The live example accepts `--suggest` instead of a profile filename for
+each explicitly chosen event interface; no template is applied by default.
+
 Pump using `gp_game_input_pump_ready` (primary channels first), or
 `gp_game_input_pump` for all channels, and consume one `gp_game_frame`
 per player per game tick via `gp_game_input_take`. The three transport

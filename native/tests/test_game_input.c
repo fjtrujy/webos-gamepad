@@ -5,7 +5,7 @@
 #define CHECK(x) do{if(!(x)){fprintf(stderr,"%d: %s\n",__LINE__,#x);exit(1);}}while(0)
 typedef struct {unsigned id;gp_snapshot snapshot;gp_auxiliary_sample aux;bool lost;} reader;
 typedef struct {
-    unsigned opens,closes,fail_primary,lose_primary,invalid_hat,fail_aux,lose_aux;
+    unsigned opens,closes,fail_primary,lose_primary,invalid_hat,fail_aux,lose_aux,template_device;
     unsigned primary_pumps[4],aux_pumps[8];
 } fixture;
 static gp_device device(unsigned i)
@@ -26,6 +26,7 @@ static gp_snapshot_result primary_open(void *ctx,const gp_device *d,void **out)
 {
     fixture *f=ctx;reader *r=calloc(1,sizeof *r);CHECK(r);r->id=index_of(d)+1;
     CHECK(gp_snapshot_add_button(&r->snapshot,304,false)&&gp_snapshot_add_axis(&r->snapshot,16,0,-1,1,0));
+    if(f->template_device==r->id)CHECK(gp_snapshot_add_button(&r->snapshot,305,false)&&gp_snapshot_add_button(&r->snapshot,307,false)&&gp_snapshot_add_button(&r->snapshot,308,false));
     f->opens++;*out=r;return GP_SNAPSHOT_OK;
 }
 static gp_snapshot_result aux_open(void *ctx,const gp_device *d,gp_auxiliary_kind kind,void **out)
@@ -131,6 +132,17 @@ int main(void)
         map.buttons[0].action=GP_EAST; /* owner copies the selected mapping */
         gp_game_input_pump(g);
         CHECK(gp_game_input_take(g,0,&frame)&&frame.actions.ready&&frame.actions.presses[GP_SOUTH]==1&&!frame.actions.presses[GP_EAST]);
+    }
+    gp_game_input_release(g,0);
+    {
+        gp_mapping_template kind=GP_TEMPLATE_STANDARD_LINUX;
+        f.template_device=1;
+        CHECK(gp_game_input_assign_suggested(g,0,&d[0],&kind)==GP_SNAPSHOT_INVALID&&kind==GP_TEMPLATE_NONE);
+        CHECK(gp_game_input_take(g,0,&frame)&&frame.primary_status==GP_PLAYER_EMPTY);
+        d[0].vendor=1356;d[0].product=3302;
+        CHECK(gp_game_input_assign_suggested(g,0,&d[0],&kind)==GP_SNAPSHOT_OK&&kind==GP_TEMPLATE_STANDARD_LINUX);
+        gp_game_input_pump(g);
+        CHECK(gp_game_input_take(g,0,&frame)&&frame.actions.ready&&(frame.actions.state.buttons_available&15)==15&&frame.actions.presses[GP_SOUTH]==1);
     }
     gp_game_input_destroy(g);CHECK(f.opens==f.closes);gp_multiplayer_destroy(m);
     puts("Game tick input owner: 4 players, 240000 callbacks, independent loss/failure, explicit replacement and cleanup passed");return 0;
