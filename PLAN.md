@@ -1341,3 +1341,8 @@ Record progress here after each milestone, including failures and their causes, 
   verification, low/critical indicators, expiry and explicit pause.
   No background polling beyond the visible modal; EN/ES and contract/
   browser tests for removal, ambiguity, limits and hidden state.
+
+- [x] Guided button mapping wizard: quiet baseline, one new physical
+  button at a time, explicit confirm/skip, separate replacement of preview,
+  schema/selection/loss invalidation and cancellation. EN/ES; contract
+  and mock browser coverage. No automatic application or persistence.

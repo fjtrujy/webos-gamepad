@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { axisProfileKey, loadAxisProfiles, saveAxisProfile, AXIS_PROFILE_KEY } from "../app/src/lib/axis-profiles";
 import {importNativeProfile,importSessionProfile,exportSessionProfile} from "../app/src/lib/profile-import";
 import {suggestedMapping} from "../app/src/lib/mapping-template";
+import {startGuidedMapping,observeGuidedMapping,advanceGuidedMapping} from "../app/src/lib/guided-mapping";
 import { candidates, initialPositions, assignPosition, readPositions,testMapping,testMappingMatches } from "../app/src/lib/multiplayer-test";
 import { assignNativeAxis, exportControllerProfile, logicalAxisValue, mappedControlButtons, hatConflict } from "../app/src/lib/controller-profile";
 import type { NativeInput } from "../app/src/lib/management";
@@ -32,6 +33,25 @@ test("anonymous session profile matches C fixture and checks all capabilities, w
   const large={...snapshot,axes:Array.from({length:64},(_,code)=>({code,value:0,minimum:-2147483648,maximum:2147483647,flat:2147483647}))};
   const big=exportSessionProfile(device,large,[...buttons],[]);
   expect(big.length).toBeGreaterThan(1024);expect(importSessionProfile(big,device,large).buttons).toEqual([...buttons]);
+});
+
+test("guided mapping requires release, single new control and explicit confirmation",()=>{
+  const sample=(...held:number[]):InputSnapshot=>({buttons:[304,305,307,308].map(code=>({code,pressed:held.includes(code)})),axes:[]});
+  let w=startGuidedMapping(input,sample(304),0);
+  expect(w.phase).toBe("release");
+  w=observeGuidedMapping(w,input,sample(),0);expect(w.phase).toBe("press");
+  w=advanceGuidedMapping(w,input,sample(304),0,true);expect(w.phase).toBe("candidate");expect(w.bindings).toEqual([]);
+  w=observeGuidedMapping(w,input,sample(304,305),0);expect(w.problem).toBe("multiple");
+  w=observeGuidedMapping(w,input,sample(),0);w=observeGuidedMapping(w,input,sample(304),0);
+  w=advanceGuidedMapping(w,input,sample(),0,true);expect(w.index).toBe(1);expect(w.bindings).toEqual([{action:"South",code:304}]);
+  w=observeGuidedMapping(w,input,sample(304),0);expect(w.problem).toBe("used");
+  w=observeGuidedMapping(w,input,sample(),0);w=observeGuidedMapping(w,input,sample(305),0);
+  w=advanceGuidedMapping(w,input,sample(305),0,true);expect(w.phase).toBe("release");expect(w.index).toBe(2);
+  for(let i=2;i<16;i++)w=advanceGuidedMapping(w,input,sample(),0,false);
+  expect(w.phase).toBe("complete");expect(w.bindings).toEqual([{action:"South",code:304},{action:"East",code:305}]);
+  expect(observeGuidedMapping(w,input,sample(),1)).toMatchObject({phase:"invalid",bindings:[]});
+  expect(observeGuidedMapping(w,{...input,event:"event9"},sample(),0).phase).toBe("invalid");
+  expect(observeGuidedMapping(w,input,{...sample(),axes:[{code:0,value:0,minimum:0,maximum:255,flat:0}]},0).phase).toBe("invalid");
 });
 
 test("unchanged polls preserve identity but detect every relevant state or inventory change",()=>{

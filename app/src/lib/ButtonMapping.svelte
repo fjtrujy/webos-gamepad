@@ -11,6 +11,7 @@
   import { sameInput } from "./controller-identity";
   import { importNativeProfile,importSessionProfile,exportSessionProfile,SESSION_PROFILE_MAX,type ImportedProfile } from "./profile-import";
   import { suggestedMapping } from "./mapping-template";
+  import {startGuidedMapping,observeGuidedMapping,advanceGuidedMapping,type GuidedMapping} from "./guided-mapping";
   import { actions, assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, exportButtonProfile,
     type Action, type Binding } from "./button-mapping";
   export let input: NativeInput;
@@ -18,6 +19,7 @@
   export let alternatives: NativeInput[];
   export let address: string | undefined;
   export let close: () => void;
+  export let losses=0;
   const signature = buttonSignature(state);
   const initialInput = {...input};
   const initialAxes = axisCapabilitySignature(state);
@@ -40,6 +42,7 @@
   let importError = "";
   let importMessage = "";
   let templateConfirmed = false;
+  let wizard:GuidedMapping|undefined;
   try {
     if (key) {
       const saved = loadMappings(window.localStorage).find(entry => entry.key === key);
@@ -58,6 +61,19 @@
   $: axisPreviewCompatible = compatible && initialAxes === axisCapabilitySignature(state);
   $: mapped = compatible ? mappedControlButtons(state, bindings, axisPreviewCompatible?axisBindings:[]) : [];
   $: template = compatible ? suggestedMapping(input,state) : undefined;
+  $: if(wizard)wizard=observeGuidedMapping(wizard,input,state,losses);
+  function startWizard(){
+    if(!axisPreviewCompatible)return;
+    try{wizard=startGuidedMapping(input,state,losses);error="";}catch(failure){error=errorMessage(failure);}
+  }
+  function advanceWizard(confirm:boolean){if(wizard)wizard=advanceGuidedMapping(wizard,input,state,losses,confirm);}
+  function applyWizard(){
+    if(!wizard)return;
+    const checked=observeGuidedMapping(wizard,input,state,losses);wizard=checked;
+    if(checked.phase!=="complete")return;
+    if(hatConflict(checked.bindings,axisBindings)){error="D-pad button and HAT assignments conflict";return;}
+    bindings=checked.bindings;wizard=undefined;exported="";completeExport="";message="Unsaved mapping preview";error="";
+  }
   // Hide any previous anonymous export after edits or a changed capability schema.
   $: { bindings; axisBindings; axisPreviewCompatible; sessionExport=""; }
   function exportSession(){
@@ -180,6 +196,25 @@
   {#if !compatible}<p role="alert">{$t("Button capabilities changed. Reopen mapping before editing.")}</p>
   {:else}
     <ControllerPreview {state} {bindings} axes={axisPreviewCompatible?axisBindings:[]} />
+    {#if wizard}
+      <section aria-label={$t("Guided button mapping")}>
+        {#if wizard.phase==="invalid"}<p role="alert">{$t("Guided mapping invalidated by changed input or event loss. Start again.")}</p>
+        {:else if wizard.phase==="complete"}
+          <p>{$t("Guided mapping complete")}: {wizard.bindings.length} {$t("button assignments")}.</p>
+          <button class="focusable" on:click={applyWizard}>{$t("Replace preview with guided mapping")}</button>
+        {:else}
+          <p>{$t("Action")} {wizard.index+1}/{actions.length}: {$t(actions[wizard.index])}</p>
+          {#if wizard.problem==="multiple"}<p>{$t("Multiple or different buttons detected. Release all and try again.")}</p>
+          {:else if wizard.problem==="used"}<p>{$t("Button already assigned; choose another control.")}</p>{/if}
+          {#if wizard.phase==="release"}<p>{$t("Release all controller buttons.")}</p>
+          {:else if wizard.phase==="press"}<p>{$t("Hold the requested button until detected.")}</p>
+          {:else}<p>{$t("Detected button")}: {wizard.candidate}. {$t("Release it and confirm the assignment.")}</p>{/if}
+          <button class="focusable" disabled={wizard.phase!=="candidate"} on:click={()=>advanceWizard(true)}>{$t("Confirm detected button")}</button>
+          <button class="focusable" on:click={()=>advanceWizard(false)}>{$t("Skip this action")}</button>
+        {/if}
+        <button class="focusable" on:click={()=>wizard=undefined}>{$t("Cancel guided mapping")}</button>
+      </section>
+    {:else if axisPreviewCompatible}<button class="focusable" on:click={startWizard}>{$t("Start guided button mapping")}</button>{/if}
     {#if template}
       <p>{$t("Suggested layout")}: {template.label}. {$t("Verify physical controls before saving.")}</p>
       {#if templateConfirmed}

@@ -725,6 +725,28 @@ test("legacy USB DS3 template supports session-only button and axis previews",as
   await expect(mapping.getByRole("button",{name:"Save axis assignments"})).toHaveCount(0);
 });
 
+test("guided mapping detects a held control but replaces preview only after completion",async({page})=>{
+  await page.goto("/?scenario=ds3-legacy-usb");
+  await page.getByRole("group",{name:"Native USB DualShock 3"}).getByRole("button",{name:"Test input"}).click();
+  const tester=page.getByRole("region",{name:"Controller input tester"});
+  const mapping=tester.getByRole("region",{name:"Button mapping preview"});
+  await tester.getByRole("button",{name:"Map buttons"}).click();
+  await mapping.getByRole("button",{name:"Start guided button mapping"}).click();
+  const wizard=mapping.getByRole("region",{name:"Guided button mapping"});
+  await expect(wizard).toContainText("Detected button: 302");
+  await wizard.getByRole("button",{name:"Confirm detected button"}).click();
+  await expect(wizard).toContainText("Action 2/16");
+  await expect(mapping.getByTestId("logical-button-South")).toHaveAttribute("data-state","unmapped");
+  for(let i=1;i<16;i++)await wizard.getByRole("button",{name:"Skip this action"}).click();
+  await expect(wizard).toContainText("Guided mapping complete: 1 button assignments");
+  await wizard.getByRole("button",{name:"Replace preview with guided mapping"}).click();
+  await expect(mapping.getByRole("button",{name:"South · 302"})).toBeVisible();
+  await mapping.getByRole("button",{name:"Start guided button mapping"}).click();
+  await wizard.getByRole("button",{name:"Cancel guided mapping"}).click();
+  await expect(mapping.getByRole("button",{name:"South · 302"})).toBeVisible();
+  await expect(mapping.getByRole("button",{name:"Save button mapping"})).toHaveCount(0);
+});
+
 test("suggested standard mapping requires explicit preview and save",async({page})=>{
   await page.goto("/?scenario=mixed");
   const card=page.getByRole("group",{name:"Native Fixture DS4"});

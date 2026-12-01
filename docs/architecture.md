@@ -166,3 +166,12 @@ old percentages. No background service or system notification is added.
   Hosted run 46312237646 passed, and the downloaded artifact checksum matched.
   Release publication is disabled during development. The current
   development namespace is not advertised through the upstream feed.
+
+### Guided button mapping
+
+The single-controller tester can build a mapping preview through an explicit
+wizard. It waits for release, accepts one previously unassigned button, and
+requires confirmation or skip for each logical action. Multiple or already
+assigned buttons are rejected. Loss, identity or capability changes invalidate
+the wizard. Completion does not alter the previous preview until the user
+explicitly replaces it; ordinary profile saving remains separate.

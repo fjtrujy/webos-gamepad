@@ -171,7 +171,7 @@
     {#if state.buttons.length && !showMapping}
       <button class="focusable" on:click={() => showMapping = true}>{$t("Map buttons")}</button>
     {:else if showMapping}
-      <ButtonMapping {input} {state} {alternatives} address={calibrationAddress} close={() => showMapping = false} />
+      <ButtonMapping {input} {state} {alternatives} {losses} address={calibrationAddress} close={() => showMapping = false} />
     {/if}
     <h2>{$t("Axes")}</h2>
     <div class="axes">
