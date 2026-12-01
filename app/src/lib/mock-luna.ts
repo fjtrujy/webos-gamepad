@@ -22,6 +22,8 @@ export class MockLuna implements LunaTransport {
   private readonly sampleCounts = new Map<string, number>();
   private ds3Reconnected = false;
   private activated = false;
+  private captureSession?:{token:string;players:any[];reads:number};
+  private captureSequence=0;
   private xinputPrepared = false;
   private xinputQuiet = false;
   private readonly xinputInstance = "00000000-0000-0000-0000-000000000001:3:7:1:99";
@@ -126,6 +128,20 @@ export class MockLuna implements LunaTransport {
   }
 
   async request<T>(method: string, parameters: Record<string, unknown> = {}): Promise<T> {
+    if(method==="capture/start"){
+      if(this.captureSession||!Array.isArray(parameters.players)||!parameters.players.length||parameters.players.length>4)return this.fail("Invalid capture selection");
+      const token=("00000000000000000000000000000000"+(++this.captureSequence).toString(16)).slice(-32);
+      this.captureSession={token,players:parameters.players,reads:0};
+      return {returnValue:true,session:token} as unknown as T;
+    }
+    if(method==="capture/read"||method==="capture/stop"){
+      const session=this.captureSession;
+      if(!session||parameters.session!==session.token)return this.fail("Invalid capture session");
+      if(method==="capture/stop"){this.captureSession=undefined;return {returnValue:true} as unknown as T;}
+      const n=++session.reads;
+      const players=await Promise.all(session.players.map(async(p)=>({slot:p.slot,status:"ready",frames:4*n,changedFrames:2*n,buttonTransitions:2*n,lost:0,saturated:false,state:await this.request("input/snapshot",p.input)})));
+      return {returnValue:true,players} as unknown as T;
+    }
     if(method==="input/capture"){
       if(!Array.isArray(parameters.players)||parameters.players.length<1||parameters.players.length>4)return this.fail("Invalid capture selection");
       const players=await Promise.all(parameters.players.map(async(p)=>({slot:p.slot,status:"ready",frames:4,changedFrames:2,buttonTransitions:2,lost:0,saturated:false,

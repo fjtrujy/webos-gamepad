@@ -27,7 +27,7 @@ const service = JSON.parse(extract(serviceDir + "services.json"));
 const servicePackage = JSON.parse(extract(serviceDir + "package.json"));
 check(app.id === appId && service.id === serviceId && servicePackage.name === serviceId,
   "Package namespace mismatch");
-const commands=["broker/status", "ds3/inspect", "health", "input/capabilities", "input/capture", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"];
+const commands=["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "health", "input/capabilities", "input/capture", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"];
 check(JSON.stringify(service.services[0].commands.map(command=>command.name).sort())===JSON.stringify(commands),"Unexpected LS2 command manifest");
 check(!files.some(name => name.includes("com.superd22.bluetoothhid")), "Package would overwrite upstream");
 const html = extract(appDir + "index.html").toString();
@@ -110,6 +110,15 @@ case "$1" in
   --capture-window)
     [ "$#" = 11 ] && [ "$2" = 1 ] && [ "$3" = event6 ] && [ "$4" = 3 ] && [ "$5" = 1118 ] || exit 1
     echo '{"returnValue":true,"players":[{"slot":1,"status":"ready","frames":4,"changedFrames":2,"buttonTransitions":2,"lost":0,"saturated":false,"state":{"returnValue":true,"buttons":[{"code":304,"pressed":false}],"axes":[]}}]}' ;;
+  --capture-start)
+    [ "$#" = 11 ] && [ "$2" = 1 ] && [ "$3" = event6 ] || exit 1
+    echo '{"returnValue":true,"session":"0123456789abcdef0123456789abcdef"}' ;;
+  --capture-read)
+    [ "$#" = 2 ] && [ "$2" = 0123456789abcdef0123456789abcdef ] || exit 1
+    echo '{"returnValue":true,"players":[{"slot":1,"status":"ready","frames":8,"changedFrames":4,"buttonTransitions":4,"lost":0,"saturated":false,"state":{"returnValue":true,"buttons":[{"code":304,"pressed":false}],"axes":[]}}]}' ;;
+  --capture-stop)
+    [ "$#" = 2 ] && [ "$2" = 0123456789abcdef0123456789abcdef ] || exit 1
+    echo '{"returnValue":true}' ;;
   --status) [ "$#" = 1 ] || exit 1; echo '{"returnValue":true,"mode":"passive","protocolVersion":2,"remainingMs":30000}' ;;
   --observe) exit 3 ;;
   --xinput-inspect)
@@ -132,7 +141,7 @@ esac
       assert.equal(result.errorCode, 6);
     } });
     let responses = 0;
-    process.on("exit", () => assert.equal(responses, 11));
+    process.on("exit", () => assert.equal(responses, 15));
     service.handlers["input/list"]({ sender: "com.fjtrujy.webosgamepad", payload: {}, respond(result) {
       assert.deepEqual(result, { returnValue: true, devices: [{ name: "Fixture gamepad" }] });
       responses++;
@@ -159,6 +168,11 @@ esac
           assert.equal((await request("input/capabilities",selected)).errorCode,3);responses++;
           assert.deepEqual(await request("broker/status",{}),{returnValue:true,mode:"passive",protocolVersion:2,remainingMs:30000});responses++;
           assert.deepEqual(await request("input/capture",{players:[{slot:1,input:selected}]}),{returnValue:true,players:[{slot:1,status:"ready",frames:4,changedFrames:2,buttonTransitions:2,lost:0,saturated:false,state:{returnValue:true,buttons:[{code:304,pressed:false}],axes:[]}}]});responses++;
+          const started=await request("capture/start",{players:[{slot:1,input:selected}]});
+          assert.deepEqual(started,{returnValue:true,session:"0123456789abcdef0123456789abcdef"});responses++;
+          assert.equal((await request("capture/read",{session:started.session})).players[0].frames,8);responses++;
+          assert.deepEqual(await request("capture/stop",{session:started.session}),{returnValue:true});responses++;
+          assert.equal((await request("capture/read",{session:started.session})).errorCode,1);responses++;
           console.log("Extracted service verified broker success, missing-listener fallback and fail-closed errors");
         })().catch(error=>{console.error(error);process.exitCode=1;});
       } });

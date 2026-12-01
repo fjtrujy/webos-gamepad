@@ -33,6 +33,10 @@ int main(void)
      capture[12]="1";CHECK(!gp_broker_encode(22,capture,buffer,&size));
      capture[12]="5";CHECK(!gp_broker_encode(22,capture,buffer,&size));
      CHECK(!gp_broker_encode(13,capture,buffer,&size));}
+    {char *stream[]={"broker","--capture-read","0123456789abcdef0123456789abcdef"};
+     CHECK(gp_broker_encode(3,stream,buffer,&size)&&gp_broker_parse(buffer,size,decoded,&count)&&count==3);
+     stream[1]="--capture-stop";CHECK(gp_broker_encode(3,stream,buffer,&size));
+     stream[2]="invalid";CHECK(!gp_broker_encode(3,stream,buffer,&size));}
     memset(buffer,0,sizeof buffer);CHECK(!gp_broker_parse(buffer,sizeof buffer,decoded,&count));
     puts("Broker protocol: fixed passive allowlist and bounded frames passed");
     return 0;

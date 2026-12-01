@@ -92,6 +92,9 @@ function selection(input: NativeInput) {
 }
 
 export interface GamepadManager {
+  startCapture(players:CaptureSelection[]):Promise<string>;
+  readCapture(session:string,slots:number[]):Promise<CaptureReading[]>;
+  stopCapture(session:string):Promise<void>;
   captureInputs(players:CaptureSelection[]):Promise<CaptureReading[]>;
   brokerStatus():Promise<BrokerStatus>;
   listAdapters(): Promise<AdapterStatus[]>;
@@ -174,6 +177,24 @@ export class BluetoothGamepadManager implements GamepadManager {
     const result=checked(await this.nativeLuna.request<LunaResult&{players:unknown}>("input/capture",{players:players.map(p=>({slot:p.slot,input:selection(p.input)}))}));
     if(result.returnValue!==true)throw Error("Invalid capture response");
     return parseCapture(result.players,players.map(p=>p.slot));
+  }
+  async startCapture(players:CaptureSelection[]):Promise<string>{
+    if(!players.length||players.length>4||players.some(p=>!Number.isInteger(p.slot)||p.slot<1||p.slot>4)||new Set(players.map(p=>p.slot)).size!==players.length)
+      throw Error("Invalid capture selection");
+    const result=checked(await this.nativeLuna.request<LunaResult&{session:unknown}>("capture/start",{players:players.map(p=>({slot:p.slot,input:selection(p.input)}))}));
+    if(result.returnValue!==true||typeof result.session!=="string"||!/^[0-9a-f]{32}$/.test(result.session))throw Error("Invalid capture session");
+    return result.session;
+  }
+  async readCapture(session:string,slots:number[]):Promise<CaptureReading[]>{
+    if(!/^[0-9a-f]{32}$/.test(session))throw Error("Invalid capture session");
+    const result=checked(await this.nativeLuna.request<LunaResult&{players:unknown}>("capture/read",{session}));
+    if(result.returnValue!==true)throw Error("Invalid capture response");
+    return parseCapture(result.players,slots);
+  }
+  async stopCapture(session:string):Promise<void>{
+    if(!/^[0-9a-f]{32}$/.test(session))throw Error("Invalid capture session");
+    const result=checked(await this.nativeLuna.request<LunaResult>("capture/stop",{session}));
+    if(result.returnValue!==true)throw Error("Invalid capture response");
   }
 
   async listAdapters(): Promise<AdapterStatus[]> {

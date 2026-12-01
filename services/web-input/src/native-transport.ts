@@ -5,8 +5,12 @@ export type NativeExec = (name:string, args:string[], done:NativeDone) => void;
 const passive = ["--snapshot","--observe","--capabilities"];
 
 export function runNative(exec:NativeExec,args:string[],done:NativeDone):void {
-  if(args[0]==="--capture-window"){
+  if(args[0]==="--capture-window"||args[0]==="--capture-start"){
     if(args.length<11||args.length>41||(args.length-1)%10!==0){done(new Error("Invalid capture request"),"");return;}
+    exec("gamepad-broker-client",args,done);return;
+  }
+  if(args[0]==="--capture-read"||args[0]==="--capture-stop"){
+    if(args.length!==2||!/^[0-9a-f]{32}$/.test(args[1])){done(new Error("Invalid capture session"),"");return;}
     exec("gamepad-broker-client",args,done);return;
   }
   if(args.length===1&&args[0]==="--status"){

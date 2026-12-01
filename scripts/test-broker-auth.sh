@@ -93,3 +93,7 @@ rc=0
 jailed_client --capture-window 1 event999 3 1118 654 272 Controller '' usb /devices/nonexistent 1 event998 3 1118 654 272 Controller '' usb /devices/other || rc=$?
 [ "$rc" = 2 ]
 echo 'Capture rejects stale identities and duplicate slots'
+jailed_client --capture-start 1 event999 3 1118 654 272 Controller '' usb /devices/nonexistent | grep -q '"errorCode":12'
+jailed_client --capture-read 0123456789abcdef0123456789abcdef | grep -q '"errorCode":12'
+jailed_client --capture-stop 0123456789abcdef0123456789abcdef | grep -q '"errorCode":12'
+echo 'Persistent capture rejects missing devices and unissued tokens'

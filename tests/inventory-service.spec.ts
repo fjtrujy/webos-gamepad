@@ -15,8 +15,8 @@ function setup(run: Parameters<typeof registerInventoryService>[1],
 
 test("service exposes only inventory and explicitly gated XInput recovery", async () => {
   const { handlers, request } = setup(done => done(null, '{"returnValue":true,"devices":[]}'));
-  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "ds3/inspect", "health", "input/capabilities", "input/capture", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"]);
-  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 9, readOnly: false, xinputInitialization: true });
+  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "health", "input/capabilities", "input/capture", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"]);
+  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 10, readOnly: false, xinputInitialization: true });
   expect(await request("input/list", { subscribe: false })).toEqual({ returnValue: true, devices: [] });
 });
 
@@ -274,4 +274,21 @@ test("simultaneous capture validates exact unique slots and returns no stale sta
   for(const rows of [[ready],[ready,ready],[ready,{...lost,state:ready.state}],[ready,{...lost,slot:2}],[{...ready,changedFrames:5},lost],[{...ready,state:{...ready.state,buttons:[{code:1,pressed:true}]}},lost]]){
     response={returnValue:true,players:rows};expect(await request("input/capture",{players})).toMatchObject({errorCode:4});
   }
+});
+
+test("persistent capture binds reads and stop to the issued session and original slots",async()=>{
+  const input={event:"event6",bus:3,vendor:1118,product:654,version:272,name:"Controller",unique:"",physical:"usb",sysfs:"/devices/test/input/input6"};
+  const players=[{slot:3,input}];
+  const session="0123456789abcdef0123456789abcdef";
+  const row={slot:3,status:"ready",frames:20,changedFrames:2,buttonTransitions:2,lost:0,saturated:false,state:{returnValue:true,buttons:[{code:304,pressed:false}],axes:[]}};
+  const calls:string[][]=[];
+  const {request}=setup(()=>{},(args,done)=>{calls.push(args);done(null,JSON.stringify(args[0]==="--capture-start"?{returnValue:true,session}:args[0]==="--capture-read"?{returnValue:true,players:[row]}:{returnValue:true}));});
+  expect(await request("capture/read",{session})).toMatchObject({errorCode:1});
+  expect(await request("capture/start",{players},false,"other.app")).toMatchObject({errorCode:6});
+  expect(await request("capture/start",{players})).toEqual({returnValue:true,session});
+  expect(await request("capture/read",{session:"ffffffffffffffffffffffffffffffff"})).toMatchObject({errorCode:1});
+  expect(await request("capture/read",{session})).toEqual({returnValue:true,players:[row]});
+  expect(await request("capture/stop",{session})).toEqual({returnValue:true});
+  expect(await request("capture/read",{session})).toMatchObject({errorCode:1});
+  expect(calls.map(c=>c[0])).toEqual(["--capture-start","--capture-read","--capture-stop"]);
 });

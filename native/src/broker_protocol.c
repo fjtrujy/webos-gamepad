@@ -5,7 +5,13 @@ static bool allowed(int argc,char **argv)
 {
     if(argc==1)return true;
     if(argc==2)return !strcmp(argv[1],"--status");
-    if(argc>=12&&argc<=42&&(argc-2)%10==0&&!strcmp(argv[1],"--capture-window")){
+    if(argc==3&&(!strcmp(argv[1],"--capture-read")||!strcmp(argv[1],"--capture-stop"))){
+        size_t i;
+        if(strlen(argv[2])!=32)return false;
+        for(i=0;i<32;i++)if(!((argv[2][i]>='0'&&argv[2][i]<='9')||(argv[2][i]>='a'&&argv[2][i]<='f')))return false;
+        return true;
+    }
+    if(argc>=12&&argc<=42&&(argc-2)%10==0&&(!strcmp(argv[1],"--capture-window")||!strcmp(argv[1],"--capture-start"))){
         unsigned seen=0;
         int i;
         for(i=2;i<argc;i+=10){

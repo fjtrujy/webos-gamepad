@@ -357,3 +357,13 @@ pulses, independent rumble capability and verified LED mask, original LED
 readback/conditional restore, latched identity failure and uncertain stop
 consumption. No real adapter or LS2 feedback writes. Continue offline with
 persistent capture session design and owned kernel feedback adapter fixtures.
+
+Latest offline work: persistent capture sessions (API v10), broker-only
+start/read/stop with opaque random token, five-second renewable lease,
+10 ms maximum polling wait during socket I/O and 250 ms reconciliation.
+UI starts explicitly, locks selections, stops on hide/exit, no automatic
+restart on failure. Broker retains readers between calls; no intentional
+gaps, no guarantee of lossless or real-time capture. Unrelated native
+sampling/recovery blocked during capture. Tests simulate positive reader
+path; actual on-TV event delivery remains pending. Continue without TV
+with native force-feedback ownership adapter and verified LED mapping.

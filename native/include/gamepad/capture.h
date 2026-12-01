@@ -19,6 +19,8 @@ typedef struct {
 gp_snapshot_result gp_capture_begin(gp_capture *capture,gp_multiplayer *manager,
     const gp_device *const selected[GP_PLAYER_COUNT]);
 void gp_capture_pump(gp_capture *capture);
+bool gp_capture_reconcile(gp_capture *,const gp_device *,size_t count);
+bool gp_linux_capture_reconcile(gp_capture *);
 void gp_capture_suspend(gp_capture *capture);
 void gp_capture_end(gp_capture *capture);
 bool gp_capture_json(FILE *out,const gp_capture *capture);

@@ -45,6 +45,18 @@
         {
           "name": "xinput/initialize",
           "description": "Explicitly confirmed one-shot live initialization of a verified USB instance"
+        },
+        {
+          "name": "capture/start",
+          "description": "Manage bounded persistent read-only capture session: start"
+        },
+        {
+          "name": "capture/read",
+          "description": "Manage bounded persistent read-only capture session: read"
+        },
+        {
+          "name": "capture/stop",
+          "description": "Manage bounded persistent read-only capture session: stop"
         }
       ]
     }

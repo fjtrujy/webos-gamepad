@@ -1061,3 +1061,12 @@ Record progress here after each milestone, including failures and their causes, 
   No physical feedback adapter or write IPC exposed. Next implement scoped
   kernel effect/LED ownership adapter in an offline fixture lab; physical
   validation and production enablement remain deferred.
+
+- [x] Offline persistent capture sessions: broker-owned reader lifetime,
+  opaque token, renewable 5-second lease, periodic pump/reconciliation,
+  explicit start/read/stop LS2 API v10 and tester controls. No intentional
+  gaps between requests. Native simulated sessions verify reader ownership,
+  accumulated counts, expiry, token rejection and cleanup; actual evdev
+  timing and on-TV CPU use still require validation. Broker remains a
+  bounded temporary pilot. Next priorities: kernel-owned feedback adapter,
+  LED ownership mapping and persistent capture scheduler performance.

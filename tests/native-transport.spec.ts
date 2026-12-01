@@ -80,3 +80,11 @@ test("simultaneous capture never falls back to sequential snapshots",async()=>{
   }
   expect((await fixture(["--capture-window"],null)).calls).toEqual([]);
 });
+
+test("persistent capture requests are broker-only and reject malformed sessions",async()=>{
+  const token="0123456789abcdef0123456789abcdef";
+  for(const request of [["--capture-start","1",...args.slice(1)],["--capture-read",token],["--capture-stop",token]]){
+    const f=await fixture(request,failed(3));expect(f.calls).toEqual([{name:"gamepad-broker-client",args:request}]);
+  }
+  expect((await fixture(["--capture-read","bad"],null)).calls).toEqual([]);
+});

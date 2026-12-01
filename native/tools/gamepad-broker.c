@@ -4,6 +4,7 @@
 #include "inventory_dispatch.h"
 #include "broker_recovery.h"
 #include "gamepad/capture.h"
+#include "capture_session.h"
 #endif
 #include <errno.h>
 #include <fcntl.h>
@@ -26,6 +27,39 @@
 #endif
 #define IO_MS 2500
 static volatile sig_atomic_t stopped;
+#ifndef GP_BROKER_CLIENT_ONLY
+static gp_capture_session stream;
+static gp_multiplayer *stream_manager;
+static int64_t next_reconcile;
+static struct stat stream_jail;
+static void stream_tick(int64_t now)
+{
+    struct stat current;
+    if(stopped){gp_capture_session_close(&stream);return;}
+    if(!gp_capture_session_tick(&stream,now))return;
+    if(now>=next_reconcile){
+        if(stat(JAIL,&current)||current.st_dev!=stream_jail.st_dev||current.st_ino!=stream_jail.st_ino){
+            gp_capture_session_close(&stream);stopped=1;return;
+        }
+        if(!gp_linux_capture_reconcile(&stream.capture))gp_capture_suspend(&stream.capture);
+        next_reconcile=now+250;
+    }
+}
+static bool new_token(char out[GP_CAPTURE_TOKEN_SIZE])
+{
+    unsigned char bytes[16];size_t used=0,i;
+    int fd=open("/dev/urandom",O_RDONLY|O_CLOEXEC|O_NOFOLLOW);
+    if(fd<0)return false;
+    while(used<sizeof bytes){
+        ssize_t n=read(fd,bytes+used,sizeof bytes-used);
+        if(n<0&&errno==EINTR)continue;
+        if(n<=0){close(fd);return false;}used+=(size_t)n;
+    }
+    close(fd);
+    for(i=0;i<sizeof bytes;i++)snprintf(out+i*2,3,"%02x",(unsigned)bytes[i]);
+    return true;
+}
+#endif
 static void stop(int sig){(void)sig;stopped=1;}
 static int64_t now_ms(void)
 {
@@ -40,9 +74,19 @@ static bool ready(int fd,short events,int64_t deadline)
         int64_t remaining=deadline-now_ms();
         int n;
         if(remaining<=0)return false;
+#ifndef GP_BROKER_CLIENT_ONLY
+        stream_tick(now_ms());
+        if(stopped)return false;
+        remaining=deadline-now_ms();
+        if(remaining<=0)return false;
+        if(stream.capture.manager&&remaining>10)remaining=10;
+#endif
         n=poll(&p,1,(int)remaining);
         if(n>0)return (p.revents&events)!=0;
         if(n<0&&errno==EINTR)continue;
+#ifndef GP_BROKER_CLIENT_ONLY
+        if(n==0&&now_ms()<deadline)continue;
+#endif
         return false;
     }
     return false;
@@ -121,6 +165,8 @@ static gp_snapshot_result recovery_activate(void *context,const gp_device *d,con
 }
 static int dispatch(FILE *out,int argc,char **args,gp_broker_consent *consent,bool recovery,int64_t lifetime)
 {
+    stream_tick(now_ms());
+    if(stopped)return 1;
     if(argc==2&&!strcmp(args[1],"--status")){
         int64_t now=now_ms(),remaining=lifetime-now;
         if(now<0||remaining<=0||stopped)return 1;
@@ -133,7 +179,22 @@ static int dispatch(FILE *out,int argc,char **args,gp_broker_consent *consent,bo
     bool observe=argc>1&&!strcmp(args[1],"--observe");
     gp_device d;gp_snapshot_result rc;
     gp_broker_recovery_io io={&lifetime,recovery_inspect,recovery_observe,recovery_activate,recovery_clock};
-    if(argc>=12&&!strcmp(args[1],"--capture-window")){
+    if(argc==3&&!strcmp(args[1],"--capture-read")){
+        if(!stream.capture.manager||strcmp(stream.token,args[2])){rc=GP_SNAPSHOT_GONE;goto error;}
+        if(!gp_capture_session_read(&stream,args[2],now_ms(),out))return 1;
+        return ferror(out)?1:0;
+    }
+    if(argc==3&&!strcmp(args[1],"--capture-stop")){
+        if(!gp_capture_session_stop(&stream,args[2])){rc=GP_SNAPSHOT_GONE;goto error;}
+        fputs("{\"returnValue\":true}\n",out);return ferror(out)?1:0;
+    }
+    /* No long-running sampling or USB operations while a stream owns readers. */
+    if(stream.capture.manager){
+        gp_broker_consent_clear(consent);
+        fputs("{\"returnValue\":false,\"errorCode\":11,\"errorText\":\"Stop persistent capture first\"}\n",out);
+        return ferror(out)?1:0;
+    }
+    if(argc>=12&&(!strcmp(args[1],"--capture-window")||!strcmp(args[1],"--capture-start"))){
         gp_device devices[GP_PLAYER_COUNT];
         const gp_device *selected[GP_PLAYER_COUNT]={0};
         int i,j;
@@ -149,6 +210,15 @@ static int dispatch(FILE *out,int argc,char **args,gp_broker_consent *consent,bo
         }
         /* Leave time for the fixed 500ms capture and its response. */
         if(stopped||now_ms()<0||lifetime-now_ms()<1000){rc=GP_SNAPSHOT_IO;goto error;}
+        if(!strcmp(args[1],"--capture-start")){
+            char token[GP_CAPTURE_TOKEN_SIZE];
+            if(!new_token(token)){rc=GP_SNAPSHOT_IO;goto error;}
+            rc=gp_capture_session_begin(&stream,stream_manager,selected,token,now_ms());
+            if(rc!=GP_SNAPSHOT_OK)goto error;
+            next_reconcile=0;
+            fprintf(out,"{\"returnValue\":true,\"session\":\"%s\"}\n",token);
+            return ferror(out)?1:0;
+        }
         rc=gp_linux_capture_window(selected,out);
         if(rc!=GP_SNAPSHOT_OK)return 1; /* no partial JSON response */
         return ferror(out)?1:0;
@@ -195,11 +265,11 @@ static void request(int fd,uid_t uid,gid_t gid,const struct stat *jail,int64_t l
     out=open_memstream(&response,&count);
     if(!out){gp_broker_consent_clear(consent);return;}
     rc=dispatch(out,argc,args,consent,recovery,lifetime);
-    if(fclose(out)||rc||!count||count>GP_BROKER_MAX_RESPONSE){free(response);gp_broker_consent_clear(consent);return;}
+    if(fclose(out)||rc||!count||count>GP_BROKER_MAX_RESPONSE){free(response);gp_broker_consent_clear(consent);gp_capture_session_close(&stream);return;}
     length_encode(header,count);
     deadline=now_ms()+IO_MS;
     if(deadline>lifetime)deadline=lifetime;
-    if(!transfer(fd,header,4,true,deadline)||!transfer(fd,response,count,true,deadline))gp_broker_consent_clear(consent);
+    if(!transfer(fd,header,4,true,deadline)||!transfer(fd,response,count,true,deadline)){gp_broker_consent_clear(consent);gp_capture_session_close(&stream);}
     free(response);
 }
 static int serve(const char *name,uid_t uid,gid_t gid,unsigned seconds,bool recovery)
@@ -207,12 +277,15 @@ static int serve(const char *name,uid_t uid,gid_t gid,unsigned seconds,bool reco
     struct sockaddr_un a;socklen_t len;struct stat jail,current;
     int fd,client;int64_t deadline;gp_broker_consent consent={0};
     if(geteuid()!=0||uid==0||!seconds||seconds>180||!address(name,&a,&len)||stat(JAIL,&jail)||!S_ISDIR(jail.st_mode)||jail.st_uid!=0)return 1;
+    stream_jail=jail;
     fd=socket(AF_UNIX,SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK,0);
     if(fd<0)return 1;
     if(bind(fd,(struct sockaddr *)&a,len)||listen(fd,4)){close(fd);return 1;}
     deadline=now_ms();
     if(deadline<0){close(fd);return 1;}
     deadline+=(int64_t)seconds*1000;
+    stream_manager=gp_multiplayer_create();
+    if(!stream_manager){close(fd);return 1;}
     puts(recovery?"BROKER READY (explicit recovery enabled)":"BROKER READY (passive only)");fflush(stdout);
     while(ready(fd,POLLIN,deadline)){
         if(stat(JAIL,&current)||current.st_dev!=jail.st_dev||current.st_ino!=jail.st_ino)break;
@@ -221,6 +294,7 @@ static int serve(const char *name,uid_t uid,gid_t gid,unsigned seconds,bool reco
         if(peer(client,uid,gid,&jail))request(client,uid,gid,&jail,deadline,&consent,recovery);
         close(client);
     }
+    gp_capture_session_close(&stream);gp_multiplayer_destroy(stream_manager);stream_manager=NULL;
     close(fd);puts("BROKER STOPPED");return 0;
 }
 #endif

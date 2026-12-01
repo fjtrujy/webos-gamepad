@@ -1,5 +1,6 @@
 #include "gamepad/capture.h"
 #include "multiplayer_internal.h"
+#include "capture_session.h"
 #include <stdlib.h>
 #include <string.h>
 #define CHECK(x) do { if(!(x)){fprintf(stderr,"%d: %s\n",__LINE__,#x);exit(1);} }while(0)
@@ -63,6 +64,26 @@ int main(void)
         {FILE *out=tmpfile();CHECK(out&&gp_capture_json(out,&c));fclose(out);}
         gp_capture_suspend(&c);CHECK(!f.live);gp_capture_end(&c);CHECK(!c.manager);
     }
+    {gp_capture_session session={0};const char token[]="0123456789abcdef0123456789abcdef";
+     const char wrong[]="ffffffffffffffffffffffffffffffff";
+     unsigned opens=f.opens;FILE *out=tmpfile();CHECK(out);
+     CHECK(gp_capture_session_begin(&session,m,selected,token,100)==GP_SNAPSHOT_OK);
+     CHECK(f.live==4&&f.opens==opens+4);
+     CHECK(gp_capture_session_begin(&session,m,selected,wrong,101)==GP_SNAPSHOT_INVALID);
+     CHECK(!gp_capture_session_read(&session,wrong,200,out));CHECK(!gp_capture_session_stop(&session,wrong));
+     for(n=0;n<100;n++)CHECK(gp_capture_session_tick(&session,200+n*10));
+     CHECK(gp_capture_session_read(&session,token,1200,out));
+     for(i=0;i<4;i++)CHECK(session.capture.players[i].button_transitions==202);
+     CHECK(gp_capture_session_read(&session,token,6100,out));
+     CHECK(f.opens==opens+4&&f.live==4);
+     CHECK(!gp_capture_session_tick(&session,11100)&&!f.live);
+     CHECK(!gp_capture_session_read(&session,token,11101,out));
+     CHECK(gp_capture_session_begin(&session,m,selected,wrong,12000)==GP_SNAPSHOT_OK);
+     CHECK(!gp_capture_session_stop(&session,token));
+     CHECK(gp_capture_session_stop(&session,wrong)&&!f.live);
+     CHECK(gp_capture_session_begin(&session,m,selected,token,13000)==GP_SNAPSHOT_OK);
+     CHECK(!gp_capture_session_tick(&session,12999)&&!f.live);
+     fclose(out);}
     CHECK(f.opens==f.closes);gp_multiplayer_destroy(m);
     puts("Capture: 1.8 million independent frames, short presses, loss/resync, disconnect, saturation and cleanup passed");return 0;
 }

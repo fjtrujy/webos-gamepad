@@ -65,8 +65,9 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
   // Only one pending selection. A service restart invalidates consent;
   // the native tmpfs ledger independently prevents duplicate transfers.
   let pending: { selection:string; instance:string; issued:number; baselineAt:number|undefined } | undefined;
+  let captureSession:{token:string;slots:number[]}|undefined;
   service.register("health", message => {
-    message.respond({ returnValue: true, apiVersion: 9, readOnly: false, xinputInitialization: true });
+    message.respond({ returnValue: true, apiVersion: 10, readOnly: false, xinputInitialization: true });
   });
 
   service.register("broker/status", message=>{
@@ -78,7 +79,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
     invoke(message,done=>sample(["--status"],done),"broker-status");
   });
 
-  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe" | "xinput-inspect" | "xinput-activate" | "broker-status" | "capture", accepted?: (result: Record<string,unknown>)=>void, slots:number[]=[]): void {
+  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe" | "xinput-inspect" | "xinput-activate" | "broker-status" | "capture" | "capture-start" | "capture-stop", accepted?: (result: Record<string,unknown>)=>void, slots:number[]=[]): void {
     if (busy) {
       message.respond({ returnValue: false, errorCode: 2, errorText: "Inventory already running" });
       return;
@@ -107,6 +108,14 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
           const players=capturePlayers(result.players,slots);
           if(!players)throw new Error("Invalid capture result");
           message.respond({returnValue:true,players});return;
+        }
+        if(mode==="capture-start"){
+          if(typeof result.session!=="string"||!/^[0-9a-f]{32}$/.test(result.session))throw Error("Invalid capture session");
+          captureSession={token:result.session,slots:slots.slice()};
+          message.respond({returnValue:true,session:result.session});return;
+        }
+        if(mode==="capture-stop"){
+          captureSession=undefined;message.respond({returnValue:true});return;
         }
         const address = (value: unknown) => typeof value === "string" && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(value);
         const state = result.state as Record<string, unknown> | undefined;
@@ -166,12 +175,12 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
     invoke(message, run, "inventory");
   });
 
-  service.register("input/capture",message=>{
+  function selectCapture(message:InventoryMessage,start:boolean){
     if(message.sender!==APP_ID){message.respond({returnValue:false,errorCode:6,errorText:"Controller capture caller not authorized"});return;}
     const p=message.payload;
     const invalid=()=>message.respond({returnValue:false,errorCode:1,errorText:"Invalid capture selection"});
     if(message.isSubscription||!p||typeof p!=="object"||Array.isArray(p)||Object.keys(p).some(k=>k!=="players"&&!(k==="subscribe"&&p[k]===false))||!Array.isArray(p.players)||p.players.length<1||p.players.length>4){invalid();return;}
-    const args=["--capture-window"],slots:number[]=[],events:string[]=[],paths:string[]=[];
+    const args=[start?"--capture-start":"--capture-window"],slots:number[]=[],events:string[]=[],paths:string[]=[];
     for(const entry of p.players){
       if(!entry||typeof entry!=="object"||Array.isArray(entry)||Object.keys(entry).some(k=>k!=="slot"&&k!=="input")||!isU16(entry.slot)||entry.slot<1||entry.slot>4||slots.indexOf(entry.slot)>=0){invalid();return;}
       const selection=snapshotArgs(entry.input);
@@ -179,8 +188,21 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       slots.push(entry.slot);events.push(selection[1]);paths.push(selection[9]);args.push(String(entry.slot),...selection.slice(1));
     }
     pending=undefined;
-    invoke(message,done=>sample(args,done),"capture",undefined,slots);
-  });
+    invoke(message,done=>sample(args,done),start?"capture-start":"capture",undefined,slots);
+  }
+  service.register("input/capture",message=>selectCapture(message,false));
+  service.register("capture/start",message=>selectCapture(message,true));
+  function accessCapture(message:InventoryMessage,stop:boolean){
+    if(message.sender!==APP_ID){message.respond({returnValue:false,errorCode:6,errorText:"Controller capture caller not authorized"});return;}
+    const p=message.payload;
+    if(message.isSubscription||!p||typeof p!=="object"||Array.isArray(p)||Object.keys(p).some(k=>k!=="session"&&!(k==="subscribe"&&p[k]===false))||typeof p.session!=="string"||!captureSession||p.session!==captureSession.token){
+      message.respond({returnValue:false,errorCode:1,errorText:"Invalid capture session"});return;
+    }
+    const current=captureSession;
+    invoke(message,done=>sample([stop?"--capture-stop":"--capture-read",current.token],done),stop?"capture-stop":"capture",undefined,current.slots);
+  }
+  service.register("capture/read",message=>accessCapture(message,false));
+  service.register("capture/stop",message=>accessCapture(message,true));
 
   service.register("input/snapshot", message => {
     // The target webos-service library derives sender from the LS2 message.

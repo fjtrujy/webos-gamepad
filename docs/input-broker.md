@@ -144,3 +144,33 @@ The positive event path is tested with injected readers, including 1.8 million
  counter saturation and transactional cleanup. Linux socket tests verify
  rejection of stale identities and duplicate slots. No real multi-controller
  capture or persistent stream has been executed on the TV.
+
+## Persistent capture sessions (API v10)
+
+The optional persistent tester mode starts one broker-owned capture for one
+to four exact player identities. The server generates an opaque 128-bit
+random token. `capture/start`, `capture/read` and `capture/stop` use the
+dedicated LS2 app sender and the original selection. Reads return cumulative
+counters and renew a five-second monotonic lease. No device is reopened
+between reads; stopping, expiry, server exit and failed response delivery
+close all owned readers. The UI stops explicitly on modal close or visibility
+loss and does not automatically restart a failed session. Selections are
+locked while running. The broker still has a maximum 180-second pilot
+lifetime, independent of the capture lease.
+
+The single-threaded broker pumps readers while waiting for socket I/O, with
+a 10 ms maximum wait while capture is active, and reconciles inventory and
+jail identity every 250 ms. This avoids deliberately unmonitored intervals
+between UI calls, but does not guarantee lossless capture or real-time
+deadlines. Other native sampling and recovery commands are rejected while
+the session owns its readers; broker status remains available. Counter
+saturation, loss and disconnect are reported explicitly. A service restart
+loses the LS2 token and the unrenewed broker lease expires. No session or
+root startup configuration is persistent across broker restarts.
+
+The positive session tests use injected readers and verify accumulated
+short presses, stable open counts, wrong tokens, expiry, restart, clock
+regression and cleanup. The disposable jail socket test rejects stale
+selections and unissued tokens; the packaged LS2 smoke uses a fake helper.
+Real persistent evdev capture through the broker, CPU and latency on webOS
+remain unverified. No physical deployment has taken place.
