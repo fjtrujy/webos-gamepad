@@ -97,3 +97,30 @@ jailed_client --capture-start 1 event999 3 1118 654 272 Controller '' usb /devic
 jailed_client --capture-read 0123456789abcdef0123456789abcdef | grep -q '"errorCode":12'
 jailed_client --capture-stop 0123456789abcdef0123456789abcdef | grep -q '"errorCode":12'
 echo 'Persistent capture rejects missing devices and unissued tokens'
+jailed_client --feedback-start | grep -q '"errorCode":14'
+kill "$pid"; wait "$pid"; pid=
+"$broker" --serve-feedback-simulation "$name" 5904 5000 40 >>"$log" 2>&1 & pid=$!
+sleep 1
+jailed_client --status | grep -q '"mode":"feedback-simulation"'
+# The lab never executes the physical inventory/recovery dispatcher.
+jailed_client --snapshot event999 3 1118 654 272 Controller '' usb /devices/nonexistent | grep -q '"errorCode":14'
+response=$(jailed_client --feedback-start)
+token=$(printf '%s\n' "$response" | sed -n 's/.*"session":"\([0-9a-f]*\)".*/\1/p')
+[ "${#token}" = 32 ]
+jailed_client --feedback-start | grep -q '"errorCode":11'
+jailed_client --feedback-player "$token" 1 1 confirmed | grep -q '"ledMask":1'
+jailed_client --feedback-player "$token" 2 1 confirmed | grep -q '"errorCode":11'
+jailed_client --feedback-pulse "$token" 1 50 25 500 confirmed | grep -q '"rumbleActive":true'
+sleep 1
+if jailed_client --feedback-read "$token" | grep -q '"rumbleActive":true'; then exit 1; fi
+jailed_client --feedback-disconnect "$token" 1 | grep -q '"slot":1,"connected":false'
+jailed_client --feedback-pulse "$token" 1 50 25 500 confirmed | grep -q '"errorCode":11'
+jailed_client --feedback-read ffffffffffffffffffffffffffffffff | grep -q '"errorCode":11'
+jailed_client --feedback-stop "$token" | grep -q '"simulation":true'
+jailed_client --feedback-read "$token" | grep -q '"errorCode":11'
+response=$(jailed_client --feedback-start)
+token=$(printf '%s\n' "$response" | sed -n 's/.*"session":"\([0-9a-f]*\)".*/\1/p')
+[ "${#token}" = 32 ]
+sleep 6
+jailed_client --feedback-read "$token" | grep -q '"errorCode":11'
+echo 'Feedback simulation wire: explicit mode, synthetic-only isolation, independent outputs, stop and lease expiry verified'

@@ -5,6 +5,7 @@
   import {manager,isMock} from "./backend";
   import {collectDiagnostics} from "./diagnostic-report";
   import type {BrokerStatus} from "./management";
+  import BrokerFeedbackLab from "./BrokerFeedbackLab.svelte";
   let broker:BrokerStatus|undefined,checkingBroker=false,brokerError=false;
   let alive=false,running=false,report="",message="",generation=0;
   async function collect(){
@@ -39,9 +40,10 @@
   <button class="focusable" on:click={collect} disabled={running||checkingBroker}>{$t("Generate diagnostic report")}</button>
   <button class="focusable" on:click={checkBroker} disabled={running||checkingBroker}>{$t("Check native broker")}</button>
   {#if checkingBroker}<p>{$t("Checking native broker…")}</p>{/if}
-  {#if broker}<p role="status">{broker.mode==="absent"?$t("Native broker not running."):broker.mode==="passive"?$t("Native broker ready (read-only)."):$t("Native broker ready (explicit recovery).")}
+  {#if broker}<p role="status">{broker.mode==="absent"?$t("Native broker not running."):broker.mode==="passive"?$t("Native broker ready (read-only)."):broker.mode==="feedback-simulation"?$t("Native broker ready (synthetic feedback only)."):$t("Native broker ready (explicit recovery).")}
     {#if broker.mode!=="absent"} {$t("Remaining pilot time at last check:")} {Math.ceil(broker.remainingMs/1000)} s{/if}</p>{/if}
   {#if brokerError}<p role="alert">{$t("Native broker unavailable or incompatible.")}</p>{/if}
+  {#if broker?.mode==="feedback-simulation"}<BrokerFeedbackLab />{/if}
   {#if running}
     <p>{$t("Collecting read-only information…")}</p>
     <button class="focusable" on:click={cancel}>{$t("Cancel report")}</button>

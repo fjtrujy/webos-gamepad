@@ -57,6 +57,10 @@
         {
           "name": "capture/stop",
           "description": "Manage bounded persistent read-only capture session: stop"
+        },
+        {
+          "name": "feedback/simulation",
+          "description": "Operate synthetic feedback fixtures only in explicitly selected broker simulation mode"
         }
       ]
     }

@@ -88,3 +88,12 @@ test("persistent capture requests are broker-only and reject malformed sessions"
   }
   expect((await fixture(["--capture-read","bad"],null)).calls).toEqual([]);
 });
+
+test("feedback simulation only uses broker with no fallback",async()=>{
+  const token="0123456789abcdef0123456789abcdef";
+  for(const req of [["--feedback-start"],["--feedback-read",token],["--feedback-pulse",token,"1","50","25","500","confirmed"]]){
+    const f=await fixture(req,failed(3));
+    expect(f.calls).toEqual([{name:"gamepad-broker-client",args:req}]);
+  }
+  expect((await fixture(["--feedback-unknown",token],null)).calls).toEqual([]);
+});

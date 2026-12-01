@@ -15,8 +15,8 @@ function setup(run: Parameters<typeof registerInventoryService>[1],
 
 test("service exposes only inventory and explicitly gated XInput recovery", async () => {
   const { handlers, request } = setup(done => done(null, '{"returnValue":true,"devices":[]}'));
-  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "health", "input/capabilities", "input/capture", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"]);
-  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 10, readOnly: false, xinputInitialization: true });
+  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/observe", "input/snapshot", "xinput/initialize", "xinput/inspect"]);
+  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 11, readOnly: false, xinputInitialization: true });
   expect(await request("input/list", { subscribe: false })).toEqual({ returnValue: true, devices: [] });
 });
 
@@ -291,4 +291,32 @@ test("persistent capture binds reads and stop to the issued session and original
   expect(await request("capture/stop",{session})).toEqual({returnValue:true});
   expect(await request("capture/read",{session})).toMatchObject({errorCode:1});
   expect(calls.map(c=>c[0])).toEqual(["--capture-start","--capture-read","--capture-stop"]);
+});
+
+test("feedback simulation requires exact caller, token, consent and synthetic response",async()=>{
+  const token="0123456789abcdef0123456789abcdef";
+  const players=Array.from({length:4},(_,i)=>({slot:i+1,connected:true,ledSupported:i<2,rumbleSupported:i<3,ledMask:0,rumbleActive:false,strong:0,weak:0}));
+  let reply:Record<string,unknown>={returnValue:true,simulation:true,session:token};
+  const calls:string[][]=[];
+  const {request}=setup(()=>{},(args,done)=>{calls.push(args);done(null,JSON.stringify(reply));});
+  const run=(p:Record<string,unknown>)=>request("feedback/simulation",p);
+  expect(await request("feedback/simulation",{action:"start"},false,"other.app")).toMatchObject({errorCode:6});
+  expect(await request("feedback/simulation",{action:"start"},true)).toMatchObject({errorCode:1});
+  expect(await run({action:"start",event:"event6"})).toMatchObject({errorCode:1});
+  expect(await run({action:"read",session:token})).toMatchObject({errorCode:1});
+  expect(calls).toHaveLength(0);
+  expect(await run({action:"start"})).toEqual(reply);
+  reply={returnValue:true,simulation:true,players};
+  const pulse={action:"pulse",session:token,slot:1,strong:50,weak:25,duration:500,confirmed:true};
+  for(const p of [{...pulse,confirmed:false},{...pulse,slot:5},{...pulse,duration:99},{...pulse,strong:101},{...pulse,session:"wrong"},{...pulse,path:"/dev/input/event6"}])
+    expect(await run(p)).toMatchObject({errorCode:1});
+  expect(await run(pulse)).toEqual(reply);
+  expect(calls[1]).toEqual(["--feedback-pulse",token,"1","50","25","500","confirmed"]);
+  reply={...reply,simulation:false};
+  expect(await run({action:"read",session:token})).toMatchObject({errorCode:4});
+  reply={returnValue:true,simulation:true,players:[{...players[0],slot:2},...players.slice(1)]};
+  expect(await run({action:"read",session:token})).toMatchObject({errorCode:4});
+  reply={returnValue:true,simulation:true};
+  expect(await run({action:"stop",session:token})).toEqual(reply);
+  expect(await run({action:"read",session:token})).toMatchObject({errorCode:1});
 });

@@ -66,8 +66,9 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
   // the native tmpfs ledger independently prevents duplicate transfers.
   let pending: { selection:string; instance:string; issued:number; baselineAt:number|undefined } | undefined;
   let captureSession:{token:string;slots:number[]}|undefined;
+  let feedbackToken:string|undefined;
   service.register("health", message => {
-    message.respond({ returnValue: true, apiVersion: 10, readOnly: false, xinputInitialization: true });
+    message.respond({ returnValue: true, apiVersion: 11, readOnly: false, xinputInitialization: true });
   });
 
   service.register("broker/status", message=>{
@@ -79,7 +80,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
     invoke(message,done=>sample(["--status"],done),"broker-status");
   });
 
-  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe" | "xinput-inspect" | "xinput-activate" | "broker-status" | "capture" | "capture-start" | "capture-stop", accepted?: (result: Record<string,unknown>)=>void, slots:number[]=[]): void {
+  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe" | "xinput-inspect" | "xinput-activate" | "broker-status" | "capture" | "capture-start" | "capture-stop" | "feedback-start" | "feedback-read" | "feedback-stop", accepted?: (result: Record<string,unknown>)=>void, slots:number[]=[]): void {
     if (busy) {
       message.respond({ returnValue: false, errorCode: 2, errorText: "Inventory already running" });
       return;
@@ -104,6 +105,23 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
           return;
         }
         if (!result || result.returnValue !== true) throw new Error("Invalid native result");
+        if(mode.indexOf("feedback-")===0){
+          if(result.simulation!==true)throw Error("Expected simulation-only response");
+          if(mode==="feedback-start"){
+            if(typeof result.session!=="string"||!/^[0-9a-f]{32}$/.test(result.session))throw Error("Invalid feedback session");
+            feedbackToken=result.session;message.respond({returnValue:true,simulation:true,session:result.session});return;
+          }
+          if(mode==="feedback-stop"){
+            feedbackToken=undefined;message.respond({returnValue:true,simulation:true});return;
+          }
+          if(!Array.isArray(result.players)||result.players.length!==4)throw Error("Invalid feedback players");
+          const players=result.players.map((p,i)=>{
+            if(!p||p.slot!==i+1||typeof p.connected!=="boolean"||p.ledSupported!==(i<2)||p.rumbleSupported!==(i<3)||!isU16(p.ledMask)||p.ledMask>15||typeof p.rumbleActive!=="boolean"||!isU16(p.strong)||!isU16(p.weak)||
+              ((!p.connected||!p.ledSupported)&&p.ledMask!==0)||((!p.connected||!p.rumbleSupported)&&p.rumbleActive)||(!p.rumbleActive&&(p.strong!==0||p.weak!==0))||(p.rumbleActive&&!p.strong&&!p.weak))throw Error("Invalid feedback state");
+            return {slot:p.slot,connected:p.connected,ledSupported:p.ledSupported,rumbleSupported:p.rumbleSupported,ledMask:p.ledMask,rumbleActive:p.rumbleActive,strong:p.strong,weak:p.weak};
+          });
+          message.respond({returnValue:true,simulation:true,players});return;
+        }
         if(mode==="capture"){
           const players=capturePlayers(result.players,slots);
           if(!players)throw new Error("Invalid capture result");
@@ -119,7 +137,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
         }
         const address = (value: unknown) => typeof value === "string" && /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(value);
         const state = result.state as Record<string, unknown> | undefined;
-        if (mode === "broker-status" ? (result.mode!=="absent" && ((result.mode!=="passive"&&result.mode!=="recovery")||result.protocolVersion!==2||typeof result.remainingMs!=="number"||!isFinite(result.remainingMs)||Math.floor(result.remainingMs)!==result.remainingMs||result.remainingMs<1||result.remainingMs>180000)) :
+        if (mode === "broker-status" ? (result.mode!=="absent" && ((result.mode!=="passive"&&result.mode!=="recovery"&&result.mode!=="feedback-simulation")||result.protocolVersion!==2||typeof result.remainingMs!=="number"||!isFinite(result.remainingMs)||Math.floor(result.remainingMs)!==result.remainingMs||result.remainingMs<1||result.remainingMs>180000)) :
             mode === "observe" ? !isU16(result.frames) || result.frames > 1024 ||
             !isU16(result.changedFrames) || result.changedFrames > result.frames ||
             !isU16(result.buttonTransitions) || result.buttonTransitions > result.changedFrames * 36 ||
@@ -174,6 +192,33 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       return;
     }
     invoke(message, run, "inventory");
+  });
+
+  service.register("feedback/simulation",message=>{
+    if(message.sender!==APP_ID){message.respond({returnValue:false,errorCode:6,errorText:"Feedback simulation caller not authorized"});return;}
+    const p=message.payload;
+    const invalid=()=>message.respond({returnValue:false,errorCode:1,errorText:"Invalid feedback simulation request"});
+    if(message.isSubscription||!p||typeof p!=="object"||Array.isArray(p)||typeof p.action!=="string"){invalid();return;}
+    const action=p.action;
+    const keys:Record<string,string[]>={start:[],read:["session"],stop:["session"],disconnect:["session","slot"],player:["session","slot","player","confirmed"],pulse:["session","slot","strong","weak","duration","confirmed"]};
+    if(!Object.prototype.hasOwnProperty.call(keys,action)||Object.keys(p).some(k=>k!=="action"&&!(k==="subscribe"&&p[k]===false)&&keys[action].indexOf(k)<0)){invalid();return;}
+    const args=["--feedback-"+action];
+    if(action!=="start"){
+      if(typeof p.session!=="string"||!feedbackToken||p.session!==feedbackToken){invalid();return;}
+      args.push(p.session);
+    }
+    if(action==="disconnect"||action==="player"||action==="pulse"){
+      if(!isU16(p.slot)||p.slot<1||p.slot>4){invalid();return;}args.push(String(p.slot));
+    }
+    if(action==="player"){
+      if(!isU16(p.player)||p.player>4||p.confirmed!==true){invalid();return;}args.push(String(p.player),"confirmed");
+    }
+    if(action==="pulse"){
+      if(!isU16(p.strong)||p.strong>100||!isU16(p.weak)||p.weak>100||(!p.strong&&!p.weak)||!isU16(p.duration)||p.duration<100||p.duration>2000||p.confirmed!==true){invalid();return;}
+      args.push(String(p.strong),String(p.weak),String(p.duration),"confirmed");
+    }
+    pending=undefined;
+    invoke(message,done=>sample(args,done),action==="start"?"feedback-start":action==="stop"?"feedback-stop":"feedback-read");
   });
 
   function selectCapture(message:InventoryMessage,start:boolean){

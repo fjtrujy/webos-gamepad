@@ -5,6 +5,11 @@ export type NativeExec = (name:string, args:string[], done:NativeDone) => void;
 const passive = ["--snapshot","--observe","--capabilities"];
 
 export function runNative(exec:NativeExec,args:string[],done:NativeDone):void {
+  if(args[0]&&args[0].indexOf("--feedback-")===0){
+    const sizes:Record<string,number>={"--feedback-start":1,"--feedback-read":2,"--feedback-stop":2,"--feedback-disconnect":3,"--feedback-player":5,"--feedback-pulse":7};
+    if(!Object.prototype.hasOwnProperty.call(sizes,args[0])||args.length!==sizes[args[0]]||(args.length>1&&!/^[0-9a-f]{32}$/.test(args[1]))){done(new Error("Invalid feedback simulation request"),"");return;}
+    exec("gamepad-broker-client",args,done);return;
+  }
   if(args[0]==="--capture-window"||args[0]==="--capture-start"){
     if(args.length<11||args.length>41||(args.length-1)%10!==0){done(new Error("Invalid capture request"),"");return;}
     exec("gamepad-broker-client",args,done);return;

@@ -174,3 +174,33 @@ regression and cleanup. The disposable jail socket test rejects stale
 selections and unissued tokens; the packaged LS2 smoke uses a fake helper.
 Real persistent evdev capture through the broker, CPU and latency on webOS
 remain unverified. No physical deployment has taken place.
+
+## Native feedback simulation lab (API v11)
+
+The explicit `--serve-feedback-simulation` mode is mutually exclusive with
+passive capture and USB recovery. It accepts status and a bounded synthetic
+feedback protocol only. No physical input selection, device path, report,
+force-feedback ioctl, or LED sysfs write is accepted by this mode. The root
+pilot remains temporary (maximum 180 seconds) and requires the same jail,
+UID/GID, and client authentication. The ordinary passive and recovery modes
+reject all feedback simulation commands.
+
+A broker-owned lab session has four fixed memory fixtures: slots 1 and 2
+have LED and rumble capabilities, slot 3 has rumble only, slot 4 neither.
+The 128-bit random token protects a single renewable five-second lease.
+Each slot has its own native feedback safety session. Confirmed pulses
+expire independently, LED assignments cannot duplicate a player number,
+and removing a fixture consumes its session. Explicit stop, lease expiry,
+broker shutdown and failed response delivery clear the fixture state.
+The UI never automatically reopens a failed session.
+
+The caller-gated `feedback/simulation` LS2 method validates the exact
+command-specific fields, token, ranges and confirmation and accepts only
+responses marked `simulation:true`. No fallback to the inventory helper.
+The diagnostic screen exposes the lab only after an authenticated status
+reports `feedback-simulation`. The browser fixture tests that UI, and the
+Linux chroot wire test exercises the real broker and client, including
+mode isolation, pulse expiry, disconnect, token rejection and lease expiry.
+The lab does not connect the previously compiled experimental hardware
+adapters to IPC. Their compile-time gate remains OFF for production builds;
+actual controller capabilities and physical feedback are still unverified.

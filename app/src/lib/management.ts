@@ -62,12 +62,12 @@ export function parseCapture(value:unknown,slots:number[]):CaptureReading[]{
       state:p.state?{buttons:p.state.buttons,axes:p.state.axes}:null};
   });
 }
-export type BrokerStatus={mode:"absent"}|{mode:"passive"|"recovery";protocolVersion:2;remainingMs:number};
+export type BrokerStatus={mode:"absent"}|{mode:"passive"|"recovery"|"feedback-simulation";protocolVersion:2;remainingMs:number};
 export function parseBrokerStatus(value:unknown):BrokerStatus{
   if(!value||typeof value!=="object")throw new Error("Invalid broker status response");
   const status=value as Record<string,unknown>;
   if(status.mode==="absent")return {mode:"absent"};
-  if((status.mode!=="passive"&&status.mode!=="recovery")||status.protocolVersion!==2||
+  if((status.mode!=="passive"&&status.mode!=="recovery"&&status.mode!=="feedback-simulation")||status.protocolVersion!==2||
     typeof status.remainingMs!=="number"||!Number.isInteger(status.remainingMs)||status.remainingMs<1||status.remainingMs>180000)
     throw new Error("Invalid broker status response");
   return {mode:status.mode,protocolVersion:2,remainingMs:status.remainingMs};
@@ -92,6 +92,7 @@ function selection(input: NativeInput) {
 }
 
 export interface GamepadManager {
+  feedbackLab(request:FeedbackLabRequest):Promise<FeedbackLabResponse>;
   startCapture(players:CaptureSelection[]):Promise<string>;
   readCapture(session:string,slots:number[]):Promise<CaptureReading[]>;
   stopCapture(session:string):Promise<void>;
@@ -165,6 +166,18 @@ export function displayPasskey(passkey: number | undefined): string {
 
 export class BluetoothGamepadManager implements GamepadManager {
   constructor(private readonly luna: LunaTransport, private readonly nativeLuna = luna) {}
+
+  async feedbackLab(request:FeedbackLabRequest):Promise<FeedbackLabResponse>{
+    const result=checked(await this.nativeLuna.request<LunaResult&FeedbackLabResponse>("feedback/simulation",{...request}));
+    if(result.returnValue!==true||result.simulation!==true)throw Error("Invalid synthetic feedback response");
+    if(request.action==="start"){
+      if(typeof result.session!=="string"||!/^[0-9a-f]{32}$/.test(result.session))throw Error("Invalid feedback session");
+      return {simulation:true,session:result.session};
+    }
+    if(request.action==="stop")return {simulation:true};
+    if(!Array.isArray(result.players)||result.players.length!==4||result.players.some((p,i)=>!p||p.slot!==i+1||typeof p.connected!=="boolean"||p.ledSupported!==(i<2)||p.rumbleSupported!==(i<3)||!Number.isInteger(p.ledMask)||p.ledMask<0||p.ledMask>15||typeof p.rumbleActive!=="boolean"||![p.strong,p.weak].every(n=>Number.isInteger(n)&&n>=0&&n<=65535)||((!p.connected||!p.ledSupported)&&p.ledMask!==0)||((!p.connected||!p.rumbleSupported)&&p.rumbleActive)||(!p.rumbleActive&&(p.strong!==0||p.weak!==0))||(p.rumbleActive&&!p.strong&&!p.weak)))throw Error("Invalid synthetic feedback state");
+    return {simulation:true,players:result.players};
+  }
 
   async brokerStatus():Promise<BrokerStatus>{
     const result=checked(await this.nativeLuna.request<LunaResult&BrokerStatus>("broker/status"));
@@ -331,3 +344,12 @@ function isNativeInput(device: NativeInput): boolean {
     typeof device.event === "string" && /^event[0-9]{1,26}$/.test(device.event) &&
     typeof device.joystick === "string" && /^(js[0-9]{1,29})?$/.test(device.joystick);
 }
+
+export type FeedbackLabRequest =
+  {action:"start"} |
+  {action:"read"|"stop";session:string} |
+  {action:"disconnect";session:string;slot:number} |
+  {action:"player";session:string;slot:number;player:number;confirmed:true} |
+  {action:"pulse";session:string;slot:number;strong:number;weak:number;duration:number;confirmed:true};
+export interface FeedbackLabPlayer {slot:number;connected:boolean;ledSupported:boolean;rumbleSupported:boolean;ledMask:number;rumbleActive:boolean;strong:number;weak:number;}
+export interface FeedbackLabResponse {simulation:true;session?:string;players?:FeedbackLabPlayer[];}

@@ -1,9 +1,10 @@
 import { BehaviorSubject, Observable, Subscriber, map } from "rxjs";
 import { TypeOfDevice, type Device } from "./interfaces/bluetooth-device.interface";
+import {FeedbackSimulation} from "./feedback-simulation";
 import type { LunaTransport, NativeInput, PairingEvent } from "./management";
 
-export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey" | "ds3-inactive" | "ds3-activation-error" | "ds3-no-input" | "ds3-legacy-usb" | "xinput-inactive";
-export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "xinput-inactive"];
+export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey" | "ds3-inactive" | "ds3-activation-error" | "ds3-no-input" | "ds3-legacy-usb" | "xinput-inactive" | "feedback-lab";
+export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "xinput-inactive", "feedback-lab"];
 
 function device(index: number, name: string, paired: boolean, connected: boolean): Device {
   return {
@@ -24,6 +25,7 @@ export class MockLuna implements LunaTransport {
   private activated = false;
   private captureSession?:{token:string;players:any[];reads:number};
   private captureSequence=0;
+  private feedbackLab?:{token:string;simulation:FeedbackSimulation;deadline:number};
   private xinputPrepared = false;
   private xinputQuiet = false;
   private readonly xinputInstance = "00000000-0000-0000-0000-000000000001:3:7:1:99";
@@ -128,6 +130,30 @@ export class MockLuna implements LunaTransport {
   }
 
   async request<T>(method: string, parameters: Record<string, unknown> = {}): Promise<T> {
+    if(method==="feedback/simulation"){
+      if(this.scenario!=="feedback-lab")return this.fail("Feedback simulation mode required",14);
+      const now=Math.floor(performance.now());
+      if(this.feedbackLab&&now>=this.feedbackLab.deadline)this.feedbackLab=undefined;
+      if(parameters.action==="start"){
+        if(this.feedbackLab)return this.fail("Feedback session already running");
+        const token=("00000000000000000000000000000000"+(++this.captureSequence).toString(16)).slice(-32);
+        this.feedbackLab={token,deadline:now+5000,simulation:new FeedbackSimulation([1,2,3,4].map(i=>({id:String(i),name:"Fixture "+i,playerLeds:i<=2,rumble:i<=3})))};
+        return {returnValue:true,simulation:true,session:token} as unknown as T;
+      }
+      const lab=this.feedbackLab;
+      if(!lab||parameters.session!==lab.token)return this.fail("Invalid feedback session");
+      if(parameters.action==="stop"){this.feedbackLab=undefined;return {returnValue:true,simulation:true} as unknown as T;}
+      lab.deadline=now+5000;lab.simulation.tick(now);
+      try{
+        const id=String(parameters.slot);
+        if(parameters.action==="player"&&parameters.confirmed===true)lab.simulation.setPlayer(id,Number(parameters.player));
+        else if(parameters.action==="pulse"&&parameters.confirmed===true)lab.simulation.pulse(id,Number(parameters.strong),Number(parameters.weak),Number(parameters.duration),now);
+        else if(parameters.action==="disconnect")lab.simulation.setConnected(id,false);
+        else if(parameters.action!=="read")return this.fail("Invalid feedback command");
+      }catch(_){return this.fail("Feedback command rejected");}
+      const players=lab.simulation.snapshot().map((p,i)=>({slot:i+1,connected:p.connected,ledSupported:i<2,rumbleSupported:i<3,ledMask:p.player?1<<(p.player-1):0,rumbleActive:!!p.until,strong:Math.round(p.low*65535/100),weak:Math.round(p.high*65535/100)}));
+      return {returnValue:true,simulation:true,players} as unknown as T;
+    }
     if(method==="capture/start"){
       if(this.captureSession||!Array.isArray(parameters.players)||!parameters.players.length||parameters.players.length>4)return this.fail("Invalid capture selection");
       const token=("00000000000000000000000000000000"+(++this.captureSequence).toString(16)).slice(-32);
@@ -151,7 +177,7 @@ export class MockLuna implements LunaTransport {
     if(method==="broker/status"){
       if(this.scenario==="native-error")return this.fail("Native inventory unavailable",3);
       if(this.scenario==="empty")return {returnValue:true,mode:"absent"} as unknown as T;
-      return {returnValue:true,mode:this.scenario==="usb"?"passive":"recovery",protocolVersion:2,remainingMs:120000} as unknown as T;
+      return {returnValue:true,mode:this.scenario==="feedback-lab"?"feedback-simulation":this.scenario==="usb"?"passive":"recovery",protocolVersion:2,remainingMs:120000} as unknown as T;
     }
     if (method === "input/snapshot" || method === "ds3/inspect" || method === "input/capabilities" || method === "input/observe" || method === "xinput/inspect" || method === "xinput/initialize") {
       const input = this.nativeInputs().find(d => d.event === parameters.event &&

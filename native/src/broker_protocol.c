@@ -1,10 +1,21 @@
 #include "broker_protocol.h"
 #include <string.h>
 
+static bool token(const char *s){size_t i;if(strlen(s)!=32)return false;for(i=0;i<32;i++)if(!strchr("0123456789abcdef",s[i]))return false;return true;}
+static bool bounded(const char *s,unsigned max){unsigned v=0;if(!*s)return false;while(*s){unsigned d=(unsigned)(*s++-'0');if(d>9||v>max/10u||(v==max/10u&&d>max%10u))return false;v=v*10+d;}return true;}
+
 static bool allowed(int argc,char **argv)
 {
     if(argc==1)return true;
-    if(argc==2)return !strcmp(argv[1],"--status");
+    if(argc==2)return !strcmp(argv[1],"--status")||!strcmp(argv[1],"--feedback-start");
+    if(argc>=3&&!strncmp(argv[1],"--feedback-",11)){
+        if(!token(argv[2]))return false;
+        if(argc==3)return !strcmp(argv[1],"--feedback-read")||!strcmp(argv[1],"--feedback-stop");
+        if(strlen(argv[3])!=1||argv[3][0]<'1'||argv[3][0]>'4')return false;
+        if(argc==4)return !strcmp(argv[1],"--feedback-disconnect");
+        if(argc==6)return !strcmp(argv[1],"--feedback-player")&&bounded(argv[4],4)&&!strcmp(argv[5],"confirmed");
+        return argc==8&&!strcmp(argv[1],"--feedback-pulse")&&bounded(argv[4],100)&&bounded(argv[5],100)&&bounded(argv[6],2000)&&!strcmp(argv[7],"confirmed");
+    }
     if(argc==3&&(!strcmp(argv[1],"--capture-read")||!strcmp(argv[1],"--capture-stop"))){
         size_t i;
         if(strlen(argv[2])!=32)return false;

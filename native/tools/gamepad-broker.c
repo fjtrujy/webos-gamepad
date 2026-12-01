@@ -5,6 +5,7 @@
 #include "broker_recovery.h"
 #include "gamepad/capture.h"
 #include "capture_session.h"
+#include "broker_feedback.h"
 #endif
 #include <errno.h>
 #include <fcntl.h>
@@ -32,10 +33,16 @@ static gp_capture_session stream;
 static gp_multiplayer *stream_manager;
 static int64_t next_reconcile;
 static struct stat stream_jail;
+static gp_broker_feedback feedback;
+static bool feedback_lab;
 static void stream_tick(int64_t now)
 {
     struct stat current;
-    if(stopped){gp_capture_session_close(&stream);return;}
+    if(stopped){gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);return;}
+    if(gp_broker_feedback_active(&feedback)){
+        if(stat(JAIL,&current)||current.st_dev!=stream_jail.st_dev||current.st_ino!=stream_jail.st_ino){gp_broker_feedback_close(&feedback);stopped=1;return;}
+        (void)gp_broker_feedback_tick(&feedback,now);
+    }
     if(!gp_capture_session_tick(&stream,now))return;
     if(now>=next_reconcile){
         if(stat(JAIL,&current)||current.st_dev!=stream_jail.st_dev||current.st_ino!=stream_jail.st_ino){
@@ -80,6 +87,7 @@ static bool ready(int fd,short events,int64_t deadline)
         remaining=deadline-now_ms();
         if(remaining<=0)return false;
         if(stream.capture.manager&&remaining>10)remaining=10;
+        if(gp_broker_feedback_active(&feedback)&&remaining>25)remaining=25;
 #endif
         n=poll(&p,1,(int)remaining);
         if(n>0)return (p.revents&events)!=0;
@@ -171,8 +179,36 @@ static int dispatch(FILE *out,int argc,char **args,gp_broker_consent *consent,bo
         int64_t now=now_ms(),remaining=lifetime-now;
         if(now<0||remaining<=0||stopped)return 1;
         fprintf(out,"{\"returnValue\":true,\"protocolVersion\":%d,\"mode\":\"%s\",\"remainingMs\":%ld}\n",
-            GP_BROKER_PROTOCOL_VERSION,recovery?"recovery":"passive",(long)remaining);
+            GP_BROKER_PROTOCOL_VERSION,feedback_lab?"feedback-simulation":recovery?"recovery":"passive",(long)remaining);
         return ferror(out)?1:0;
+    }
+    if(feedback_lab||(argc>1&&!strncmp(args[1],"--feedback-",11))){
+        int64_t now=now_ms();unsigned slot=0,a=0,b=0,duration=0;
+        gp_feedback_result result=GP_FEEDBACK_INVALID;
+        gp_broker_consent_clear(consent);
+        if(!feedback_lab||argc<2||strncmp(args[1],"--feedback-",11)){
+            fputs("{\"returnValue\":false,\"errorCode\":14,\"errorText\":\"Feedback simulation mode required\"}\n",out);return ferror(out)?1:0;
+        }
+        if(now<0||now>=lifetime)return 1;
+        if(argc==2&&!strcmp(args[1],"--feedback-start")){
+            char token[33];
+            if(new_token(token)&&gp_broker_feedback_start(&feedback,token,now)){
+                fprintf(out,"{\"returnValue\":true,\"simulation\":true,\"session\":\"%s\"}\n",token);return ferror(out)?1:0;
+            }
+        }else if(argc>=3&&gp_broker_feedback_access(&feedback,args[2],now)){
+            if(!strcmp(args[1],"--feedback-read"))return gp_broker_feedback_json(&feedback,out)?0:1;
+            if(!strcmp(args[1],"--feedback-stop")){
+                gp_broker_feedback_close(&feedback);fputs("{\"returnValue\":true,\"simulation\":true}\n",out);return ferror(out)?1:0;
+            }
+            if(argc>=4&&number(args[3],4,&slot)){
+                if(argc==4)result=gp_broker_feedback_disconnect(&feedback,slot);
+                else if(argc==6&&number(args[4],4,&a))result=gp_broker_feedback_player(&feedback,slot,a,!strcmp(args[5],"confirmed"));
+                else if(argc==8&&number(args[4],100,&a)&&number(args[5],100,&b)&&number(args[6],2000,&duration))
+                    result=gp_broker_feedback_pulse(&feedback,slot,a,b,duration,!strcmp(args[7],"confirmed"),now);
+            }
+        }
+        if(result==GP_FEEDBACK_OK)return gp_broker_feedback_json(&feedback,out)?0:1;
+        fprintf(out,"{\"returnValue\":false,\"errorCode\":%u,\"errorText\":\"Feedback simulation command rejected\"}\n",result==GP_FEEDBACK_UNSUPPORTED?14u:11u);return ferror(out)?1:0;
     }
     bool inspect=argc>1&&!strcmp(args[1],"--xinput-inspect");
     bool activate=argc>1&&!strcmp(args[1],"--xinput-activate");
@@ -265,11 +301,11 @@ static void request(int fd,uid_t uid,gid_t gid,const struct stat *jail,int64_t l
     out=open_memstream(&response,&count);
     if(!out){gp_broker_consent_clear(consent);return;}
     rc=dispatch(out,argc,args,consent,recovery,lifetime);
-    if(fclose(out)||rc||!count||count>GP_BROKER_MAX_RESPONSE){free(response);gp_broker_consent_clear(consent);gp_capture_session_close(&stream);return;}
+    if(fclose(out)||rc||!count||count>GP_BROKER_MAX_RESPONSE){free(response);gp_broker_consent_clear(consent);gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);return;}
     length_encode(header,count);
     deadline=now_ms()+IO_MS;
     if(deadline>lifetime)deadline=lifetime;
-    if(!transfer(fd,header,4,true,deadline)||!transfer(fd,response,count,true,deadline)){gp_broker_consent_clear(consent);gp_capture_session_close(&stream);}
+    if(!transfer(fd,header,4,true,deadline)||!transfer(fd,response,count,true,deadline)){gp_broker_consent_clear(consent);gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);}
     free(response);
 }
 static int serve(const char *name,uid_t uid,gid_t gid,unsigned seconds,bool recovery)
@@ -286,7 +322,7 @@ static int serve(const char *name,uid_t uid,gid_t gid,unsigned seconds,bool reco
     deadline+=(int64_t)seconds*1000;
     stream_manager=gp_multiplayer_create();
     if(!stream_manager){close(fd);return 1;}
-    puts(recovery?"BROKER READY (explicit recovery enabled)":"BROKER READY (passive only)");fflush(stdout);
+    puts(feedback_lab?"BROKER READY (feedback simulation only)":recovery?"BROKER READY (explicit recovery enabled)":"BROKER READY (passive only)");fflush(stdout);
     while(ready(fd,POLLIN,deadline)){
         if(stat(JAIL,&current)||current.st_dev!=jail.st_dev||current.st_ino!=jail.st_ino)break;
         client=accept4(fd,NULL,NULL,SOCK_CLOEXEC|SOCK_NONBLOCK);
@@ -294,7 +330,7 @@ static int serve(const char *name,uid_t uid,gid_t gid,unsigned seconds,bool reco
         if(peer(client,uid,gid,&jail))request(client,uid,gid,&jail,deadline,&consent,recovery);
         close(client);
     }
-    gp_capture_session_close(&stream);gp_multiplayer_destroy(stream_manager);stream_manager=NULL;
+    gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);gp_multiplayer_destroy(stream_manager);stream_manager=NULL;
     close(fd);puts("BROKER STOPPED");return 0;
 }
 #endif
@@ -335,6 +371,9 @@ int main(int argc,char **argv)
 #else
     unsigned uid,gid,seconds;
     signal(SIGTERM,stop);signal(SIGINT,stop);signal(SIGPIPE,SIG_IGN);
+    if(argc==6&&!strcmp(argv[1],"--serve-feedback-simulation")&&number(argv[3],INT_MAX,&uid)&&number(argv[4],INT_MAX,&gid)&&number(argv[5],180,&seconds)){
+        feedback_lab=true;return serve(argv[2],(uid_t)uid,(gid_t)gid,seconds,false);
+    }
     if(argc==6&&(!strcmp(argv[1],"--serve")||!strcmp(argv[1],"--serve-recovery"))&&number(argv[3],INT_MAX,&uid)&&number(argv[4],INT_MAX,&gid)&&number(argv[5],180,&seconds))
         return serve(argv[2],(uid_t)uid,(gid_t)gid,seconds,!strcmp(argv[1],"--serve-recovery"));
     if(argc>=3&&!strcmp(argv[1],"--client"))return client(argv[2],argc-2,argv+2);

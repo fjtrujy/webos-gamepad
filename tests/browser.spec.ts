@@ -786,3 +786,23 @@ test("persistent capture accumulates counters, locks selection and stops on moda
   await modal.getByRole("button",{name:"Start persistent capture"}).click();
   await expect(player).toContainText("Button transitions:");
 });
+
+test("native feedback lab is explicit, synthetic and session-scoped",async({page})=>{
+  await page.goto("/?scenario=feedback-lab");
+  await page.getByRole("button",{name:"Diagnostic report",exact:true}).click();
+  const screen=page.getByRole("region",{name:"Diagnostic report"});
+  await expect(screen.getByRole("region",{name:"Native feedback test lab"})).toHaveCount(0);
+  await screen.getByRole("button",{name:"Check native broker"}).click();
+  const lab=screen.getByRole("region",{name:"Native feedback test lab"});
+  await expect(lab).toContainText("Synthetic fixtures only");
+  await lab.getByRole("button",{name:"Open feedback test session"}).click();
+  await lab.getByRole("button",{name:"LED 2",exact:true}).click();
+  await expect(lab).toContainText("LED: 2");
+  await lab.getByRole("button",{name:"Test 1 s motor pulse"}).click();
+  await expect(lab).toContainText("Motor active");
+  await expect(lab.getByText("Fixture 1",{exact:true}).locator("..")).toContainText("Motor idle",{timeout:3000});
+  await lab.getByRole("button",{name:"Remove fixture"}).click();
+  await expect(lab.getByText("Fixture 1",{exact:true}).locator("..")).toContainText("Disconnected");
+  await lab.getByRole("button",{name:"Close feedback test session"}).click();
+  await expect(lab.getByRole("button",{name:"Open feedback test session"})).toBeVisible();
+});

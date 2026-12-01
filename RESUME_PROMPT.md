@@ -378,3 +378,14 @@ LED owner tests cover external interference, partial updates, restoration
 and four independent players. Actual hardware behavior and blink state
 unknown; do not activate write paths. Next offline broker-owned feedback
 session design and mock IPC integration; TV remains unnecessary.
+
+Native feedback lab milestone: --serve-feedback-simulation is a separate
+broker mode (no actual device selection or I/O). Four fixed memory
+fixtures reuse gp_feedback_session, random token and 5s renewable lease;
+independent pulse/LED state, duplicate LED rejection, removal and cleanup.
+LS2 API v11 feedback/simulation, strict synthetic-only responses and
+no fallback; diagnostic lab appears only after matching broker status.
+Native C, chroot wire, contracts and browser fixture tests passed. Real
+hardware adapters remain compile-gated OFF, no TV access. Next design
+physical broker adapter ownership using injected I/O, DS4/DS5 read-only
+capability detection and scheduler performance. Do not deploy to TV.

@@ -1082,3 +1082,11 @@ Record progress here after each milestone, including failures and their causes, 
   brightness/blink semantics are not established. Next design broker-owned
   feedback session lifecycle, explicit consent/expiry and IPC contracts
   with simulated adapters before any physical deployment.
+
+- [x] Offline native feedback simulation lifecycle: dedicated exclusive
+  broker mode, four independent fixture sessions, token/lease, consent,
+  LED conflict checks, pulse expiry, disconnect and cleanup. LS2 API v11
+  and diagnostic controls; real chroot socket integration and browser
+  fixture tested. No hardware selection or physical write IPC. Next:
+  generic broker-owned physical adapter lifecycle with injected fault
+  tests, DS4/DS5 capability discovery, and capture scheduler performance.
