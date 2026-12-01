@@ -624,3 +624,11 @@ outside-jail probes. No chmod/chown, driver or pairing modifications;
 temporary files removed. Installed app is still older API, no genuine
 LS2 endpoint acceptance yet. Obtain explicit deployment approval before
 upgrading the development IPK. See docs/input-broker.md.
+
+API 15 is now installed from 6dc6716. User screenshot on the actual TV
+confirmed Native input inventory -> Inspect Bluetooth DS3 returns the
+unbound MTK HID instance 0005:054C:0268.0002 while native inventory is
+empty; sysfs/dmesg independently confirm Sony probe EIO. Real LS2 and
+passive broker acceptance is complete. Next implement bounded recovery
+adapter/attempt ledger offline and separately authorize physical writes.
+No automatic recovery or persistent privileged service yet.

@@ -376,3 +376,21 @@ service, mock and package checks use the same names. The API version is
 15 to distinguish the corrected transport from the installed API 14.
 All manifest method names are checked against the conservative alphanumeric
 and underscore grammar. No broker wire command or privilege policy changes.
+
+### Genuine application acceptance (2026-12-01, API 15)
+
+Installed the checksum-verified API 15 IPK from 6dc6716 in place on the
+primary TV. Both native binaries and inventory-service.js matched the
+package; health reported API 15. The corrected camelCase methods reached
+the registered service and rejected unrelated callers with error 6.
+With a temporary passive broker on the packaged socket, the user opened
+Native input inventory and selected Inspect Bluetooth DS3 using the actual
+TV application. Their screenshot confirmed the exact MTK Bluetooth HID
+instance 0005:054C:0268.0002, Driver not bound, and no native gamepad
+candidates. Independent read-only sysfs and dmesg checks corroborated
+that the Sony probe failed with -EIO and no driver was bound. This closes
+real app-to-LS2-to-broker-to-kernel acceptance for passive DS3 diagnosis,
+including the pre-evdev failure condition. No mutation or new input proof
+was attempted. The next milestone is a separately authorized bounded
+recovery adapter; automatic startup and multiple-controller recovery are
+not yet validated.

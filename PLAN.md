@@ -1445,3 +1445,14 @@ Record progress here after each milestone, including failures and their causes, 
 - API 15 corrects DS3 and synthetic feedback method names to camelCase;
   package and contract checks enforce the retail-compatible grammar.
   Genuine app-originated request remains the acceptance criterion.
+
+### Actual application acceptance (2026-12-01)
+
+- [x] Installed API 15 (6dc6716), verified native binaries/service hashes,
+  confirmed both corrected Luna method names and unrelated-caller denial.
+- [x] User screenshot of actual Native input inventory confirms passive
+  DS3 diagnostic reports unbound 0005:054C:0268.0002 before evdev exists.
+  Independent kernel inspection confirms Sony probe -EIO, unbound driver.
+  The full app/LS2/broker/kernel diagnostic path works on retail webOS.
+- [ ] Next: design the separately authorized one-shot recovery adapter and
+  attempt ledger; retain explicit consent and verify physical input.
