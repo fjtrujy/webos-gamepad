@@ -97,6 +97,46 @@ under burst load. Preserve the current identity and lifetime guards.
 No benchmark process, physical broker or new package has been run
 on the TV.
 
+## Twelve-channel native SDK scheduling (2026-12-01)
+
+The optional `gamepad-multiplayer-benchmark` uses twelve private pipes
+and the real multiplayer readiness/dispatch APIs, with four primary,
+four motion and four touch channels. It feeds committed synthetic
+samples into the auxiliary trackers and verifies sequence numbers,
+every expected frame, touch/click edge counts and motion sample counts.
+It does not emulate evdev decoding, hardware latency, sysfs checks or
+the complete broker; it is not installed or shipped in the IPK.
+
+    cmake -S . -B build/capture-perf -DGAMEPAD_BUILD_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release
+    cmake --build build/capture-perf --target gamepad-multiplayer-benchmark
+    for load in idle active mixed; do
+      for mode in tick ready; do
+        build/capture-perf/gamepad-multiplayer-benchmark "$mode" "$load" 500
+      done
+    done
+
+500 cycles, ~4 seconds per run, 125 frames/s per active channel;
+mixed is staggered primary/motion at 125 Hz and touch at 25 Hz.
+Idle sends nothing. Tick pumps all channels every ~10ms, ready polls
+only ready descriptors plus a 250ms full sweep. CPU is consumer process
+time, latency ends after dispatch/tracker feed. Single local release-build
+samples, not hard thresholds or physical performance guarantees:
+
+| Host | Load | Frames | Tick / ready pumps | Tick / ready CPU ms | Tick / ready p95 ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| macOS | idle | 0 | 3924 / 192 | 6.565 / 0.621 | — |
+| macOS | active | 6000 | 3960 / 6171 | 10.399 / 18.827 | 11.677 / 0.052 |
+| macOS | mixed | 4400 | 4032 / 4584 | 8.464 / 47.296 | 11.552 / 0.025 |
+| Linux ARM64 container | idle | 0 | 3972 / 192 | 20.851 / 0.983 | — |
+| Linux ARM64 container | active | 6000 | 3912 / 6180 | 20.280 / 23.708 | 11.851 / 0.090 |
+| Linux ARM64 container | mixed | 4400 | 3972 / 4589 | 12.946 / 62.012 | 11.646 / 0.065 |
+
+Readiness lowers idle work and synthetic dispatch latency substantially,
+but can increase consumer CPU under staggered loads. No adaptive policy
+or event coalescing is selected based on these measurements. CI performs
+short correctness runs of both modes and all workloads without asserting
+timing. Physical ARMv7 CPU, event rate and latency remain unmeasured.
+
 ## Compact full snapshots and adaptive diagnostic polling
 
 The broker advertises `encoding: compact-v1` when starting a persistent

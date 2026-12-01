@@ -1280,3 +1280,9 @@ Record progress here after each milestone, including failures and their causes, 
   click edges, per-slot replacement, latest motion and normalized
   extrema, with independent consumers, loss/schema discontinuities and
   saturating counters. No device I/O or physical calibration.
+
+- [x] Opt-in twelve-channel scheduling benchmark: deterministic private
+  pipes, idle/active/mixed workloads, per-channel sequence and frame counts,
+  touch/click edges and motion samples verified. macOS and Linux ARM64
+  measurements show lower idle work/dispatch latency but increased CPU
+  under staggered loads; no TV performance claims or timing thresholds.

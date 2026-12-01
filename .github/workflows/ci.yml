@@ -21,7 +21,7 @@ jobs:
       - name: Broker isolation, wire and lifecycle tests (disposable container)
         run: |
           cmake -S . -B build/broker-ci -DBUILD_TESTING=ON -DGAMEPAD_REQUIRE_EVDEV=ON -DGAMEPAD_BUILD_BROKER=ON -DGAMEPAD_BUILD_BENCHMARKS=ON -DGAMEPAD_EXPERIMENTAL_FEEDBACK=OFF -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/broker-ci --parallel --target gamepad-broker gamepad-broker-client test-broker-wire gamepad-capture-benchmark test-feedback-gate
+          cmake --build build/broker-ci --parallel --target gamepad-broker gamepad-broker-client test-broker-wire gamepad-capture-benchmark gamepad-multiplayer-benchmark test-feedback-gate
           ctest --test-dir build/broker-ci -R '^feedback-gate$' --output-on-failure
           docker run --rm --cap-add SYS_PTRACE --entrypoint sh -v "$PWD:/src:ro" ubuntu:24.04 -c 'set -eu; /src/build/broker-ci/test-broker-wire /src/build/broker-ci/gamepad-broker-client; sh /src/scripts/test-broker-auth.sh /src/build/broker-ci/gamepad-broker /src/build/broker-ci/gamepad-broker-client'
       - name: Synthetic capture benchmark correctness smoke (no timing thresholds)
@@ -29,6 +29,11 @@ jobs:
           for players in 2 3 4; do
             for mode in tick ready batch; do
               build/broker-ci/gamepad-capture-benchmark "$mode" staggered "$players" 50
+            done
+          done
+          for workload in idle active mixed; do
+            for mode in tick ready; do
+              build/broker-ci/gamepad-multiplayer-benchmark "$mode" "$workload" 50
             done
           done
       - name: Verify installed native client SDK
