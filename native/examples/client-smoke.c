@@ -35,10 +35,15 @@ int main(void)
         gp_touch_stream touch;
         gp_touch_state state={.slots=1,.xmin=0,.xmax=1919,.ymin=0,.ymax=1079};
         gp_motion_state motion;
+        gp_linux_auxiliary_reader *aux=NULL;
+        gp_auxiliary_sample aux_sample;
         gp_action_tracker tracker={0};
         gp_action_frame frame;
         state.contacts[0].tracking_id=-1;
         if(gp_linux_motion_snapshot(NULL,&motion)!=GP_SNAPSHOT_UNSUPPORTED||motion.mask)return 8;
+        if(gp_linux_auxiliary_open(NULL,GP_AUX_MOTION,&aux)!=GP_SNAPSHOT_UNSUPPORTED||aux)return 9;
+        if(gp_linux_auxiliary_fd(aux)!=-1||gp_linux_auxiliary_snapshot(aux,&aux_sample)||aux_sample.kind)return 10;
+        gp_linux_auxiliary_close(aux);
         if(!gp_touch_init(&touch,&state)||!gp_touch_snapshot(&touch,&state))return 6;
         if(!gp_action_tracker_feed(&tracker,&result)||!gp_action_tracker_take(&tracker,&frame)||!frame.ready)return 7;
     }

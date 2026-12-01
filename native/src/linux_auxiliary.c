@@ -3,6 +3,9 @@
 #include <string.h>
 #ifdef GAMEPAD_HAVE_EVDEV
 #include "linux_auxiliary_internal.h"
+#include "auxiliary_reader_internal.h"
+#include <stdlib.h>
+#include <time.h>
 #include "auxiliary_internal.h"
 #include "linux_identity.h"
 #include <errno.h>
@@ -129,33 +132,134 @@ gp_snapshot_result gp_linux_read_touch(gp_ioctl_fn io,void *ctx,const gp_device 
 #endif
 }
 static int control(void *ctx,unsigned long request,void *argument){return ioctl(*(int *)ctx,request,argument);}
-static gp_snapshot_result sample(const gp_device *primary,bool touch,void *out)
+struct gp_linux_auxiliary_reader {
+    int fd;
+    gp_auxiliary_kind kind;
+    gp_device primary,child;
+    gp_linux_identity identity;
+    struct stat primary_inode;
+    gp_auxiliary_decoder decoder;
+    uint64_t checked_ms;
+};
+static bool primary_current(const gp_linux_auxiliary_reader *r)
 {
-    gp_auxiliary_capabilities caps;
-    gp_auxiliary_selection first,after;
-    gp_device *d;gp_linux_identity id;
-    struct stat p_before,p_after;
-    char path[128],primary_path[GP_SYSFS_SIZE+5];int fd;gp_snapshot_result rc;
+    char path[GP_SYSFS_SIZE+5];struct stat st;
+    return snprintf(path,sizeof path,"/sys%s",r->primary.sysfs)<(int)sizeof path&&
+        !lstat(path,&st)&&S_ISDIR(st.st_mode)&&st.st_dev==r->primary_inode.st_dev&&
+        st.st_ino==r->primary_inode.st_ino;
+}
+static bool current(const gp_linux_auxiliary_reader *r)
+{return r->fd>=0&&primary_current(r)&&gp_linux_identity_current(&r->child,r->fd,&r->identity);}
+static bool full_current(const gp_linux_auxiliary_reader *r)
+{
+    gp_auxiliary_capabilities caps;gp_auxiliary_selection s;
+    if(!current(r)||!gp_linux_fresh_candidate(&r->primary)||
+       gp_find_auxiliary("/sys",&r->primary,&caps,&s)!=GP_SNAPSHOT_OK)return false;
+    return (r->kind==GP_AUX_TOUCH?(s.touch_found&&gp_device_matches(&s.touch,&r->child)):
+        (s.motion_found&&gp_device_matches(&s.motion,&r->child)))&&current(r);
+}
+static bool monotonic_ms(uint64_t *out)
+{
+    struct timespec ts;
+    if(clock_gettime(CLOCK_MONOTONIC,&ts)||ts.tv_sec<0)return false;
+    *out=(uint64_t)ts.tv_sec*1000+(uint64_t)ts.tv_nsec/1000000;return true;
+}
+static gp_snapshot_result open_owned(const gp_device *primary,gp_auxiliary_kind kind,gp_linux_auxiliary_reader *r)
+{
+    gp_auxiliary_capabilities caps;gp_auxiliary_selection first;
+    char path[128],primary_path[GP_SYSFS_SIZE+5];gp_snapshot_result rc;
+    r->fd=-1;r->kind=kind;
+    if(kind!=GP_AUX_MOTION&&kind!=GP_AUX_TOUCH)return GP_SNAPSHOT_INVALID;
     if(!model(primary)||!memchr(primary->sysfs,0,sizeof primary->sysfs))return GP_SNAPSHOT_UNSUPPORTED;
+    r->primary=*primary;
     if(!gp_linux_fresh_candidate(primary))return GP_SNAPSHOT_GONE;
     if(snprintf(primary_path,sizeof primary_path,"/sys%s",primary->sysfs)>=(int)sizeof primary_path||
-       lstat(primary_path,&p_before)||!S_ISDIR(p_before.st_mode))return GP_SNAPSHOT_GONE;
+       lstat(primary_path,&r->primary_inode)||!S_ISDIR(r->primary_inode.st_mode))return GP_SNAPSHOT_GONE;
     rc=gp_find_auxiliary("/sys",primary,&caps,&first);if(rc!=GP_SNAPSHOT_OK)return rc;
-    if(touch?!first.touch_found:!first.motion_found)return GP_SNAPSHOT_UNSUPPORTED;
-    d=touch?&first.touch:&first.motion;
-    snprintf(path,sizeof path,"/dev/input/%s",d->event);
-    fd=open(path,O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_NOFOLLOW);
-    if(fd<0)return errno==EACCES||errno==EPERM?GP_SNAPSHOT_PERMISSION:GP_SNAPSHOT_GONE;
-    if(!gp_linux_identity_pin(d,fd,&id))rc=GP_SNAPSHOT_GONE;
-    else{
-        rc=touch?gp_linux_read_touch(control,&fd,d,out):gp_linux_read_motion(control,&fd,d,out);
-        if(rc==GP_SNAPSHOT_OK&&(!gp_linux_identity_current(d,fd,&id)||
-           gp_find_auxiliary("/sys",primary,&caps,&after)!=GP_SNAPSHOT_OK||
-           (touch?(!after.touch_found||!gp_device_matches(d,&after.touch)):(!after.motion_found||!gp_device_matches(d,&after.motion)))||
-           lstat(primary_path,&p_after)||!S_ISDIR(p_after.st_mode)||p_before.st_dev!=p_after.st_dev||p_before.st_ino!=p_after.st_ino||
-           !gp_linux_fresh_candidate(primary)))rc=GP_SNAPSHOT_GONE;
+    if(kind==GP_AUX_TOUCH?!first.touch_found:!first.motion_found)return GP_SNAPSHOT_UNSUPPORTED;
+    r->child=kind==GP_AUX_TOUCH?first.touch:first.motion;
+    snprintf(path,sizeof path,"/dev/input/%s",r->child.event);
+    r->fd=open(path,O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_NOFOLLOW);
+    if(r->fd<0)return errno==EACCES||errno==EPERM?GP_SNAPSHOT_PERMISSION:GP_SNAPSHOT_GONE;
+    if(!gp_linux_identity_pin(&r->child,r->fd,&r->identity)||!full_current(r))return GP_SNAPSHOT_GONE;
+    if(!monotonic_ms(&r->checked_ms))return GP_SNAPSHOT_IO;
+    return GP_SNAPSHOT_OK;
+}
+static gp_snapshot_result resnapshot(void *ctx,gp_auxiliary_sample *out)
+{
+    gp_linux_auxiliary_reader *r=ctx;gp_snapshot_result rc;
+    memset(out,0,sizeof *out);
+    if(!full_current(r))return GP_SNAPSHOT_GONE;
+    rc=r->kind==GP_AUX_TOUCH?gp_linux_read_touch(control,&r->fd,&r->child,&out->state.touch):
+        gp_linux_read_motion(control,&r->fd,&r->child,&out->state.motion);
+    if(rc==GP_SNAPSHOT_OK&&!full_current(r))rc=GP_SNAPSHOT_GONE;
+    if(rc==GP_SNAPSHOT_OK)out->kind=r->kind;
+    else memset(out,0,sizeof *out);
+    return rc;
+}
+static int read_events(void *ctx,gp_event *out,size_t cap)
+{
+    gp_linux_auxiliary_reader *r=ctx;struct input_event events[32];
+    ssize_t bytes;size_t i,n;unsigned retries=0;
+    if(!cap||cap>32)return -1;
+    do {bytes=read(r->fd,events,cap*sizeof events[0]);}
+    while(bytes<0&&errno==EINTR&&++retries<4);
+    if(bytes<0&&(errno==EAGAIN||errno==EWOULDBLOCK))return 0;
+    if(bytes<=0||(size_t)bytes%sizeof events[0])return -1;
+    n=(size_t)bytes/sizeof events[0];if(n>cap)return -1;
+    for(i=0;i<n;i++)out[i]=(gp_event){events[i].type,events[i].code,events[i].value};
+    return (int)n;
+}
+static gp_snapshot_result sample(const gp_device *primary,bool touch,void *out)
+{
+    gp_linux_auxiliary_reader r;gp_auxiliary_sample s;
+    gp_snapshot_result rc=open_owned(primary,touch?GP_AUX_TOUCH:GP_AUX_MOTION,&r);
+    if(rc==GP_SNAPSHOT_OK)rc=resnapshot(&r,&s);
+    if(r.fd>=0)close(r.fd);
+    if(rc==GP_SNAPSHOT_OK){
+        if(touch)*(gp_touch_state *)out=s.state.touch;
+        else *(gp_motion_state *)out=s.state.motion;
     }
-    close(fd);return rc;
+    return rc;
+}
+void gp_linux_auxiliary_close(gp_linux_auxiliary_reader *r)
+{if(r){if(r->fd>=0)close(r->fd);free(r);}}
+gp_snapshot_result gp_linux_auxiliary_open(const gp_device *d,gp_auxiliary_kind kind,gp_linux_auxiliary_reader **out)
+{
+    gp_linux_auxiliary_reader *r;gp_auxiliary_sample initial;
+    gp_snapshot_result rc;gp_event ignored[32];unsigned batch;int n=-1;
+    if(!out)return GP_SNAPSHOT_INVALID;
+    *out=NULL;r=calloc(1,sizeof *r);if(!r)return GP_SNAPSHOT_IO;
+    rc=open_owned(d,kind,r);if(rc!=GP_SNAPSHOT_OK)goto fail;
+    rc=resnapshot(r,&initial);if(rc!=GP_SNAPSHOT_OK)goto fail;
+    for(batch=0;batch<8;batch++)if((n=read_events(r,ignored,32))<=0)break;
+    if(n){rc=GP_SNAPSHOT_IO;goto fail;}
+    rc=resnapshot(r,&initial);if(rc!=GP_SNAPSHOT_OK)goto fail;
+    if(!gp_auxiliary_decoder_init(&r->decoder,&initial)){rc=GP_SNAPSHOT_IO;goto fail;}
+    *out=r;return GP_SNAPSHOT_OK;
+fail:
+    gp_linux_auxiliary_close(r);return rc;
+}
+int gp_linux_auxiliary_fd(const gp_linux_auxiliary_reader *r)
+{return r&&r->decoder.kind?r->fd:-1;}
+bool gp_linux_auxiliary_snapshot(const gp_linux_auxiliary_reader *r,gp_auxiliary_sample *out)
+{return gp_auxiliary_decoder_snapshot(r?&r->decoder:NULL,out);}
+gp_snapshot_result gp_linux_auxiliary_pump(gp_linux_auxiliary_reader *r,gp_auxiliary_frame_fn cb,void *ctx)
+{
+    uint64_t now;gp_snapshot_result rc=GP_SNAPSHOT_GONE;
+    if(!r||!r->decoder.kind)return GP_SNAPSHOT_INVALID;
+    if(!current(r)||!monotonic_ms(&now))goto fail;
+    if(now<r->checked_ms||now-r->checked_ms>=250){
+        if(!full_current(r))goto fail;
+        r->checked_ms=now;
+    }
+    rc=gp_auxiliary_pump(&r->decoder,read_events,resnapshot,r,cb,ctx);
+    if(rc==GP_SNAPSHOT_OK&&current(r))return rc;
+    if(rc==GP_SNAPSHOT_OK)rc=GP_SNAPSHOT_GONE;
+fail:
+    gp_auxiliary_decoder_disconnect(&r->decoder);
+    if(r->fd>=0){close(r->fd);r->fd=-1;}
+    return rc;
 }
 gp_snapshot_result gp_linux_motion_snapshot(const gp_device *d,gp_motion_state *out)
 {
@@ -174,6 +278,14 @@ gp_snapshot_result gp_linux_touch_snapshot(const gp_device *d,gp_touch_state *ou
     return rc;
 }
 #else
+gp_snapshot_result gp_linux_auxiliary_open(const gp_device *d,gp_auxiliary_kind kind,gp_linux_auxiliary_reader **out)
+{(void)d;(void)kind;if(out)*out=NULL;return GP_SNAPSHOT_UNSUPPORTED;}
+int gp_linux_auxiliary_fd(const gp_linux_auxiliary_reader *r){(void)r;return -1;}
+bool gp_linux_auxiliary_snapshot(const gp_linux_auxiliary_reader *r,gp_auxiliary_sample *out)
+{(void)r;if(out)memset(out,0,sizeof *out);return false;}
+gp_snapshot_result gp_linux_auxiliary_pump(gp_linux_auxiliary_reader *r,gp_auxiliary_frame_fn cb,void *ctx)
+{(void)r;(void)cb;(void)ctx;return GP_SNAPSHOT_UNSUPPORTED;}
+void gp_linux_auxiliary_close(gp_linux_auxiliary_reader *r){(void)r;}
 gp_snapshot_result gp_linux_motion_snapshot(const gp_device *d,gp_motion_state *out)
 {(void)d;if(out)memset(out,0,sizeof *out);return GP_SNAPSHOT_UNSUPPORTED;}
 gp_snapshot_result gp_linux_touch_snapshot(const gp_device *d,gp_touch_state *out)

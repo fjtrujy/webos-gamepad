@@ -385,3 +385,27 @@ return an error rather than inconsistent coordinates. Injected ioctl and
 synthetic sysfs tests cover wrong identity/properties, alias event nodes,
 partial axes, unsupported slots, unstable/invalid touch data and errors.
 No physical auxiliary device has been opened on the TV.
+
+### Persistent motion and multitouch input
+
+`gamepad/linux_auxiliary.h` also provides `gp_linux_auxiliary_open`,
+`gp_linux_auxiliary_fd`, `gp_linux_auxiliary_pump`,
+`gp_linux_auxiliary_snapshot` and `gp_linux_auxiliary_close`.
+Select the primary inventory device, then choose `GP_AUX_MOTION` or
+`GP_AUX_TOUCH`. The library resolves a uniquely owned modern
+PlayStation auxiliary interface; it never accepts arbitrary event paths.
+The descriptor is read-only and nonblocking. Pump on readiness and at
+least every 250 ms to check for removal, including while idle. Each pump
+processes at most 256 records, and a busy caller may need further pumps.
+A loss callback has no sample; no snapshot is available until queued
+records have drained and a fresh compatible baseline has been acquired.
+The resync callback is not a new input frame. Callbacks are single-owner,
+borrowed, and must not reenter or close the reader. On a pump error,
+discard the handle and any consumer state (callbacks already delivered
+during that pump cannot be withdrawn). Reopening is explicit.
+Motion values are raw driver units, not normalized orientation.
+Initial/resync motion samples use sequential ioctls; touch requires
+two identical observations. A concurrent input transition may prevent
+a consistent baseline; the reader fails closed rather than fabricating one.
+No integrated legacy touchpad, force feedback, or device configuration
+is enabled by these APIs. Physical support on the target TV is unverified.

@@ -519,3 +519,9 @@ PlayStation siblings internally; gp_linux_motion_snapshot and
 gp_linux_touch_snapshot pin and revalidate identity. Read-only ioctls,
 sequential motion values, touch double-read agreement. No IPC or TV.
 Next persistent native auxiliary event reader and simulated diagnostics.
+
+Persistent auxiliary reader now wraps the portable motion and MT decoders
+in a scoped read-only Linux descriptor. No physical device testing yet.
+Legacy ARM headers lack INPUT_PROP_ACCELEROMETER; stable UAPI 0x06 fallback
+added (9f75ce2 verified ARM package). Next: passive auxiliary diagnostics,
+strict bounded protocol and UI with synthetic tests, no hardware writes.

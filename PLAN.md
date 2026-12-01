@@ -1221,3 +1221,9 @@ Record progress here after each milestone, including failures and their causes, 
   property/capability guards. Motion axis metadata and bounded double MT
   snapshot. Tests inject read-only ioctls; no TV/IPC access. Next bounded
   streaming reader using the portable auxiliary decoders.
+
+- [x] Persistent read-only auxiliary SDK reader: scoped nonblocking
+  descriptor, bounded event pump, committed callbacks, drain-before-resync,
+  pinned primary/child identity and periodic complete rediscovery.
+  Injected partial-frame/loss/schema/failure tests. Legacy ARM header
+  compatibility fixed and cross-package verification required for each build.
