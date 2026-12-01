@@ -385,3 +385,36 @@ No package installed, no changes to TV settings, files or drivers.
   Generalization to other hardware, precise button associations,
   automatic activation policy, and LS2 service permissions remain
   unverified. No driver change or production installation.
+
+### DualShock 3 recovery after cold boot — 2026-12-01
+
+- Original USB DS3 054c:0268 revision 0111 initially exposed a native
+  joystick but no reports. PS restored report traffic without observed
+  physical actuation. A 15-second evdev capture contained 1751 records
+  and no key events; a separate raw HID capture contained 1200 valid
+  49-byte reports without button bits or significant stick movement.
+  RetroArch also failed to respond. USB reconnect and controller reset
+  produced differing failure modes, including a listed event node whose
+  open failed with ENODEV. A cold TV reboot restored event-node access,
+  but physical USB actuation remained unverified. Root cause unresolved.
+- Disconnecting USB and pressing PS reproduced the Bluetooth Sony probe
+  failure (-EIO) despite an existing HID connection in Bluetooth2.
+  With explicit user approval, the Bluetooth-only 054c:0268 dynamic ID
+  was added to hid-generic, after verifying the unbound HID instance
+  and matching its physical address to the connected HID profile.
+  Binding succeeded; a single documented F4 activation feature report
+  sent to the same controller through Bluetooth2 returned success.
+- The resulting native MTK HID device exposes legacy button codes
+  288..303 and 28 8-bit axes (0,1,2,5,40..63). Native snapshots succeed;
+  the short direct evdev capture recorded 219 neutral/axis events but
+  no keys. The user subsequently confirmed successful RetroArch menu
+  control over Bluetooth. This is application-level physical validation,
+  not an exhaustive button mapping or latency measurement.
+- The dynamic ID is transport/model scoped, not per-controller, and
+  remains active until reboot on this kernel (no remove_id exposed).
+  No persistent driver configuration, pairing address, firmware or
+  application package was modified. Do not treat it as a production
+  recovery policy without privileged-adapter validation, explicit consent,
+  fresh identity checks, and post-activation input verification.
+- The latest development SDK was not deployed in this session. The
+  older installed native reader was used for snapshot verification.

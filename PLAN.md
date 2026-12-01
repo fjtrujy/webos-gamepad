@@ -1376,3 +1376,20 @@ Record progress here after each milestone, including failures and their causes, 
   manifest, then published under build/ci/<commit>. Existing verified
   artifacts are reused; incomplete pre-existing directories are not
   overwritten. Per-commit build lock and cleanup prevent partial reuse.
+
+### 2026-12-01 physical Bluetooth recovery follow-up
+
+- Reproduced the cold-boot DS3 Bluetooth Sony probe EIO; the explicitly
+  authorized Bluetooth-only hid-generic dynamic ID and one F4 activation
+  restored native input registration and user-confirmed RetroArch control.
+  USB physical actuation remains unresolved. See docs/compatibility.md.
+- Prioritize a guarded, explicit DS3 recovery workflow using the existing
+  injected activation contracts. Detect the unbound HID instance before
+  relying on evdev inventory; distinguish transport, binding, activation
+  and verified physical input. The runtime dynamic ID affects matching
+  Bluetooth devices until reboot; expose that scope, never silently
+  generalize it, and keep production writes disabled until the real
+  privileged service boundary is validated. Preserve Magic Remote.
+- Add a distinct capability-checked Bluetooth legacy mapping template
+  for the observed 16-button/28-axis schema only after confirming control
+  associations; do not assume the USB 27-axis signature applies.
