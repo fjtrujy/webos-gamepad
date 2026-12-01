@@ -112,7 +112,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
         }
         if (!result || result.returnValue !== true) throw new Error("Invalid native result");
         if(mode==="pilot"){
-          const action=message.payload.action,phase=result.phase;
+          const action=message.payload?.action,phase=result.phase;
           const validPhase=action==="prepare"?phase==="prepared":action==="arm"?phase==="armed":action==="fire"?phase==="observing"||phase==="closed":action==="cancel"?phase==="closed":phase==="armed"||phase==="observing"||phase==="closed";
           if(result.simulation!==true||result.physicalVerified!==false||!validPhase||typeof result.attempted!=="boolean"||typeof result.adapterAttempted!=="boolean"||
              (result.adapterAttempted&&!result.attempted)||!isU16(result.result)||result.result>6||
