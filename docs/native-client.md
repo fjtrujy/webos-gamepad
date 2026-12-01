@@ -420,3 +420,21 @@ A removal or read error closes all handles; there is no automatic
 reconnection. It is not a latency benchmark (stdout may block), not
 included in the manager IPK, and must not be run on the TV until
 hardware validation is authorized.
+
+### Optional auxiliary range mapping
+
+`gamepad/auxiliary_mapping.h` provides allocation-free, integer-only
+`gp_normalize_motion` and `gp_normalize_touch` for validated snapshots.
+Motion maps each present nominal driver range to -32767..32767 with
+zero near its midpoint, clamping values beyond that range. Inspect
+`available` before using an axis. This is not a physical calibration:
+zero does not establish zero acceleration or angular velocity, and
+the mapping does not compensate for gravity, bias, orientation or
+sensor resolution. Raw readings remain available through the stream API.
+
+Touch maps each active slot to unsigned 0..65535 coordinates in the
+original driver orientation. Use `active` rather than coordinate zero
+to distinguish an inactive slot. Slot order and click state are preserved;
+tracking IDs are not included in the normalized result. Invalid snapshots
+clear the output and return false. A caller must still invalidate its own
+saved state after reader loss or removal.

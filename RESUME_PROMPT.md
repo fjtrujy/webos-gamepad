@@ -536,3 +536,8 @@ untested. Continue offline SDK examples and robustness checks.
 Opt-in gamepad-aux-monitor example selects motion/touch/both from a
 primary event name (1–60s), rotating read-only pumps and close-all on
 failure. Installed SDK builds and ARM ELF verifies it; not in the IPK.
+
+Portable gamepad/auxiliary_mapping.h provides gp_normalize_motion and
+gp_normalize_touch. Uses explicit available/active masks and integer
+range scaling; preserves axis orientation, no physical-unit claims.
+Offline tests include int32 extremes, monotonicity and inactive slots.

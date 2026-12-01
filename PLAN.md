@@ -1238,3 +1238,10 @@ Record progress here after each milestone, including failures and their causes, 
   both verified interfaces, rotating bounded pumps, explicit duration,
   loss/resync output and close-all failure behavior. Installed SDK
   consumer and ARM ELF checks include the example.
+
+- [x] Portable auxiliary mapping: motion axes normalized to signed
+  +/-32767 using nominal driver range midpoint; active touch coordinates
+  normalized to 0..65535 without changing origin or orientation.
+  Explicit availability/active masks, inactive coordinates cleared,
+  invalid-state rejection, full int32 endpoints and integer-only math.
+  Installed SDK consumer covers the API; no physical calibration or I/O.

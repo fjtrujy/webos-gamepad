@@ -4,6 +4,7 @@
 #include "gamepad/auxiliary_stream.h"
 #include "gamepad/linux_auxiliary.h"
 #include "gamepad/action_tracker.h"
+#include "gamepad/auxiliary_mapping.h"
 
 /* External SDK consumer smoke test; requires no input devices. */
 int main(void)
@@ -35,6 +36,7 @@ int main(void)
         gp_touch_stream touch;
         gp_touch_state state={.slots=1,.xmin=0,.xmax=1919,.ymin=0,.ymax=1079};
         gp_motion_state motion;
+        gp_normalized_touch normalized;
         gp_linux_auxiliary_reader *aux=NULL;
         gp_auxiliary_sample aux_sample;
         gp_action_tracker tracker={0};
@@ -45,6 +47,7 @@ int main(void)
         if(gp_linux_auxiliary_fd(aux)!=-1||gp_linux_auxiliary_snapshot(aux,&aux_sample)||aux_sample.kind)return 10;
         gp_linux_auxiliary_close(aux);
         if(!gp_touch_init(&touch,&state)||!gp_touch_snapshot(&touch,&state))return 6;
+        if(!gp_normalize_touch(&state,&normalized)||normalized.slots!=1||normalized.active)return 11;
         if(!gp_action_tracker_feed(&tracker,&result)||!gp_action_tracker_take(&tracker,&frame)||!frame.ready)return 7;
     }
     return 0;
