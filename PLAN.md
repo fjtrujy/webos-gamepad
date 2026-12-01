@@ -1521,3 +1521,9 @@ Record progress here after each milestone, including failures and their causes, 
   malformed-prefix no-write regression. Do not repeat F2/F5 automatically
   or replay response bytes. No output report or pairing change. Exact LG
   driver source and post-F5 deliberate physical input remain pending.
+
+- Post-F5 PS/RetroArch acceptance failed. Target exact LG source:
+  LM18A_DVB_EU, ARMv7, 4.4.84-636.glacier.26, GCC 6.2.0, kernel build
+  2025-04-29. /proc/config.gz absent. Official LG TV catalogue located;
+  exact GPL archive not retrieved. Community UK6300 same-build lead
+  documented. Prioritize source comparison over further report replay.

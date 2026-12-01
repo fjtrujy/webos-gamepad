@@ -270,3 +270,20 @@ driver, permission, or permanent configuration changes were performed.
 Do not replay an unknown response byte or broaden the host-address parser
 without protocol evidence. A successful transfer does not prove resumed
 input; deliberate post-query actuation and exact LG source remain pending.
+
+User confirmed RetroArch still did not respond after the isolated F5 query
+and PS press. Stop the individual feature-report experiments. The TV's
+read-only board query identifies `LM18A_DVB_EU` / `lm18a`; its kernel is
+`4.4.84-636.glacier.26` ARMv7, compiled with GCC 6.2.0 on 2025-04-29.
+`/proc/config.gz` is unavailable. The exact LG vendor source is still
+missing. Search LG's official TV open-source catalogue for UK6950PLB
+firmware 05.50.70, or a verified matching LM18A package from UK6300PLB:
+https://opensource.lge.com/product/list?ctgr=005&subCtgr=006
+Community work on USB network drivers reports the same kernel and SoC
+on 65UK6300PLB; this is a source-location lead, not DS3 evidence:
+https://github.com/ohmybahgosh/LG-USB-2-ETH0/issues/43
+Compare vendor drivers/hid/hid-sony.c, drivers/hid/usbhid/hid-core.c and
+relevant MStar host-controller changes with upstream before proposing
+another initialization experiment. Do not assume newer upstream Sony
+behavior is present in the shipping kernel. No more feature requests or
+hardware configuration changes were made.
