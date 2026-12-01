@@ -487,3 +487,32 @@ narrow supported privileged component or equivalent scoped access.
 No permission, driver, mount, pairing or ledger changes made; no new
 vendor transfer. Next design a restricted broker and fail-closed access
 checks; get explicit approval before deploying any privileged component.
+
+## 2026-12-01: offline capture endurance and auxiliary sensors
+
+No TV access, hardware operations, deployment, or release in this session.
+
+| Capability | Offline evidence | Physical acceptance |
+| --- | --- | --- |
+| Shared inventory and canonical response validation | 121 service contracts (whole suite) | LS2 on target pending |
+| Pinned native identity and event reuse | Linux injected identity tests; synthetic syscall benchmark | Actual target sysfs/device nodes pending |
+| Persistent multi-controller capture | 1500 synthetic sessions, 235175 frames, 17345 injected drops, 3506 disconnects; all 4587 opened readers closed | Real concurrent controllers pending |
+| Motion and MT decoding | Portable/injected tests, 200000 synthetic touch frames, 1031 injected drops | Modern sensor interfaces on target not established |
+| Auxiliary native readers | Read-only injected ioctl, partial read, loss/resync, stale identity tests | Separate evdev ownership and actual event formats pending |
+| API 13 observations | Authenticated broker/chroot checks, strict shared parser, 42 browser journeys (whole suite) | Genuine app sender and sensor reads on TV pending |
+| SDK normalization and monitor | Installed SDK consumer, raw/normalized ranges, help/invalid argument tests | Actual motion accuracy, touch response and latency pending |
+| Physical rumble and LEDs | Simulation and private injected adapters only; production feedback gate OFF verified | Not enabled; separate authorization and testing required |
+
+Source baseline d7d1410: 41/41 native macOS tests (examples enabled),
+49/49 Linux ARM64 ASan/UBSan tests (examples and experimental adapters
+enabled), 121/121 contracts, 42/42 browser tests, Svelte zero errors and
+warnings (19 legacy hints). Installed SDK consumers linked and ran smoke
+tests on host; ARM examples were compiled and checked, not executed.
+The immutable local IPK, SDK archive and standalone broker passed all
+three checksum checks. See `build/ci/d7d141019eaf772d6d2928c24a7aab429b28b72d/`.
+The production configuration additionally passed an isolated Linux
+feedback-gate regression with a plausible but nonexistent selection.
+CI now runs this gate explicitly with experimental feedback OFF and
+includes the auxiliary example in both native and installed SDK checks.
+These results do not establish TV driver support, jail integration,
+calibrated sensor readings, or physical feedback compatibility.

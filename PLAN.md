@@ -1245,3 +1245,9 @@ Record progress here after each milestone, including failures and their causes, 
   Explicit availability/active masks, inactive coordinates cleared,
   invalid-state rejection, full int32 endpoints and integer-only math.
   Installed SDK consumer covers the API; no physical calibration or I/O.
+
+- [x] Offline verification consolidation: explicit Linux production
+  feedback-gate CI test with experimental feedback OFF and a plausible
+  fixture selection; native example tests and installed auxiliary monitor
+  help check on both CI platforms. Updated test matrix distinguishes
+  offline evidence from pending target acceptance.

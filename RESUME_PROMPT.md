@@ -541,3 +541,7 @@ Portable gamepad/auxiliary_mapping.h provides gp_normalize_motion and
 gp_normalize_touch. Uses explicit available/active masks and integer
 range scaling; preserves axis orientation, no physical-unit claims.
 Offline tests include int32 extremes, monotonicity and inactive slots.
+
+Offline test matrix consolidated; CI now includes auxiliary monitor
+examples and explicit production feedback OFF gate with non-null
+fixture. No new hardware operation or TV access.
