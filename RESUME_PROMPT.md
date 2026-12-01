@@ -653,3 +653,11 @@ invalidate on capture loss/saturation and capture-mode changes. API 16 is
 installed, but remote execution safety checks blocked the privileged pilot
 startup; do not retry or circumvent that blocked action. Continue with
 ordinary read-only USB input/physical mapping tests when the user can act.
+
+USB F2-only diagnostic now available as opt-in GAMEPAD_BUILD_DS3_USB_DIAGNOSTIC.
+Real retail Sony DS3 .000F on second USB host responded to the single explicit
+F2 query with 18 bytes, errno0, valid identity, same instance. No F5/F4/write.
+Subsequent remote report capture was blocked; do not retry/circumvent that
+operation. Ask user for ordinary USB controller interaction in RetroArch or
+Gamepad Manager with the same cable connected. Root cause and recovery proof
+still pending. Bluetooth privileged startup remains separately blocked.

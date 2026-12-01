@@ -195,3 +195,30 @@ Temporary multiplayer mapping previews are discarded after capture loss
 capture-mode change. A new clean capture is required before reapplying a
 preview. These changes are offline-validated; individual physical controls
 and actual UI on the retail TV remain acceptance work.
+
+## Isolated USB F2 diagnostic (2026-12-01)
+
+The original DS3 reproduced zero HID reports and zero evdev events on two
+separate MStar USB hosts, including confirmed X-button and left-stick
+actuation on the first. Both USB interfaces remained configured and active;
+the Sony driver registered 16 buttons and 27 axes, all axes initially zero.
+
+The optional `GAMEPAD_BUILD_DS3_USB_DIAGNOSTIC` target builds
+`gamepad-ds3-usb-f2`, a standalone operator diagnostic, not installed or
+exposed through the manager service. It requires the complete selected
+inventory identity and explicit `--confirmed-f2`, reuses the exact Sony
+hidraw parent/driver and raw-info checks, and independently revalidates the
+inventory before and after the single GET_REPORT. It reports length, errno,
+validity and instance continuity, without publishing the returned address.
+No F5, SET_REPORT, automatic retry or persistent change is performed.
+The query may change the live USB reporting mode; an accepted response is
+not input proof. The operator must bound runtime and verify actual input.
+
+The user-authorized single probe on the retail TV returned 18 bytes,
+errno 0, valid identity and unchanged USB instance 0003:054C:0268.000F.
+The ARM binary was checksum-verified and compatible with the retail ABI.
+A subsequent remote raw/evdev capture request was blocked by the execution
+safety check and was not retried. Post-query physical input is therefore
+unverified. The next acceptance step is normal controller use in the TV
+application or RetroArch, without reconnecting the USB cable. The precise
+cause of intermittent initialization and repeatability remain unresolved.

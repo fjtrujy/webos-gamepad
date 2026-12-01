@@ -1489,3 +1489,16 @@ Record progress here after each milestone, including failures and their causes, 
   privileged recovery pilot was blocked by the remote execution safety check;
   do not circumvent this restriction. No live recovery attempt was consumed.
   Physical mapping, USB reliability and multi-pad acceptance remain pending.
+
+### Isolated USB initialization investigation (2026-12-01)
+
+- Confirmed USB silence on two physical USB hosts while the Sony driver
+  remained bound and runtime power stayed active. First port confirmed
+  deliberate physical actuation without raw or evdev reports.
+- Added separate opt-in F2-only native diagnostic; no ordinary service or
+  broker endpoint. ARM ABI/checksum verified. Single F2 GET_REPORT on
+  unchanged retail USB instance succeeded (18 bytes, errno 0, valid
+  identity). No F5/F4/SET_REPORT, retry, or driver/pairing changes.
+- Follow-up remote input capture blocked by execution safety check. Do
+  not retry or bypass it. Need normal UI/RetroArch physical acceptance;
+  successful control transfer is not proof of restored reporting.
