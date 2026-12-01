@@ -41,6 +41,15 @@ HID readiness, activation and recent input are distinct facts, not synonyms.
 No destructive recovery, firmware changes, privileged startup, or unverified
 hardware writes are needed for local development.
 
+The planned webOS 22 target adds an explicit unrooted Developer Mode
+deployment path. Prefer the TV's own Bluetooth and input stack whenever
+possible; PADMAN must detect capabilities and expose only operations
+available to the actual jailed caller. The separate privileged broker is
+optional, not a prerequisite for standard controller use. See
+[unrooted webOS 22 validation](webos22-devmode.md) for the proposed
+standard/advanced capability split and DS3 acceptance gates. This is a
+design goal, not an implemented compatibility guarantee.
+
 Bluetooth operations initially use addresses and Bluetooth device records.
 The dashboard admits Bluetooth peripheral joystick
 and gamepad class codes, rather than exposing arbitrary remote/keyboard

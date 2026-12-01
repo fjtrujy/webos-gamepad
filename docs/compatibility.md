@@ -9,6 +9,7 @@ validation steps. A mock result is never hardware support.
 | --- | --- | --- |
 | LG 65UK6950PLB, webOS 4.4.3 | Rooted ARMv7l, Linux 4.4.84-636.glacier.26, Chromium 53; Node 0.12.2, glibc 2.24; Bluetooth2 status calls succeed | Target; app/service not installed or executed |
 | LG 55UH650V | Originally webOS 3.0 / Chromium 38 | Deferred; installed firmware unknown |
+| LG 65NANO763QA (2022), webOS 22 / 7.6.0-1901 | Version observed in TV settings; native Bluetooth controller pairing documented by LG for webOS 22 | Planned unrooted Developer Mode target; PADMAN, DS3 Bluetooth and multiplayer not yet tested on this TV |
 | DS3 054c:0268 / USB | Sony driver, physical native and raw input verified, four LEDs, battery 100% charging | Read-only native helper verified; guarded legacy mapping preview implemented, individual controls, installed service and physical feedback pending |
 | Original DS3 / Bluetooth | Scoped generic driver workaround and feature report yielded native input; read-only procfs snapshot reports 054c:0268 with joystick handler | Native candidate classification verified on snapshot; activation/pairing not implemented |
 | Sony-compatible DS3 / USB | Sony driver, per-instance LED | Not implemented |
@@ -20,6 +21,9 @@ validation steps. A mock result is never hardware support.
 | Moonlight / browser Gamepad API | Browser did not expose tested DS3s | Untested for Moonlight; browser limitation observed |
 
 Never infer a stable player index in a native app from a logical player LED.
+
+See [unrooted webOS 22 validation](webos22-devmode.md) for the proposed
+native-first controller integration and acceptance gates on the 65NANO763QA.
 
 The actual TV `LGE RCU` (0001:0001) advertises a very broad KEY bitmap.
 The C parser now excludes it because there is no joystick handler or

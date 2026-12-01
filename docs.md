@@ -5,6 +5,7 @@ The original service debugging notes are superseded by:
 - [Architecture and privilege boundaries](docs/architecture.md)
 - [Local development and test matrix](docs/test-matrix.md)
 - [Hardware compatibility evidence](docs/compatibility.md)
+- [Unrooted webOS 22 and Developer Mode validation](docs/webos22-devmode.md)
 - [Optional macOS controller diagnostics](docs/mac-diagnostics.md)
 - [Roadmap and acceptance gates](PLAN.md)
 

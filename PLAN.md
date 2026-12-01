@@ -1456,3 +1456,21 @@ Record progress here after each milestone, including failures and their causes, 
   The full app/LS2/broker/kernel diagnostic path works on retail webOS.
 - [ ] Next: design the separately authorized one-shot recovery adapter and
   attempt ledger; retain explicit consent and verify physical input.
+
+### Unrooted webOS 22 compatibility (2026-12-01)
+
+- [ ] Keep the LG 65NANO763QA (webOS 22, observed 7.6.0-1901) unrooted
+  initially; install PADMAN and native Micro Machines 2 via Developer Mode.
+- [ ] Establish native DS4 Bluetooth and DS3 USB baselines, then measure
+  real jailed service permissions and independent native input delivery.
+- [ ] Investigate DS3 USB host assignment and native Bluetooth HID acceptance
+  separately; verify LG settings visibility, reconnect/forget and fresh
+  physical input without a privileged broker.
+- [ ] Validate mixed controllers and two to four independent players in
+  PADMAN and MM2; test RetroArch independently if an unprivileged build is
+  available. Preserve older-TV compatibility.
+- [ ] Implement capability-based standard/advanced operation availability;
+  use root only for separately authorized features that cannot work safely
+  through the normal retail service boundary.
+
+Detailed evidence requirements: [webOS 22 Developer Mode](docs/webos22-devmode.md).
