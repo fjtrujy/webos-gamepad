@@ -9,6 +9,7 @@
 #include "capture_wait.h"
 #include "broker_feedback.h"
 #include "broker_pilot_lab.h"
+#include "ds3_bt_recovery.h"
 #endif
 #include <errno.h>
 #include <fcntl.h>
@@ -271,6 +272,13 @@ static int dispatch(FILE *out,int argc,char **args,gp_broker_consent *consent,bo
         gp_broker_consent_clear(consent);
         fputs("{\"returnValue\":false,\"errorCode\":11,\"errorText\":\"Stop persistent capture first\"}\n",out);
         return ferror(out)?1:0;
+    }
+    if(argc==2&&!strcmp(args[1],"--ds3-bt-scan")){
+        gp_ds3_bt_candidate candidates[GP_DS3_BT_MAX];size_t count=0;
+        gp_broker_consent_clear(consent);
+        if(gp_linux_ds3_bt_scan(candidates,GP_DS3_BT_MAX,&count)!=GP_OK){rc=GP_SNAPSHOT_IO;goto error;}
+        if(stopped||now_ms()<0||now_ms()>=lifetime)return 1;
+        return gp_ds3_bt_status_json(out,candidates,count)?0:1;
     }
     if(argc>=12&&(!strcmp(args[1],"--capture-window")||!strcmp(args[1],"--capture-start"))){
         gp_device devices[GP_PLAYER_COUNT];

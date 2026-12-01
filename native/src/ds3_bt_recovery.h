@@ -29,6 +29,9 @@ bool gp_ds3_bt_parse(FILE *uevent, const char *instance, gp_ds3_bt_driver driver
     uint64_t filesystem, uint64_t inode, gp_ds3_bt_candidate *out);
 bool gp_ds3_bt_same(const gp_ds3_bt_candidate *a, const gp_ds3_bt_candidate *b);
 gp_result gp_linux_ds3_bt_scan(gp_ds3_bt_candidate *out, size_t capacity, size_t *count);
+/* Minimal manager diagnostic: no inode, paths, raw unique address or
+ * command data crosses the boundary. Never advertises write support. */
+bool gp_ds3_bt_status_json(FILE *, const gp_ds3_bt_candidate *, size_t count);
 /* Private fixture seam. The live wrapper always uses /sys; never expose
  * the root argument to clients or IPC. */
 gp_result gp_linux_ds3_bt_scan_at(const char *sysfs, gp_ds3_bt_candidate *out,

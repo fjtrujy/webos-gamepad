@@ -27,7 +27,7 @@ const service = JSON.parse(extract(serviceDir + "services.json"));
 const servicePackage = JSON.parse(extract(serviceDir + "package.json"));
 check(app.id === appId && service.id === serviceId && servicePackage.name === serviceId,
   "Package namespace mismatch");
-const commands=["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "feedback/pilot-simulation", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/motion", "input/observe", "input/snapshot", "input/touch", "xinput/initialize", "xinput/inspect"];
+const commands=["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "ds3/recovery-status", "feedback/pilot-simulation", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/motion", "input/observe", "input/snapshot", "input/touch", "xinput/initialize", "xinput/inspect"];
 check(JSON.stringify(service.services[0].commands.map(command=>command.name).sort())===JSON.stringify(commands),"Unexpected LS2 command manifest");
 check(!files.some(name => name.includes("com.superd22.bluetoothhid")), "Package would overwrite upstream");
 const html = extract(appDir + "index.html").toString();
@@ -41,7 +41,7 @@ for (const name of legacy) {
   check(!/Simulation mode|Pairing rejected or failed|02:00:00:00:00:0|Simulate unplug and PS|Simulated feature reports|ds3-reconnect|DS3 activation simulation|Simulated activation result uncertain|Simulate DS3 activation|ds3-inactive|Reconnect policy simulation|Simulate reconnect policy|Run reconnect simulation|Feedback simulation lab|Simulate controller feedback|Start simulated rumble|DS3 host transaction simulation|Simulate DS3 host transaction|Fixture XInput clone|xinput-inactive|Simulate XInput initialization/.test(code),
     "Mock data leaked into production");
 }
-const serviceFiles = ["index.js", "inventory-service.js", "native-transport.js", "auxiliary-observation.js", "capture-history.js", "package.json", "services.json"];
+const serviceFiles = ["index.js", "inventory-service.js", "native-transport.js", "auxiliary-observation.js", "capture-history.js", "ds3-recovery-status.js", "package.json", "services.json"];
 const packagedServiceJs=files.filter(name=>name.startsWith(serviceDir)&&/^[^/]+\.js$/.test(name.slice(serviceDir.length))).map(name=>name.slice(serviceDir.length)).sort();
 check(JSON.stringify(packagedServiceJs)===JSON.stringify(serviceFiles.filter(name=>name.endsWith(".js")).sort()),
   "Unexpected top-level service JavaScript module set");
@@ -127,6 +127,7 @@ case "$1" in
     [ "$#" = 2 ] && [ "$2" = 0123456789abcdef0123456789abcdef ] || exit 1
     echo '{"returnValue":true}' ;;
   --status) [ "$#" = 1 ] || exit 1; echo '{"returnValue":true,"mode":"passive","protocolVersion":2,"remainingMs":30000}' ;;
+  --ds3-bt-scan) [ "$#" = 1 ] || exit 1; echo '{"returnValue":true,"writeEnabled":false,"candidates":[{"instance":"0005:054C:0268.0002","address":"02:11:22:33:44:55","driver":"unbound","inode":42}]}' ;;
   --feedback-start) [ "$#" = 1 ] || exit 1; echo '{"returnValue":true,"simulation":true,"session":"0123456789abcdef0123456789abcdef"}' ;;
   --feedback-stop) [ "$#" = 2 ] && [ "$2" = 0123456789abcdef0123456789abcdef ] || exit 1; echo '{"returnValue":true,"simulation":true}' ;;
   --feedback-pilot-prepare) [ "$#" = 3 ] && [ "$2" = led ] && [ "$3" = 2 ] || exit 1; echo '{"returnValue":true,"simulation":true,"physicalVerified":false,"phase":"prepared","attempted":false,"adapterAttempted":false,"result":0,"cleanup":null,"quarantined":false,"motorActive":false,"ledMask":1,"challenge":"0123456789abcdef0123456789abcdef"}' ;;
@@ -154,7 +155,7 @@ esac
       assert.equal(result.errorCode, 6);
     } });
     let responses = 0;
-    process.on("exit", () => assert.equal(responses, 28));
+    process.on("exit", () => assert.equal(responses, 30));
     service.handlers["input/list"]({ sender: "com.fjtrujy.webosgamepad", payload: {}, respond(result) {
       assert.deepEqual(result, { returnValue: true, devices: [{name:"Fixture gamepad",bus:3,vendor:1118,product:654,version:272,unique:"",physical:"usb-fixture",sysfs:"/devices/fixture/input/input6",event:"event6",joystick:"js0"}] });
       responses++;
@@ -184,6 +185,8 @@ esac
           assert.equal((await request("input/touch",motion)).errorCode,3);responses++;
           assert.equal((await request("input/motion",{...motion,child:"event10"})).errorCode,1);responses++;
           assert.deepEqual(await request("broker/status",{}),{returnValue:true,mode:"passive",protocolVersion:2,remainingMs:30000});responses++;
+          assert.deepEqual(await request("ds3/recovery-status",{}),{returnValue:true,writeEnabled:false,candidates:[{instance:"0005:054C:0268.0002",address:"02:11:22:33:44:55",driver:"unbound"}]});responses++;
+          assert.equal((await request("ds3/recovery-status",{path:"/sys"})).errorCode,1);responses++;
           assert.deepEqual(await request("input/capture",{players:[{slot:1,input:selected}]}),{returnValue:true,players:[{slot:1,status:"ready",frames:4,changedFrames:2,buttonTransitions:2,lost:0,saturated:false,state:{returnValue:true,buttons:[{code:304,pressed:false}],axes:[]}}]});responses++;
           const started=await request("capture/start",{players:[{slot:1,input:selected}]});
           assert.deepEqual(started,{returnValue:true,session:"0123456789abcdef0123456789abcdef"});responses++;

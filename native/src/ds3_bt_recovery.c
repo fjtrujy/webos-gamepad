@@ -81,6 +81,23 @@ bool gp_ds3_bt_same(const gp_ds3_bt_candidate *a,const gp_ds3_bt_candidate *b)
         !strcmp(a->instance,b->instance)&&equal_address(&a->physical,&b->physical)&&equal_address(&a->unique,&b->unique);
 }
 
+bool gp_ds3_bt_status_json(FILE *out,const gp_ds3_bt_candidate *c,size_t count)
+{
+    static const char *const drivers[]={"unbound","generic","sony","other"};size_t i,j;
+    if(!out||count>GP_DS3_BT_MAX||(count&&!c))return false;
+    for(i=0;i<count;i++){
+        if(!valid(&c[i]))return false;
+        for(j=0;j<i;j++)if(!strcmp(c[i].instance,c[j].instance))return false;
+    }
+    fputs("{\"returnValue\":true,\"writeEnabled\":false,\"candidates\":[",out);
+    for(i=0;i<count;i++){
+        fprintf(out,"%s{\"instance\":\"%s\",\"address\":\"",i?",":"",c[i].instance);
+        for(j=0;j<6;j++)fprintf(out,"%s%02X",j?":":"",(unsigned)c[i].physical.bytes[j]);
+        fprintf(out,"\",\"driver\":\"%s\"}",drivers[c[i].driver]);
+    }
+    fputs("]}\n",out);return !ferror(out);
+}
+
 static bool numbered(const char *value,const char *prefix)
 {
     size_t n=strlen(prefix);const char *p;

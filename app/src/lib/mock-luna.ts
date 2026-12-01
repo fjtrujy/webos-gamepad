@@ -3,8 +3,8 @@ import { TypeOfDevice, type Device } from "./interfaces/bluetooth-device.interfa
 import {FeedbackSimulation} from "./feedback-simulation";
 import type { LunaTransport, NativeInput, PairingEvent } from "./management";
 
-export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey" | "ds3-inactive" | "ds3-activation-error" | "ds3-no-input" | "ds3-legacy-usb" | "xinput-inactive" | "feedback-lab" | "battery-monitor" | "hat-controller";
-export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "xinput-inactive", "feedback-lab", "battery-monitor", "hat-controller"];
+export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey" | "ds3-inactive" | "ds3-activation-error" | "ds3-no-input" | "ds3-legacy-usb" | "ds3-unbound" | "xinput-inactive" | "feedback-lab" | "battery-monitor" | "hat-controller";
+export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "ds3-unbound", "xinput-inactive", "feedback-lab", "battery-monitor", "hat-controller"];
 
 function device(index: number, name: string, paired: boolean, connected: boolean): Device {
   return {
@@ -34,7 +34,7 @@ export class MockLuna implements LunaTransport {
   activationAttempts = 0;
 
   constructor(readonly scenario: MockScenario = "default", private readonly latency = 150) {
-    const initial = ["empty", "usb", "stale-cache", "ds3-reconnect", "mixed", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "xinput-inactive", "battery-monitor"].includes(scenario) ? [] : [
+    const initial = scenario==="ds3-unbound"?[device(7,"DualShock 3",false,true)]:["empty", "usb", "stale-cache", "ds3-reconnect", "mixed", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "xinput-inactive", "battery-monitor"].includes(scenario) ? [] : [
       device(1, "DualShock 3", true, true),
       device(2, "DualShock 3", true, false),
       device(3, "DualSense", false, false),
@@ -84,7 +84,7 @@ export class MockLuna implements LunaTransport {
   }
 
   private nativeInputs(): NativeInput[] {
-    if (this.scenario === "empty") return [];
+    if (this.scenario === "empty"||this.scenario==="ds3-unbound") return [];
     const usb: NativeInput = {
       bus: 3, vendor: 0x054c, product: 0x0268, version: 0x0111,
       name: "USB DualShock 3", unique: "", event: "event7", joystick: "js0",
@@ -218,6 +218,11 @@ export class MockLuna implements LunaTransport {
       if(this.scenario==="native-error")return this.fail("Native inventory unavailable",3);
       if(this.scenario==="empty")return {returnValue:true,mode:"absent"} as unknown as T;
       return {returnValue:true,mode:this.scenario==="feedback-lab"?"feedback-simulation":this.scenario==="usb"?"passive":"recovery",protocolVersion:2,remainingMs:120000} as unknown as T;
+    }
+    if(method==="ds3/recovery-status"){
+      if(this.scenario==="native-error"||this.scenario==="empty")return this.fail("Native inventory unavailable",3);
+      return {returnValue:true,writeEnabled:false,candidates:this.scenario==="ds3-unbound"?
+        [{instance:"0005:054C:0268.0002",address:"02:00:00:00:00:07",driver:"unbound"}]:[]} as unknown as T;
     }
     if (method === "input/snapshot" || method === "ds3/inspect" || method === "input/capabilities" || method === "input/observe" || method === "input/motion" || method === "input/touch" || method === "xinput/inspect" || method === "xinput/initialize") {
       const input = this.nativeInputs().find(d => d.event === parameters.event &&

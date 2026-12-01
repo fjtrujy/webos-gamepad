@@ -39,6 +39,14 @@ test("XInput recovery uses only the broker and never falls back",async()=>{
     expect(f.result.error?.message).toBe("Invalid XInput request");
   }
 });
+test("Bluetooth DS3 diagnostic has one fixed broker-only command",async()=>{
+  for(const error of [null,failed(3),failed(1)]){
+    const f=await fixture(["--ds3-bt-scan"],error);
+    expect(f.calls).toEqual([{name:"gamepad-broker-client",args:["--ds3-bt-scan"]}]);
+    expect(f.result.error).toEqual(error);
+  }
+  expect((await fixture(["--ds3-bt-scan","extra"],null)).calls).toEqual([]);
+});
 test("only explicit missing-listener status falls back to local",async()=>{
   const f=await fixture(args,failed(3));
   expect(f.calls.map(c=>c.name)).toEqual(["gamepad-broker-client","gamepad-inventory"]);

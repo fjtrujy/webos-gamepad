@@ -12,6 +12,11 @@ int main(void)
     CHECK(gp_broker_parse(buffer,size,decoded,&count)&&count==1);
     {char *status[]={"broker","--status"};
      CHECK(gp_broker_encode(2,status,buffer,&size));CHECK(gp_broker_parse(buffer,size,decoded,&count)&&count==2);}
+    {char *status[]={"broker","--ds3-bt-scan","unexpected"};
+     CHECK(gp_broker_encode(2,status,buffer,&size)&&gp_broker_parse(buffer,size,decoded,&count)&&count==2);
+     CHECK(!gp_broker_encode(3,status,buffer,&size));
+     status[1]="--ds3-bt-bind";CHECK(!gp_broker_encode(2,status,buffer,&size));
+     status[1]="--ds3-bt-activate";CHECK(!gp_broker_encode(2,status,buffer,&size));}
     CHECK(gp_broker_encode(11,args,buffer,&size));
     CHECK(gp_broker_parse(buffer,size,decoded,&count)&&count==11);
     for(i=1;i<count;i++)CHECK(!strcmp(decoded[i],args[i]));

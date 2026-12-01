@@ -112,6 +112,9 @@ int main(void)
     char duplicate[512];
     input_evidence();
     CHECK(parse(uevent,instance,GP_DS3_BT_UNBOUND,&c));
+    {FILE *out=tmpfile();char json[512];CHECK(out);
+     CHECK(gp_ds3_bt_status_json(out,&c,1));rewind(out);CHECK(fgets(json,sizeof json,out));
+     CHECK(!strcmp(json,"{\"returnValue\":true,\"writeEnabled\":false,\"candidates\":[{\"instance\":\"0005:054C:0268.0002\",\"address\":\"02:11:22:33:44:55\",\"driver\":\"unbound\"}]}\n"));fclose(out);}
     CHECK(!memcmp(c.physical.bytes,selected.bytes,6)&&c.unique.bytes[0]==0x55);
     CHECK(parse(uevent,instance,GP_DS3_BT_GENERIC,&d));CHECK(gp_ds3_bt_same(&c,&d));
     d.inode++;CHECK(!gp_ds3_bt_same(&c,&d));

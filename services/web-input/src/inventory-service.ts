@@ -1,4 +1,5 @@
 import {parseAuxiliaryObservation} from "./auxiliary-observation";
+import {parseDs3RecoveryStatus} from "./ds3-recovery-status";
 import {nextCaptureHistory,validCaptureCounts,type CaptureHistory,type ButtonEdges} from "./capture-history";
 // Keep this module compatible with the legacy TV Node runtime.
 export interface InventoryMessage {
@@ -137,7 +138,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
   let feedbackToken:string|undefined;
   let pilot:{token:string;phase:string}|undefined;
   service.register("health", message => {
-    message.respond({ returnValue: true, apiVersion: 13, readOnly: false, xinputInitialization: true });
+    message.respond({ returnValue: true, apiVersion: 14, readOnly: false, xinputInitialization: true });
   });
 
   service.register("broker/status", message=>{
@@ -149,7 +150,17 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
     invoke(message,done=>sample(["--status"],done),"broker-status");
   });
 
-  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "capabilities" | "observe" | "motion" | "touch" | "xinput-inspect" | "xinput-activate" | "broker-status" | "capture" | "capture-start" | "capture-stop" | "feedback-start" | "feedback-read" | "feedback-stop" | "pilot", accepted?: (result: Record<string,unknown>)=>void, slots:number[]=[]): void {
+  service.register("ds3/recovery-status", message=>{
+    if(message.sender!==APP_ID){message.respond({returnValue:false,errorCode:6,errorText:"DS3 diagnostic caller not authorized"});return;}
+    const payload=message.payload||{};
+    if(message.isSubscription||typeof payload!=="object"||Array.isArray(payload)||Object.keys(payload).some(key=>key!=="subscribe"||payload[key]!==false)){
+      message.respond({returnValue:false,errorCode:1,errorText:"Unexpected DS3 diagnostic parameters"});return;
+    }
+    pending=undefined;
+    invoke(message,done=>sample(["--ds3-bt-scan"],done),"ds3-recovery-status");
+  });
+
+  function invoke(message: InventoryMessage, operation: RunInventory, mode: "inventory" | "snapshot" | "ds3" | "ds3-recovery-status" | "capabilities" | "observe" | "motion" | "touch" | "xinput-inspect" | "xinput-activate" | "broker-status" | "capture" | "capture-start" | "capture-stop" | "feedback-start" | "feedback-read" | "feedback-stop" | "pilot", accepted?: (result: Record<string,unknown>)=>void, slots:number[]=[]): void {
     if (busy) {
       if(mode==="inventory"&&sharedInventory&&sharedInventory.length<maxInventoryWaiters){sharedInventory.push(message);return;}
       message.respond({ returnValue: false, errorCode: 2, errorText: "Inventory already running" });
@@ -199,6 +210,11 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
           const devices=cleanInventory(result.devices);
           if(!devices)throw Error("Invalid inventory result");
           respond({returnValue:true,devices});return;
+        }
+        if(mode==="ds3-recovery-status"){
+          const clean=parseDs3RecoveryStatus(result);
+          if(!clean)throw Error("Invalid DS3 recovery status");
+          respond({returnValue:true,...clean});return;
         }
         if(mode==="snapshot"){
           const state=cleanState(result);

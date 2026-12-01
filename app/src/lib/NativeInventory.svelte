@@ -5,14 +5,34 @@
   import { manager } from "./backend";
   import { errorMessage, type NativeInput } from "./management";
   import { controllerFamily } from "./controller-family";
+  import type {Ds3RecoveryCandidate} from "../../../services/web-input/src/ds3-recovery-status";
 
   let devices: NativeInput[] = [];
   let busy = false;
   let error = "";
   let alive = true;
+  let ds3Busy=false;
+  let ds3Error="";
+  let ds3Candidates:Ds3RecoveryCandidate[]|undefined;
+  let generation=0;
+  const driverLabels={unbound:"Driver not bound",generic:"Generic HID driver",sony:"Sony HID driver",other:"Other HID driver"} as const;
+
+  async function inspectDs3(){
+    if(!alive||busy||ds3Busy||document.hidden)return;
+    ds3Busy=true;ds3Error="";ds3Candidates=undefined;
+    const token=++generation;
+    try{
+      const status=await manager.ds3RecoveryStatus();
+      if(alive&&token===generation&&!document.hidden)ds3Candidates=status.candidates;
+    }catch(failure){if(alive&&token===generation&&!document.hidden)ds3Error=errorMessage(failure);}
+    finally{if(alive&&token===generation)ds3Busy=false;}
+  }
+  function clearDs3(){generation++;ds3Busy=false;ds3Error="";ds3Candidates=undefined;}
+  function visibility(){if(document.hidden)clearDs3();}
 
   async function refresh() {
-    if (busy) return;
+    if (busy||ds3Busy) return;
+    clearDs3();
     busy = true;
     error = "";
     try {
@@ -32,17 +52,36 @@
     }
   }
 
-  onMount(() => { void refresh(); });
-  onDestroy(() => { alive = false; });
+  onMount(() => { document.addEventListener("visibilitychange",visibility);void refresh(); });
+  onDestroy(() => { alive = false;generation++;document.removeEventListener("visibilitychange",visibility); });
 </script>
 
 <section class="inventory-modal focusableArea" aria-label={$t("Native input inventory")}>
   <div class="heading">
     <h1>{ $t("Native input inventory") }</h1>
     <p>{ $t("USB and Bluetooth gamepad candidates reported by Linux. These entries may also appear in the Bluetooth dashboard; input and activation are not yet verified.") }</p>
-    <button class="focusable" aria-disabled={busy} on:click={refresh}>{$t(busy ? "Refreshing" : "Refresh")}</button>
+    <button class="focusable" aria-disabled={busy||ds3Busy} on:click={refresh}>{$t(busy ? "Refreshing" : "Refresh")}</button>
+    <button class="focusable" aria-disabled={busy||ds3Busy} on:click={inspectDs3}>{$t(ds3Busy?"Checking Bluetooth DS3":"Inspect Bluetooth DS3")}</button>
     <button class="focusable" on:click={exit}>{ $t("Back to devices") }</button>
   </div>
+  {#if ds3Error}
+    <p role="alert">{$t("Bluetooth DS3 diagnostic unavailable")}: {ds3Error}</p>
+  {:else if ds3Candidates}
+    <section aria-label={$t("Bluetooth DS3 diagnostic")}>
+      <h2>{$t("Bluetooth DS3 diagnostic")}</h2>
+      <p>{$t("Read-only HID binding status. A bound driver does not prove that controls work.")}</p>
+      {#if ds3Candidates.length===0}
+        <p>{$t("No matching Bluetooth DS3 HID instances found.")}</p>
+      {:else}
+        {#if ds3Candidates.length>1}<p>{$t("Multiple matching instances; recovery scope would be ambiguous.")}</p>{/if}
+        <ul>
+          {#each ds3Candidates as candidate}
+            <li><strong>{candidate.address}</strong><span>{candidate.instance}</span><span>{$t(driverLabels[candidate.driver])}</span></li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+  {/if}
   {#if error}
     <p role="alert">{error}</p>
   {:else if !busy && devices.length === 0}

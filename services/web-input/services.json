@@ -27,6 +27,10 @@
           "description": "Read reported USB DualShock 3 identity and stored host; no writes"
         },
         {
+          "name": "ds3/recovery-status",
+          "description": "Read retail Bluetooth DS3 HID binding status before native input registration; no writes"
+        },
+        {
           "name": "input/capabilities",
           "description": "Read selected controller battery and LED metadata; no writes"
         },

@@ -592,3 +592,24 @@ capabilities. Measure latency/CPU/RAM during games rather than infer from
 synthetic host timing. Recovery, hardware outputs, persistent startup and
 any driver or permission changes remain separately gated. Do not assume
 2016 TV compatibility without its own inventory.
+
+## December 1 Bluetooth recovery follow-up
+
+The user confirmed that the runtime Bluetooth-only hid-generic dynamic ID
+plus a single F4 feature report restored RetroArch after a cold-boot Sony
+probe EIO. The working controller connection was left untouched throughout
+the subsequent offline work. Read docs/ds3.md and docs/input-broker.md.
+
+Private native recovery core: exact MTK UHID scan, physical address vs
+reversed raw unique, instance inode, one conservative matching controller,
+explicit global model/transport consent, 30s expiry, one injected bind/F4
+attempt and loss-aware 500ms physical button-press proof. No live mutation
+adapter or ledger yet. API 14 adds manager-only passive ds3/recovery-status
+through the authenticated broker; native inventory modal includes it.
+
+Next: physical acceptance of the read-only scanner and actual LS2 service
+jail with the latest package, then a separately authorized one-shot
+privileged recovery adapter. Do not disturb the current working DS3 or
+Magic Remote; no automatic recovery at boot until a bounded recovery test
+and multi-controller scope/rollback design are complete. USB actuation
+failure and individual Bluetooth mapping roles remain unresolved.

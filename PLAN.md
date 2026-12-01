@@ -1407,3 +1407,16 @@ Record progress here after each milestone, including failures and their causes, 
 - Next: a manager-only read-only broker diagnostic, strict service parser,
   actual jail/scanner acceptance, then an explicitly authorized privileged
   bind/activation adapter with a per-instance attempt ledger. See docs/ds3.md.
+
+### Passive manager Bluetooth DS3 diagnosis (API 14)
+
+- Broker-only `ds3/recovery-status` exposes bounded read-only HID binding
+  metadata before evdev registration, without mutation or caller arguments.
+  Shared strict parser, exact service sender, no local fallback, foreground
+  Native input inventory screen (EN/ES), unbound fixture and unavailable
+  broker coverage. Production binding and activation commands still absent.
+- Full native macOS 51/51, Linux ARM64 ASan/UBSan 60/60, 137 contracts and
+  48 mock browser journeys; zero Svelte errors/warnings. Next physical
+  acceptance: verify new broker and manager from the actual service jail
+  while preserving the currently working Bluetooth DS3. Then design the
+  live privileged one-shot adapter and recovery attempt ledger.

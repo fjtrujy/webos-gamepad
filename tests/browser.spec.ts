@@ -135,6 +135,25 @@ test("native inventory identifies a USB controller and a Bluetooth cache miss", 
   await expect(page.getByRole("alert")).toContainText("Native inventory unavailable");
 });
 
+test("Bluetooth DS3 diagnostic exposes an unbound instance without native input",async({page})=>{
+  await page.goto("/?scenario=ds3-unbound");
+  await page.getByRole("button",{name:"Native input inventory"}).click();
+  const inventory=page.getByRole("region",{name:"Native input inventory"});
+  await expect(inventory.getByText("No native gamepad candidates found.")).toBeVisible();
+  await inventory.getByRole("button",{name:"Inspect Bluetooth DS3"}).click();
+  const diagnostic=inventory.getByRole("region",{name:"Bluetooth DS3 diagnostic"});
+  await expect(diagnostic.getByText("Driver not bound")).toBeVisible();
+  await expect(diagnostic.getByText("02:00:00:00:00:07")).toBeVisible();
+  await expect(diagnostic.getByText("Read-only HID binding status. A bound driver does not prove that controls work.")).toBeVisible();
+  await inventory.getByRole("button",{name:"Refresh",exact:true}).click();
+  await expect(diagnostic).toHaveCount(0);
+  await page.goto("/?scenario=empty");
+  await page.getByRole("button",{name:"Native input inventory"}).click();
+  await expect(inventory.getByText("No native gamepad candidates found.")).toBeVisible();
+  await inventory.getByRole("button",{name:"Inspect Bluetooth DS3"}).click();
+  await expect(inventory.getByRole("alert")).toContainText("Bluetooth DS3 diagnostic unavailable");
+});
+
 test("native-only controller tester samples independent controls and closes", async ({ page }) => {
   await page.goto("/?scenario=usb");
   const card = page.getByRole("group", { name: "Native USB DualShock 3" });

@@ -7,7 +7,7 @@ static bool bounded(const char *s,unsigned max){unsigned v=0;if(!*s)return false
 static bool allowed(int argc,char **argv)
 {
     if(argc==1)return true;
-    if(argc==2)return !strcmp(argv[1],"--status")||!strcmp(argv[1],"--feedback-start");
+    if(argc==2)return !strcmp(argv[1],"--status")||!strcmp(argv[1],"--feedback-start")||!strcmp(argv[1],"--ds3-bt-scan");
     if(argc>=3&&!strncmp(argv[1],"--feedback-pilot-",17)){
         if(argc==4&&!strcmp(argv[1],"--feedback-pilot-prepare"))return
             (!strcmp(argv[2],"rumble")&&!strcmp(argv[3],"0"))||

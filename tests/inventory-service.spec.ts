@@ -15,9 +15,31 @@ function setup(run: Parameters<typeof registerInventoryService>[1],
 
 test("service exposes only inventory and explicitly gated XInput recovery", async () => {
   const { handlers, request } = setup(done => done(null, '{"returnValue":true,"devices":[]}'));
-  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "feedback/pilot-simulation", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/motion", "input/observe", "input/snapshot", "input/touch", "xinput/initialize", "xinput/inspect"]);
-  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 13, readOnly: false, xinputInitialization: true });
+  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "ds3/recovery-status", "feedback/pilot-simulation", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/motion", "input/observe", "input/snapshot", "input/touch", "xinput/initialize", "xinput/inspect"]);
+  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 14, readOnly: false, xinputInitialization: true });
   expect(await request("input/list", { subscribe: false })).toEqual({ returnValue: true, devices: [] });
+});
+
+test("Bluetooth DS3 binding status is manager-only, passive and normalized",async()=>{
+  const candidate={instance:"0005:054C:0268.0002",address:"02:11:22:33:44:55",driver:"unbound"};
+  let output:unknown={returnValue:true,writeEnabled:false,candidates:[{...candidate,path:"/private",inode:42}]};
+  const calls:string[][]=[];
+  const {request}=setup(done=>done(null,'{"returnValue":true,"devices":[]}'),(args,done)=>{calls.push(args);done(null,JSON.stringify(output));});
+  expect(await request("ds3/recovery-status",{},false,"other.app")).toMatchObject({errorCode:6});
+  expect(await request("ds3/recovery-status",{address:candidate.address})).toMatchObject({errorCode:1});
+  expect(await request("ds3/recovery-status",{},true)).toMatchObject({errorCode:1});
+  expect(calls).toHaveLength(0);
+  expect(await request("ds3/recovery-status",{subscribe:false})).toEqual({returnValue:true,writeEnabled:false,candidates:[candidate]});
+  expect(calls).toEqual([["--ds3-bt-scan"]]);
+  for(const rows of [[candidate,candidate], [{...candidate,instance:"0003:054C:0268.0002"}],
+    [{...candidate,address:"00:00:00:00:00:00"}], [{...candidate,driver:"ready"}], Array(9).fill(candidate)]){
+    output={returnValue:true,writeEnabled:false,candidates:rows};
+    expect(await request("ds3/recovery-status")).toMatchObject({errorCode:4});
+  }
+  output={returnValue:true,writeEnabled:true,candidates:[candidate]};
+  expect(await request("ds3/recovery-status")).toMatchObject({errorCode:4});
+  output={returnValue:true,writeEnabled:false,candidates:[candidate,{...candidate,instance:"0005:054C:0268.0003"}]};
+  expect(await request("ds3/recovery-status")).toEqual(output);
 });
 
 test("rejects caller-supplied paths, arguments and subscriptions", async () => {

@@ -5,6 +5,10 @@ export type NativeExec = (name:string, args:string[], done:NativeDone) => void;
 const passive = ["--snapshot","--observe","--capabilities"];
 
 export function runNative(exec:NativeExec,args:string[],done:NativeDone):void {
+  if(args[0]==="--ds3-bt-scan"){
+    if(args.length!==1){done(new Error("Invalid DS3 diagnostic request"),"");return;}
+    exec("gamepad-broker-client",args,done);return;
+  }
   if(args[0]&&args[0].indexOf("--feedback-pilot-")===0){
     const op=args[0],token=/^[0-9a-f]{32}$/;
     const valid=op==="--feedback-pilot-prepare"?args.length===3&&((args[1]==="rumble"&&args[2]==="0")||(args[1]==="led"&&/^[1-4]$/.test(args[2]))):

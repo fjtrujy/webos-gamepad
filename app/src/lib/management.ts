@@ -1,4 +1,5 @@
 import {parseAuxiliaryObservation,type AuxiliaryKind,type AuxiliaryObservation} from "../../../services/web-input/src/auxiliary-observation";
+import {parseDs3RecoveryStatus,type Ds3RecoveryStatus} from "../../../services/web-input/src/ds3-recovery-status";
 import {validCaptureCounts,type ButtonEdges} from "../../../services/web-input/src/capture-history";
 import {parsePilotResponse,type PilotRequest,type PilotResponse} from "./pilot-simulation";
 import { Observable, firstValueFrom, map, take, takeUntil, takeWhile, timer, timeout } from "rxjs";
@@ -194,6 +195,11 @@ export class BluetoothGamepadManager implements GamepadManager {
     const result=checked(await this.nativeLuna.request<LunaResult&BrokerStatus>("broker/status"));
     if(result.returnValue!==true)throw new Error("Invalid broker status response");
     return parseBrokerStatus(result);
+  }
+  async ds3RecoveryStatus():Promise<Ds3RecoveryStatus>{
+    const result=parseDs3RecoveryStatus(checked(await this.nativeLuna.request<LunaResult>("ds3/recovery-status")));
+    if(!result)throw Error("Invalid DS3 recovery status");
+    return result;
   }
   async captureInputs(players:CaptureSelection[]):Promise<CaptureReading[]>{
     if(!players.length||players.length>4||players.some(p=>!Number.isInteger(p.slot)||p.slot<1||p.slot>4)||new Set(players.map(p=>p.slot)).size!==players.length)

@@ -313,3 +313,20 @@ not as zero. Once present (or absent), support and schema must remain
 stable throughout a persistent session. Both service and frontend check
 exact schema, bounds, aggregate consistency, monotonic deltas and edge
 direction when no loss or relevant saturation prevents that check.
+
+### Passive Bluetooth DS3 binding diagnosis (API 14)
+
+The manager-only `ds3/recovery-status` endpoint sends one fixed, argument-free
+`--ds3-bt-scan` request through the authenticated broker. The broker scans the
+retail MTK UHID subtree even when no evdev joystick exists. It returns up to
+eight validated instances, physical addresses and driver states (unbound,
+generic, Sony, other), with `writeEnabled:false`. The shared service/client
+parser rejects malformed or duplicated instances and does not forward private
+kernel metadata. Duplicate physical addresses are retained as ambiguous
+observations. No local fallback, subscription, caller-selected address/path,
+activation, driver mutation, pairing or background scan is available. The
+endpoint is excluded from synthetic feedback mode and cannot interrupt an
+active persistent capture. Older broker versions report the operation as
+unavailable rather than a false empty inventory. The manager exposes this as
+an explicit foreground action in Native input inventory; refresh, hide or
+exit discards the diagnostic. Binding is not proof of working input.
