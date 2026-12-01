@@ -661,3 +661,12 @@ Subsequent remote report capture was blocked; do not retry/circumvent that
 operation. Ask user for ordinary USB controller interaction in RetroArch or
 Gamepad Manager with the same cable connected. Root cause and recovery proof
 still pending. Bluetooth privileged startup remains separately blocked.
+
+USB F5-only follow-up: optional standalone diagnostic supports explicit
+--confirmed-f5. Actual unchanged .000F returned eight bytes, errno0,
+validHostFormat=false, sameInstance=true. Immediate normal host snapshot
+all zero axes, LED1, temporary files absent. No output or SET_REPORT;
+unknown response byte must not be replayed. User should test RA with same
+USB connection after pressing PS. Exact LG vendor driver source still
+needed; app jail error fix committed but not installed. No retry of blocked
+capture or privileged Bluetooth broker.

@@ -1514,3 +1514,10 @@ Record progress here after each milestone, including failures and their causes, 
   and /sys while exposing procfs inventory. Distinguish missing input paths
   from actual removal with explicit error 13 for snapshot/observe. This
   improves diagnostics, not USB initialization or broker availability.
+
+- Isolated F5 follow-up on unchanged USB .000F: transfer succeeded (8 bytes,
+  errno 0) but expected F5 report format rejected; host snapshot still
+  all zero axes afterward. Added explicit standalone F5 selection and a
+  malformed-prefix no-write regression. Do not repeat F2/F5 automatically
+  or replay response bytes. No output report or pairing change. Exact LG
+  driver source and post-F5 deliberate physical input remain pending.

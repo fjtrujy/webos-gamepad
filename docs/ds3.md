@@ -246,3 +246,27 @@ observation dispatch now report an explicit environment error (13) if the
 selected inventory row exists but the fixed input directories are absent.
 Identity checks and broker authorization are unchanged. No mounts,
 permissions, driver changes or additional feature queries were performed.
+
+### Isolated F5 follow-up
+
+The optional standalone diagnostic also accepts `--confirmed-f5` with the
+same exact inventory selection. It sends one eight-byte F5 GET_REPORT,
+reports transfer status and `validHostFormat`, and discards all report
+contents. It does not repeat F2 or perform interrupt output. The upstream
+Sony initialization reference cited above uses an F5 query before its
+conditional output step; it specifically excludes SHANWAN controllers from
+that output due to sustained rumble behavior. This is not proof of LG's
+implementation, nor of the requirements of this original DS3.
+
+On the unchanged retail USB .000F instance, the explicit F5 query returned
+8 bytes with errno 0 and sameInstance=true, but validHostFormat=false.
+Since the decoder requires exactly eight bytes and a leading F5 report ID,
+this is a format mismatch, not a USB transport failure. It does not prove
+that stored pairing data is corrupt. No raw address was logged or used.
+The host snapshot immediately afterward remained readable with 16 released
+buttons and 27 zero-valued axes; LED 1 was selected and temporary diagnostic
+files were verified absent. No interrupt output, SET_REPORT, pairing,
+driver, permission, or permanent configuration changes were performed.
+Do not replay an unknown response byte or broaden the host-address parser
+without protocol evidence. A successful transfer does not prove resumed
+input; deliberate post-query actuation and exact LG source remain pending.

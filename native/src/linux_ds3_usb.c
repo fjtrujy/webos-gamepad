@@ -137,12 +137,13 @@ gp_snapshot_result gp_linux_ds3_inspect(const gp_device *device, gp_ds3_usb_info
  * normal inventory command, or automatic fallback invokes this operation. */
 #ifdef GP_DS3_USB_F2_DIAGNOSTIC
 #include "linux_identity.h"
-gp_snapshot_result gp_linux_ds3_f2_probe(const gp_device *device, gp_ds3_f2_result *out)
+static gp_snapshot_result probe_feature(const gp_device *device, gp_ds3_f2_result *out, bool host)
 {
     usb_context ctx = {-1, "", ""};
     gp_snapshot_result result;
     gp_bt_address address;
-    uint8_t report[GP_DS3_F2_LENGTH] = {0xf2};
+    uint8_t report[GP_DS3_F2_LENGTH] = {0};
+    size_t size=host?GP_DS3_F5_LENGTH:GP_DS3_F2_LENGTH;
     if (!out) return GP_SNAPSHOT_INVALID;
     memset(out, 0, sizeof(*out));
     if (!gp_linux_fresh_candidate(device)) return GP_SNAPSHOT_GONE;
@@ -152,14 +153,20 @@ gp_snapshot_result gp_linux_ds3_f2_probe(const gp_device *device, gp_ds3_f2_resu
         close(ctx.fd); return GP_SNAPSHOT_GONE;
     }
     out->attempted = true;
+    report[0]=host?0xf5:0xf2;
     errno = 0;
-    out->length = ioctl(ctx.fd, HIDIOCGFEATURE(sizeof(report)), report);
+    out->length = ioctl(ctx.fd, HIDIOCGFEATURE(size), report);
     out->error = out->length < 0 ? errno : 0;
-    out->valid_identity = out->length >= 0 && gp_ds3_decode_identity(report, (size_t)out->length, &address);
+    out->valid_identity = out->length >= 0 && (size_t)out->length<=size &&
+        (host?gp_ds3_decode_host(report,(size_t)out->length,&address):gp_ds3_decode_identity(report,(size_t)out->length,&address));
     out->same_instance = check_usb(&ctx) && gp_linux_fresh_candidate(device);
     close(ctx.fd);
     return out->same_instance ? GP_SNAPSHOT_OK : GP_SNAPSHOT_GONE;
 }
+gp_snapshot_result gp_linux_ds3_f2_probe(const gp_device *device,gp_ds3_f2_result *out)
+{return probe_feature(device,out,false);}
+gp_snapshot_result gp_linux_ds3_f5_probe(const gp_device *device,gp_ds3_f2_result *out)
+{return probe_feature(device,out,true);}
 #endif
 #else
 gp_snapshot_result gp_linux_ds3_inspect(const gp_device *device, gp_ds3_usb_info *info)
