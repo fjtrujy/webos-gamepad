@@ -1,5 +1,6 @@
 #include "linux_ff_internal.h"
 #include "linux_leds_internal.h"
+#include "linux_feedback_provider.h"
 #include <stdlib.h>
 #include <string.h>
 #define CHECK(x) do {if(!(x)){fprintf(stderr,"%d: %s\n",__LINE__,#x);exit(1);}}while(0)
@@ -24,6 +25,12 @@ int main(void)
     CHECK(gp_linux_leds_open(NULL,&leds,&io)==expected&&!leds);
     CHECK(!io.context&&!io.check&&!io.start&&!io.stop&&!io.read_leds&&!io.set_leds);
     gp_linux_ff_close(ff);gp_linux_leds_close(leds);
+    {gp_feedback_provider p=gp_linux_feedback_provider();gp_feedback_handle h;
+     memset(&h,0xff,sizeof h);
+     CHECK(p.open(p.context,NULL,GP_FEATURE_RUMBLE,&h)==expected&&!h.handle&&!h.io.check);
+     memset(&h,0xff,sizeof h);
+     CHECK(p.open(p.context,NULL,GP_FEATURE_LEDS,&h)==expected&&!h.handle&&!h.io.check);
+     CHECK(p.open(p.context,NULL,(gp_feedback_feature)3,&h)==GP_SNAPSHOT_INVALID&&!h.handle);}
     puts("Hardware feedback compile-time gate and invalid-selection rejection verified");
     return 0;
 }

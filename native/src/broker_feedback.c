@@ -1,5 +1,4 @@
 #include "broker_feedback.h"
-#include "capture_session.h"
 #include <string.h>
 
 /* Deliberately only memory-backed fixtures. No hardware adapter is called
@@ -18,74 +17,80 @@ static bool stop(void *p)
 static bool read_leds(void *p,uint8_t *mask){*mask=((gp_feedback_fixture *)p)->leds;return true;}
 static bool set_leds(void *p,uint8_t mask){((gp_feedback_fixture *)p)->leds=mask;return true;}
 
-bool gp_broker_feedback_active(const gp_broker_feedback *b){return b&&b->token[0];}
+/* The fixture provider uses separate ownership handles for each feature.
+ * Its only resources are in-memory fixture state. */
+static gp_snapshot_result fixture_open(void *context,const gp_device *d,gp_feedback_feature feature,gp_feedback_handle *h)
+{
+    gp_broker_feedback *b=context;unsigned slot;
+    if(strlen(d->event)!=6||strncmp(d->event,"event",5)||d->event[5]<'1'||d->event[5]>'3')return GP_SNAPSHOT_INVALID;
+    slot=(unsigned)(d->event[5]-'1');
+    gp_feedback_fixture *f=&b->fixtures[slot];
+    memset(h,0,sizeof *h);h->caps=(gp_feedback){GP_RUMBLE_UNKNOWN,-1};
+    if(feature==GP_FEATURE_RUMBLE){
+        h->handle=&f->strong;h->caps=(gp_feedback){GP_RUMBLE_SUPPORTED,16};
+        h->io=(gp_feedback_session_io){f,check,pulse,stop,NULL,NULL};
+    }else if(feature==GP_FEATURE_LEDS&&slot<2){
+        h->handle=&f->leds;h->led_mask=15;
+        h->io=(gp_feedback_session_io){f,check,NULL,NULL,read_leds,set_leds};
+    }else return GP_SNAPSHOT_UNSUPPORTED;
+    return GP_SNAPSHOT_OK;
+}
+static void fixture_close(void *context,gp_feedback_feature feature,void *handle)
+{(void)context;(void)feature;(void)handle;}
+bool gp_broker_feedback_active(const gp_broker_feedback *b){return b&&gp_feedback_group_active(&b->group);}
 void gp_broker_feedback_close(gp_broker_feedback *b)
 {
-    unsigned i;
     if(!b)return;
-    for(i=0;i<GP_FEEDBACK_FIXTURES;i++)
-        if(b->sessions[i].opened)(void)gp_feedback_session_finish(&b->sessions[i]);
+    (void)gp_feedback_group_close(&b->group);
     memset(b,0,sizeof *b);
 }
 bool gp_broker_feedback_tick(gp_broker_feedback *b,int64_t now)
 {
-    unsigned i;
     if(!gp_broker_feedback_active(b))return false;
-    if(now<b->last_ms||now>=b->deadline){gp_broker_feedback_close(b);return false;}
-    b->last_ms=now;
-    for(i=0;i<GP_FEEDBACK_FIXTURES;i++)
-        if(b->sessions[i].opened&&gp_feedback_session_tick(&b->sessions[i],(uint64_t)now)!=GP_FEEDBACK_OK){
-            gp_broker_feedback_close(b);return false;
-        }
+    if(!gp_feedback_group_tick(&b->group,now)){gp_broker_feedback_close(b);return false;}
     return true;
 }
 bool gp_broker_feedback_start(gp_broker_feedback *b,const char *token,int64_t now)
 {
-    unsigned i;
-    if(!b||gp_broker_feedback_active(b)||!gp_capture_token_valid(token)||now<0||now>INT64_MAX-GP_FEEDBACK_LEASE_MS)return false;
+    unsigned i;gp_device devices[3]={0};gp_feedback_selection selected[4]={0};
+    gp_feedback_provider provider={b,fixture_open,fixture_close};
+    if(!b||gp_broker_feedback_active(b))return false;
     memset(b,0,sizeof *b);
-    memcpy(b->token,token,sizeof b->token);b->last_ms=now;b->deadline=now+GP_FEEDBACK_LEASE_MS;
-    for(i=0;i<GP_FEEDBACK_FIXTURES;i++){
-        gp_feedback_fixture *f=&b->fixtures[i];
-        gp_feedback caps={i<3?GP_RUMBLE_SUPPORTED:GP_RUMBLE_NOT_REPORTED,i<3?16:0};
-        gp_feedback_session_io io={f,check,pulse,stop,read_leds,set_leds};
-        f->connected=true;
-        if(gp_feedback_session_open(&b->sessions[i],&io,&caps,i<2?15:0,(uint64_t)now)!=GP_FEEDBACK_OK){
-            gp_broker_feedback_close(b);return false;
-        }
+    for(i=0;i<GP_FEEDBACK_FIXTURES;i++)b->fixtures[i].connected=true;
+    for(i=0;i<3;i++){
+        devices[i].bus=3;
+        snprintf(devices[i].event,sizeof devices[i].event,"event%u",i+1);
+        snprintf(devices[i].sysfs,sizeof devices[i].sysfs,"/devices/fixture%u/input/input%u",i+1,i+1);
+        selected[i]=(gp_feedback_selection){&devices[i],GP_FEATURE_RUMBLE|(i<2?GP_FEATURE_LEDS:0)};
     }
+    if(gp_feedback_group_start(&b->group,&provider,selected,token,true,now)!=GP_SNAPSHOT_OK){gp_broker_feedback_close(b);return false;}
     return true;
 }
 bool gp_broker_feedback_access(gp_broker_feedback *b,const char *token,int64_t now)
 {
-    if(!gp_broker_feedback_active(b)||!gp_capture_token_valid(token)||strcmp(token,b->token))return false;
-    if(!gp_broker_feedback_tick(b,now))return false;
-    if(now>INT64_MAX-GP_FEEDBACK_LEASE_MS){gp_broker_feedback_close(b);return false;}
-    b->deadline=now+GP_FEEDBACK_LEASE_MS;return true;
+    return gp_broker_feedback_active(b)&&gp_feedback_group_access(&b->group,token,now);
 }
 static bool selected(gp_broker_feedback *b,unsigned slot)
-{return gp_broker_feedback_active(b)&&slot>=1&&slot<=GP_FEEDBACK_FIXTURES&&b->sessions[slot-1].opened;}
+{return gp_broker_feedback_active(b)&&slot>=1&&slot<=GP_FEEDBACK_FIXTURES&&b->fixtures[slot-1].connected;}
 gp_feedback_result gp_broker_feedback_pulse(gp_broker_feedback *b,unsigned slot,unsigned strong,unsigned weak,unsigned duration,bool confirmed,int64_t now)
 {
-    if(!selected(b,slot)||now<0||now!=b->last_ms)return GP_FEEDBACK_INVALID;
-    return gp_feedback_session_pulse(&b->sessions[slot-1],strong,weak,duration,confirmed,(uint64_t)now);
+    if(!selected(b,slot)||now<0||now!=b->group.last_ms)return GP_FEEDBACK_INVALID;
+    return gp_feedback_group_pulse(&b->group,slot,strong,weak,duration,confirmed);
 }
 gp_feedback_result gp_broker_feedback_player(gp_broker_feedback *b,unsigned slot,unsigned player,bool confirmed)
 {
-    unsigned i;
-    if(!selected(b,slot)||player>4)return GP_FEEDBACK_INVALID;
-    if(!confirmed)return GP_FEEDBACK_CONFIRMATION_REQUIRED;
-    if(player)for(i=0;i<2;i++)
-        if(i!=slot-1&&b->fixtures[i].connected&&b->fixtures[i].leds==(1u<<(player-1)))return GP_FEEDBACK_BUSY;
-    return gp_feedback_session_player(&b->sessions[slot-1],player,true);
+    if(!selected(b,slot))return GP_FEEDBACK_INVALID;
+    return gp_feedback_group_player(&b->group,slot,player,confirmed);
 }
 gp_feedback_result gp_broker_feedback_disconnect(gp_broker_feedback *b,unsigned slot)
 {
     if(!selected(b,slot))return GP_FEEDBACK_INVALID;
     b->fixtures[slot-1].connected=false;
-    (void)gp_feedback_session_finish(&b->sessions[slot-1]);
-    /* Model removal, not a write on the disconnected handle. */
+    (void)gp_feedback_group_remove(&b->group,slot);
+    /* The synthetic removal is definitive, unlike a physical identity
+     * failure. Discard its state and release simulated reservations. */
     memset(&b->fixtures[slot-1],0,sizeof b->fixtures[slot-1]);
+    b->group.slots[slot-1].player=b->group.slots[slot-1].reserved_players=0;
     return GP_FEEDBACK_OK;
 }
 bool gp_broker_feedback_json(const gp_broker_feedback *b,FILE *out)

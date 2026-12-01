@@ -1090,3 +1090,14 @@ Record progress here after each milestone, including failures and their causes, 
   fixture tested. No hardware selection or physical write IPC. Next:
   generic broker-owned physical adapter lifecycle with injected fault
   tests, DS4/DS5 capability discovery, and capture scheduler performance.
+
+- [x] Offline shared feedback group: up to four selected gamepads / eight
+  separately owned rumble and LED resources, transactional acquisition,
+  post-open revalidation, duplicate HID-parent rejection, independent
+  failure retirement, uncertain LED reservation and cleanup reporting.
+  The actual broker simulation lab now uses this group. Private Linux
+  provider composes the existing gated adapters, with no physical broker
+  IPC route. Fault injection covers all 16 partial-open scenarios plus
+  expiry, stop/write failure and stale identity. Next: read-only DS4 RGB
+  discovery, physical pilot contract/diagnostic planning and scheduler
+  profiling. TV deployment remains postponed.

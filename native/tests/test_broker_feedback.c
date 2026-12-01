@@ -7,7 +7,7 @@ int main(void)
     const char wrong[]="ffffffffffffffffffffffffffffffff";
     CHECK(gp_broker_feedback_start(&b,token,100));
     CHECK(!gp_broker_feedback_start(&b,wrong,101));
-    CHECK(!gp_broker_feedback_access(&b,wrong,200)&&b.deadline==5100);
+    CHECK(!gp_broker_feedback_access(&b,wrong,200)&&b.group.deadline==5100);
     CHECK(gp_broker_feedback_access(&b,token,200));
     CHECK(gp_broker_feedback_player(&b,1,1,false)==GP_FEEDBACK_CONFIRMATION_REQUIRED);
     CHECK(gp_broker_feedback_player(&b,1,1,true)==GP_FEEDBACK_OK);

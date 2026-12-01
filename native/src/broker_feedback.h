@@ -1,6 +1,6 @@
 #ifndef GP_BROKER_FEEDBACK_H
 #define GP_BROKER_FEEDBACK_H
-#include "gamepad/feedback_session.h"
+#include "feedback_group.h"
 #include <stdint.h>
 #define GP_FEEDBACK_FIXTURES 4
 #define GP_FEEDBACK_LEASE_MS 5000
@@ -11,10 +11,8 @@ typedef struct {
     unsigned duration;
 } gp_feedback_fixture;
 typedef struct {
-    char token[33];
-    int64_t deadline,last_ms;
+    gp_feedback_group group;
     gp_feedback_fixture fixtures[GP_FEEDBACK_FIXTURES];
-    gp_feedback_session sessions[GP_FEEDBACK_FIXTURES];
 } gp_broker_feedback;
 bool gp_broker_feedback_active(const gp_broker_feedback *);
 void gp_broker_feedback_close(gp_broker_feedback *);

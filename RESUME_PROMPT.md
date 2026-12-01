@@ -389,3 +389,13 @@ Native C, chroot wire, contracts and browser fixture tests passed. Real
 hardware adapters remain compile-gated OFF, no TV access. Next design
 physical broker adapter ownership using injected I/O, DS4/DS5 read-only
 capability detection and scheduler performance. Do not deploy to TV.
+
+Shared feedback architecture: native/src/feedback_group.{h,c} owns up to
+8 independent resources with transactional acquisition, identity/alias
+checks, token/lease, per-feature retirement and one-shot cleanup. The
+broker synthetic lab uses this group. Private linux_feedback_provider
+composes the FF/DS3 sysfs adapters but is not exposed by IPC; production
+write gate remains OFF. Native fixture tests cover all 16 partial-open
+failure cases and isolated runtime failures; uncertain LED reservations
+are retained. Next continue offline DS4 read-only RGB capability discovery,
+physical pilot contracts and capture scheduler profiling. No TV access.

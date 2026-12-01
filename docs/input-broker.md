@@ -204,3 +204,38 @@ mode isolation, pulse expiry, disconnect, token rejection and lease expiry.
 The lab does not connect the previously compiled experimental hardware
 adapters to IPC. Their compile-time gate remains OFF for production builds;
 actual controller capabilities and physical feedback are still unverified.
+
+## Shared feedback resource ownership
+
+The synthetic broker lab now exercises `feedback_group`, a private native
+resource manager independent of the adapter implementation. Up to four
+selected instances may each own separate rumble and LED handles. The
+manager rejects duplicate events, sysfs identities, shared input parents,
+nonempty physical identifiers and nonempty unique identifiers before
+opening resources. Providers copy any identity needed after open, and
+must never send output during open. All requested resources must be
+acquired and revalidated or the complete transaction is unwound, including
+partially returned handles. The explicit consent and opaque lease remain
+mandatory; the dispatcher authenticates and advances time before commands.
+
+Each feature retains its own safety session and is retired independently
+on identity loss or uncertain output. Cleanup finishes the safety session
+and closes the provider handle exactly once, including when another
+feature fails. A failed restoration remains visible as an uncertain cleanup
+result. LED reservations are session-local; uncertain previous or target
+assignments are not reused until a fresh session. They are not a guarantee
+of globally unique physical LED patterns. No automatic reopen or retry.
+The lease uses the same five-second monotonic limit as the lab; a future
+physical dispatcher must refresh the clock after potentially slow opens
+and before output, and report cleanup uncertainty explicitly.
+
+The private `linux_feedback_provider` composes the existing pinned FF and
+DS3 LED adapters with this resource manager. This provider is compiled and
+its default-off and invalid-selection gates are tested, but no broker IPC
+command selects it. Only the memory-backed provider is used by the lab.
+No physical feedback route or startup automation is enabled. Fault-injected
+native tests cover all eight acquisition positions, both complete and
+partial acquisition failures (16 cases), late identity change, shared HID
+parent rejection, isolated stop/LED failures, token rejection, expiry and
+cleanup. The real Linux broker/client socket lab continues to exercise the
+same group policy with synthetic devices.
