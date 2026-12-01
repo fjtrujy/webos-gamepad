@@ -441,3 +441,15 @@ pinned and fresh paired/trusted identity/HID status checked. Cancel on
 hide/close; no background or persistent automatic connection policy.
 See docs/battery-reconnect.md. No TV access or feedback write IPC.
 Next: capture CPU/memory profiling and DualSense capability discovery.
+
+Native capture performance milestone: broker now polls control and
+selected input FDs together, pumps ready players fairly, performs
+250ms full identity sweep and 10ms loss-only resync timer. Private
+capture_wait helper, capture_session deadline/mask regression, opt-in
+C capture-benchmark target (tick/ready/batch, 2/3/4 players at 125Hz).
+Linux ARM64 synthetic 4-pad idle CPU 25.249->3.686ms, active p95
+11.363->0.272ms, all 2000 frames; staggered CPU increased. Batch
+3ms had no meaningful CPU benefit and stays benchmark-only. See
+docs/capture-performance.md for reproduction and limitations. Actual
+TV performance remains unmeasured; no hardware feedback IPC or TV
+deployment. Continue offline DualSense and transport profiling.

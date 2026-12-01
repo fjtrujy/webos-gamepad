@@ -176,19 +176,21 @@ static void frame(void *context, gp_event_result kind, const gp_snapshot *snapsh
     if (d->cb) d->cb(d->ctx, d->player, d->s->status,
         d->s->status == GP_PLAYER_READY ? snapshot : NULL);
 }
-void gp_multiplayer_pump(gp_multiplayer *m, gp_player_frame_fn cb, void *ctx)
+void gp_multiplayer_pump_ready(gp_multiplayer *m,unsigned mask,gp_player_frame_fn cb,void *ctx)
 {
     unsigned n;
-    if (!m) return;
+    if (!m || !(mask&15u)) return;
     for (n = 0; n < GP_PLAYER_COUNT; ++n) {
         unsigned i = (m->first + n) % GP_PLAYER_COUNT;
         slot *s = &m->players[i];
         dispatch d = {s, i, cb, ctx};
-        if (s->reader && m->io.pump(m->io.context, s->reader, frame, &d) != GP_SNAPSHOT_OK)
+        if ((mask&(1u<<i)) && s->reader && m->io.pump(m->io.context, s->reader, frame, &d) != GP_SNAPSHOT_OK)
             disconnect(m, i, cb, ctx);
     }
     m->first = (m->first + 1) % GP_PLAYER_COUNT;
 }
+void gp_multiplayer_pump(gp_multiplayer *m,gp_player_frame_fn cb,void *ctx)
+{gp_multiplayer_pump_ready(m,15u,cb,ctx);}
 gp_player_status gp_multiplayer_status(const gp_multiplayer *m, unsigned player)
 {
     return m && player < GP_PLAYER_COUNT ? m->players[player].status : GP_PLAYER_EMPTY;

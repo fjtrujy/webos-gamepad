@@ -24,12 +24,24 @@ gp_snapshot_result gp_capture_session_begin(gp_capture_session *s,gp_multiplayer
     memcpy(s->token,token,sizeof s->token);
     s->last_ms=now;s->deadline=now+GP_CAPTURE_LEASE_MS;return GP_SNAPSHOT_OK;
 }
-bool gp_capture_session_tick(gp_capture_session *s,int64_t now)
+bool gp_capture_session_tick_ready(gp_capture_session *s,int64_t now,unsigned mask)
 {
+    unsigned i,lost=0;
     if(!s||!s->capture.manager)return false;
     if(now<s->last_ms||now>=s->deadline){gp_capture_session_close(s);return false;}
-    s->last_ms=now;gp_capture_pump(&s->capture);return true;
+    if(s->recovery_due&&now>=s->recovery_due)
+        for(i=0;i<GP_PLAYER_COUNT;i++)if(s->capture.players[i].status==GP_PLAYER_INPUT_LOST)mask|=1u<<i;
+    s->last_ms=now;gp_capture_pump_ready(&s->capture,mask);
+    for(i=0;i<GP_PLAYER_COUNT;i++)if(s->capture.players[i].status==GP_PLAYER_INPUT_LOST)lost|=1u<<i;
+    if(!lost)s->recovery_due=0;
+    else if(!s->recovery_due||now>=s->recovery_due)
+        s->recovery_due=s->deadline-now<GP_CAPTURE_RECOVERY_MS?s->deadline:now+GP_CAPTURE_RECOVERY_MS;
+    return true;
 }
+int64_t gp_capture_session_next_wake(const gp_capture_session *s)
+{return s->recovery_due&&s->recovery_due<s->deadline?s->recovery_due:s->deadline;}
+bool gp_capture_session_tick(gp_capture_session *s,int64_t now)
+{return gp_capture_session_tick_ready(s,now,15u);}
 bool gp_capture_session_read(gp_capture_session *s,const char *token,int64_t now,FILE *out)
 {
     if(!s||!s->capture.manager||!gp_capture_token_valid(token)||strcmp(s->token,token)||!out)return false;

@@ -5,6 +5,7 @@
 #include "broker_recovery.h"
 #include "gamepad/capture.h"
 #include "capture_session.h"
+#include "capture_wait.h"
 #include "broker_feedback.h"
 #include "broker_pilot_lab.h"
 #endif
@@ -37,7 +38,7 @@ static struct stat stream_jail;
 static gp_broker_feedback feedback;
 static gp_broker_pilot_lab pilot_lab;
 static bool feedback_lab;
-static void stream_tick(int64_t now)
+static void stream_tick(int64_t now,unsigned mask)
 {
     struct stat current;
     if(stopped){gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);gp_feedback_pilot_close(&pilot_lab.pilot);return;}
@@ -49,7 +50,9 @@ static void stream_tick(int64_t now)
         if(stat(JAIL,&current)||current.st_dev!=stream_jail.st_dev||current.st_ino!=stream_jail.st_ino){gp_broker_feedback_close(&feedback);stopped=1;return;}
         (void)gp_broker_feedback_tick(&feedback,now);
     }
-    if(!gp_capture_session_tick(&stream,now))return;
+    /* A periodic full sweep retains the identity checks. Lost readers
+     * alone receive the faster recovery tick in capture_session. */
+    if(!gp_capture_session_tick_ready(&stream,now,now>=next_reconcile?15u:mask))return;
     if(now>=next_reconcile){
         if(stat(JAIL,&current)||current.st_dev!=stream_jail.st_dev||current.st_ino!=stream_jail.st_ino){
             gp_capture_session_close(&stream);stopped=1;return;
@@ -88,16 +91,37 @@ static bool ready(int fd,short events,int64_t deadline)
 {
     struct pollfd p={fd,events,0};
     while(!stopped){
-        int64_t remaining=deadline-now_ms();
+        int64_t now=now_ms(),remaining;
         int n;
+        if(now<0)return false;
+        remaining=deadline-now;
         if(remaining<=0)return false;
 #ifndef GP_BROKER_CLIENT_ONLY
-        stream_tick(now_ms());
+        stream_tick(now,0);
         if(stopped)return false;
-        remaining=deadline-now_ms();
+        now=now_ms();if(now<0)return false;
+        remaining=deadline-now;
         if(remaining<=0)return false;
-        if(stream.capture.manager&&remaining>10)remaining=10;
+        if(stream.capture.manager){
+            int64_t wake=gp_capture_session_next_wake(&stream);
+            if(next_reconcile<wake)wake=next_reconcile;
+            if(wake<=now)continue;
+            if(remaining>wake-now)remaining=wake-now;
+        }
         if((gp_broker_feedback_active(&feedback)||gp_pilot_lab_active(&pilot_lab))&&remaining>25)remaining=25;
+#endif
+#ifndef GP_BROKER_CLIENT_ONLY
+        if(stream.capture.manager){
+            unsigned mask;
+            n=gp_capture_wait(stream.capture.manager,fd,events,(int)remaining,&p.revents,&mask);
+            if(n>=0){
+                now=now_ms();
+                if(now<0||now>=deadline)return false;
+                stream_tick(now,mask);
+                now=now_ms();if(stopped||now<0||now>=deadline)return false;
+                if(n>0&&!p.revents)continue;
+            }
+        }else
 #endif
         n=poll(&p,1,(int)remaining);
         if(n>0)return (p.revents&events)!=0;
@@ -183,7 +207,7 @@ static gp_snapshot_result recovery_activate(void *context,const gp_device *d,con
 }
 static int dispatch(FILE *out,int argc,char **args,gp_broker_consent *consent,bool recovery,int64_t lifetime)
 {
-    stream_tick(now_ms());
+    stream_tick(now_ms(),0);
     if(stopped)return 1;
     if(argc==2&&!strcmp(args[1],"--status")){
         int64_t now=now_ms(),remaining=lifetime-now;

@@ -60,6 +60,10 @@ void gp_capture_pump(gp_capture *c)
 {
     if(c&&c->manager)gp_multiplayer_pump(c->manager,notify,c);
 }
+void gp_capture_pump_ready(gp_capture *c,unsigned mask)
+{
+    if(c&&c->manager)gp_multiplayer_pump_ready(c->manager,mask,notify,c);
+}
 bool gp_capture_reconcile(gp_capture *c,const gp_device *devices,size_t count)
 {
     return c&&c->manager&&gp_multiplayer_reconcile(c->manager,devices,count,notify,c);

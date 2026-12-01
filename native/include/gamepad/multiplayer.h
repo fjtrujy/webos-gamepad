@@ -29,6 +29,8 @@ void gp_multiplayer_suspend(gp_multiplayer *manager, gp_player_frame_fn callback
 /* Pumps each assigned reader once, starting from a rotating player.
  * Loss/disconnect notifications have a NULL snapshot. */
 void gp_multiplayer_pump(gp_multiplayer *manager, gp_player_frame_fn callback, void *context);
+/* Low four bits select ready readers; preserve round-robin fairness. */
+void gp_multiplayer_pump_ready(gp_multiplayer *,unsigned mask,gp_player_frame_fn,void *);
 gp_player_status gp_multiplayer_status(const gp_multiplayer *manager, unsigned player);
 bool gp_multiplayer_snapshot(const gp_multiplayer *manager, unsigned player, gp_snapshot *out);
 int gp_multiplayer_fd(const gp_multiplayer *manager, unsigned player);

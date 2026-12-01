@@ -1140,3 +1140,14 @@ Record progress here after each milestone, including failures and their causes, 
   behavior pending. See docs/battery-reconnect.md.
   Next: offline capture scheduler and memory profiling, DualSense
   read-only capability discovery, then actual authorized TV validation.
+
+- [x] Offline native broker readiness scheduler and reproducible C
+  benchmark: control + up to four input FDs, selective round robin,
+  periodic 250ms identity sweep, separate 10ms lost-reader resync.
+  Linux ARM64 synthetic 4x125Hz runs processed all 2000 frames;
+  idle CPU and latency improved; staggered CPU tradeoff remains.
+  3ms batching retained only as benchmark alternative. Pipe test
+  covers loss, HUP and lease; CI count smoke for 2/3/4 players.
+  See docs/capture-performance.md. Next: profile real ARMv7/sysfs
+  costs when TV authorized; meanwhile offline DualSense capabilities
+  and capture/UI transport performance. No TV access.

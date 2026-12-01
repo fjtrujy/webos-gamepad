@@ -158,9 +158,13 @@ loss and does not automatically restart a failed session. Selections are
 locked while running. The broker still has a maximum 180-second pilot
 lifetime, independent of the capture lease.
 
-The single-threaded broker pumps readers while waiting for socket I/O, with
-a 10 ms maximum wait while capture is active, and reconciles inventory and
-jail identity every 250 ms. This avoids deliberately unmonitored intervals
+The single-threaded broker waits on the control socket and all live input
+descriptors together, and pumps only the ready players in rotating order.
+It performs a complete sweep and reconciles inventory and jail identity
+every 250 ms. If a reader has reported input loss, a separate 10 ms recovery
+timer pumps only lost readers even when their descriptors have no queued
+events. The timer disappears after resynchronization or disconnection.
+This avoids deliberately unmonitored intervals
 between UI calls, but does not guarantee lossless capture or real-time
 deadlines. Other native sampling and recovery commands are rejected while
 the session owns its readers; broker status remains available. Counter
