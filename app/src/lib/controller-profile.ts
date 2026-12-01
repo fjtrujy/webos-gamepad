@@ -1,4 +1,4 @@
-import { exportButtonProfile, mappedButtons, type Action, type Binding } from "./button-mapping";
+import { actions, validBindings, exportButtonProfile, mappedButtons, type Action, type Binding } from "./button-mapping";
 import { calibratedValue, compatibleCalibration, defaultCalibration, type AxisCalibration } from "./calibration";
 import { validSnapshot, type InputAxis, type InputSnapshot } from "./input-state";
 
@@ -80,12 +80,19 @@ export function assignNativeAxis(bindings: AxisBinding[], role: number, axis: In
 
 export function exportControllerProfile(key: string, buttons: Binding[], axes: AxisBinding[],
   player: number, snapshot: InputSnapshot): string {
-  if (!Number.isInteger(player) || player < 0 || player > 4 || !validSnapshot(snapshot) ||
-      !Array.isArray(axes) || axes.length > axisRoles.length) throw new Error("Invalid controller profile");
-  if(hatConflict(buttons,axes))throw Error("D-pad button and HAT assignments conflict");
-  const buttonDocument = exportButtonProfile(key, buttons).split("\n");
+  if (!Number.isInteger(player) || player < 0 || player > 4 || !validSnapshot(snapshot)) throw new Error("Invalid controller profile");
+  exportButtonProfile(key, buttons);
   if (key.split("/").pop() !== snapshot.buttons.map(b => b.code).sort((a,b) => a-b).join(","))
     throw new Error("Button capabilities changed");
+  const records = mappingRecords(buttons,axes,snapshot);
+  return [axes.some(a=>a.role>=DPAD_X)?"WGP-PAD-2":"WGP-PAD-1", key, "P " + player,
+    ...records, "END", ""].join("\n");
+}
+
+export function mappingRecords(buttons:Binding[],axes:AxisBinding[],snapshot:InputSnapshot):string[] {
+  if(!validSnapshot(snapshot)||!validBindings(buttons,snapshot.buttons.map(b=>b.code))||
+     !Array.isArray(axes)||axes.length>axisRoles.length||axes.some(a=>!a))throw Error("Invalid controller profile");
+  if(hatConflict(buttons,axes))throw Error("D-pad button and HAT assignments conflict");
   const roles = new Set<number>(), codes = new Set<number>();
   const records = axes.slice().sort((a,b) => a.role-b.role).map(binding => {
     const axis = snapshot.axes.find(a => a.code === binding.code);
@@ -100,6 +107,5 @@ export function exportControllerProfile(key: string, buttons: Binding[], axes: A
     return ["A", binding.role, binding.code, binding.minimum, binding.maximum,
       binding.center, binding.deadzone, binding.inverted ? 1 : 0].join(" ");
   });
-  return [axes.some(a=>a.role>=DPAD_X)?"WGP-PAD-2":"WGP-PAD-1", key, "P " + player,
-    ...buttonDocument.slice(2, -2).map(line => "B " + line), ...records, "END", ""].join("\n");
+  return [...buttons.slice().sort((a,b)=>actions.indexOf(a.action)-actions.indexOf(b.action)).map(b=>`B ${actions.indexOf(b.action)} ${b.code}`),...records];
 }

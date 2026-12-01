@@ -79,17 +79,23 @@ static bool read_inventory(gp_device *devices, size_t *count)
     return result == GP_OK;
 }
 
-static bool read_profile(const char *path, gp_controller_profile *profile)
+static bool assign_profile(const char *path,gp_game_input *input,unsigned slot,player *p)
 {
-    char text[GP_BUTTON_PROFILE_MAX + 1];
+    char text[GP_SESSION_PROFILE_MAX + 1];
+    gp_session_profile session;
     FILE *f = fopen(path, "rb");
     size_t n;
     bool ok;
     if (!f) return false;
     n = fread(text, 1, sizeof(text), f);
-    ok = !ferror(f) && n <= GP_BUTTON_PROFILE_MAX && gp_controller_profile_parse(text, n, profile);
+    ok = !ferror(f) && n <= GP_SESSION_PROFILE_MAX;
     fclose(f);
-    return ok;
+    if(!ok)return false;
+    if(gp_session_profile_parse(text,n,&session)){
+        fprintf(stderr,"Player %u: using explicit anonymous mapping; verify physical controls\n",slot+1);
+        return gp_game_input_assign_session(input,slot,&p->device,&session)==GP_SNAPSHOT_OK;
+    }
+    return gp_controller_profile_parse(text,n,&p->profile)&&gp_game_input_assign(input,slot,&p->device,&p->profile)==GP_SNAPSHOT_OK;
 }
 
 static int self_test(void)
@@ -152,7 +158,7 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1], "--self-test")) return self_test();
     if (argc == 2 && !strcmp(argv[1], "--help")) {
         puts("Usage: gamepad-four-player seconds eventN profile.txt|--suggest [eventN profile.txt|--suggest ...]\n"
-             "1..60 seconds; one to four explicit WGP-PAD-1 or WGP-PAD-2 profiles, or opt-in Linux layout suggestions.\n"
+             "1..60 seconds; one to four explicit WGP-PAD-1, WGP-PAD-2 or WGP-SESSION-1 profiles, or opt-in Linux layout suggestions.\n"
              "Player numbers by argument order; suggestions require physical verification.\n"
              "Read-only; --self-test requires no devices.");
         return 0;
@@ -177,7 +183,7 @@ int main(int argc, char **argv)
             if(gp_game_input_assign_suggested(input,i,&players[i].device,&kind)!=GP_SNAPSHOT_OK)goto done;
             fprintf(stderr,"Player %u: using explicit %s suggestion; verify physical controls\n",i+1,kind==GP_TEMPLATE_LEGACY_DS3_USB?"legacy DS3 USB":"standard Linux");
         }else{
-            if(!read_profile(argv[3+i*2],&players[i].profile)||gp_game_input_assign(input,i,&players[i].device,&players[i].profile)!=GP_SNAPSHOT_OK)goto done;
+            if(!assign_profile(argv[3+i*2],input,i,&players[i]))goto done;
             if(players[i].profile.player&&players[i].profile.player!=i+1)
                 fprintf(stderr,"Player %u: explicit argument order overrides suggested reservation\n",i+1);
         }

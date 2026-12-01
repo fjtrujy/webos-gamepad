@@ -32,4 +32,16 @@ typedef struct {
 bool gp_controller_profile_parse(const char *text, size_t size, gp_controller_profile *out);
 bool gp_controller_profile_map(const gp_controller_profile *profile, const gp_device *device,
     const gp_snapshot *snapshot, gp_mapped_state *out);
+
+/* WGP-SESSION-1: anonymous model and complete capability schema, not a
+ * device identity or player reservation. Caller explicitly selects the
+ * live interface; identical devices may require physical verification. */
+#define GP_SESSION_PROFILE_MAX 4096
+typedef struct {
+    uint16_t bus, vendor, product, version;
+    gp_snapshot schema;
+    gp_mapping mapping;
+} gp_session_profile;
+bool gp_session_profile_parse(const char *,size_t,gp_session_profile *);
+bool gp_session_profile_map(const gp_session_profile *,const gp_device *,const gp_snapshot *,gp_mapped_state *);
 #endif

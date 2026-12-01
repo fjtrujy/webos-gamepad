@@ -659,6 +659,19 @@ test("legacy USB DS3 template supports session-only button and axis previews",as
   await expect(mapping.getByTestId("logical-right-stick")).toHaveAttribute("data-state","partial");
   await mapping.getByRole("button",{name:"Assign axis Z",exact:true}).click();
   await expect(mapping.getByTestId("logical-right-stick")).toHaveAttribute("data-state","mapped");
+  await mapping.getByRole("button",{name:"Export session mapping"}).click();
+  const text=await mapping.getByRole("textbox",{name:"Session mapping",exact:true}).inputValue();
+  expect(text).toMatch(/^WGP-SESSION-1\n3\/1356\/616\//);
+  expect(text).not.toMatch(/02:00:00|\/devices\/|\nP /);
+  await mapping.getByRole("button",{name:"Release selected axis"}).click();
+  await expect(mapping.getByRole("textbox",{name:"Session mapping",exact:true})).toHaveCount(0);
+  await mapping.getByRole("button",{name:"Import native profile"}).click();
+  await mapping.getByRole("textbox",{name:"Profile text to import"}).fill(text);
+  await mapping.getByRole("button",{name:"Validate profile"}).click();
+  await mapping.getByRole("button",{name:"Replace unsaved preview"}).click();
+  await expect(mapping.getByText("Imported into session preview only.")).toBeVisible();
+  await expect(mapping.getByTestId("logical-right-stick")).toHaveAttribute("data-state","mapped");
+  await expect(mapping.getByRole("button",{name:"Save axis assignments"})).toHaveCount(0);
 });
 
 test("suggested standard mapping requires explicit preview and save",async({page})=>{

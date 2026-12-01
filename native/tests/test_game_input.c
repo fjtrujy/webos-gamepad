@@ -135,6 +135,19 @@ int main(void)
     }
     gp_game_input_release(g,0);
     {
+        gp_session_profile session;
+        const char text[]="WGP-SESSION-1\n5/1/2/1\nK 304\nS 16 -1 1 0\nB 0 304\nEND\n";
+        CHECK(gp_session_profile_parse(text,sizeof text-1,&session));
+        f.template_device=1; /* Opening schema contains unexpected buttons. */
+        CHECK(gp_game_input_assign_session(g,0,&d[0],&session)==GP_SNAPSHOT_INVALID);
+        CHECK(gp_game_input_take(g,0,&frame)&&frame.primary_status==GP_PLAYER_EMPTY);
+        f.template_device=0;
+        CHECK(gp_game_input_assign_session(g,0,&d[0],&session)==GP_SNAPSHOT_OK);
+        gp_game_input_pump(g);
+        CHECK(gp_game_input_take(g,0,&frame)&&frame.actions.ready&&frame.actions.presses[GP_SOUTH]==1);
+        gp_game_input_release(g,0);
+    }
+    {
         gp_mapping_template kind=GP_TEMPLATE_STANDARD_LINUX;
         f.template_device=1;
         CHECK(gp_game_input_assign_suggested(g,0,&d[0],&kind)==GP_SNAPSHOT_INVALID&&kind==GP_TEMPLATE_NONE);

@@ -1,5 +1,8 @@
 import {actions, exportButtonProfile, type Binding} from "./button-mapping";
-import {exportControllerProfile,type AxisBinding} from "./controller-profile";
+import {exportControllerProfile,mappingRecords,type AxisBinding} from "./controller-profile";
+import {buttonSignature} from "./button-mapping";
+import {validSnapshot} from "./input-state";
+import type {NativeInput} from "./management";
 import type {InputSnapshot} from "./input-state";
 
 export interface ImportedProfile {
@@ -28,13 +31,21 @@ export function importNativeProfile(text:string,key:string,state:InputSnapshot):
   if(lines.shift()!==key)throw new Error("Profile does not match the selected controller");
   if(lines.pop()!==""||lines.pop()!=="END")throw new Error("Missing profile terminator");
   let player:number|undefined;
-  const buttons:Binding[]=[];
-  const axes:AxisBinding[]=[];
   if(full){
     const fields=(lines.shift()||"").split(" ");
     if(fields.length!==2||fields[0]!=="P")throw new Error("Missing player reservation");
     player=number(fields[1],0,4);
   }
+  const {buttons,axes}=parseRecords(lines,full,hats);
+  exportControllerProfile(key,buttons,axes,player||0,state);
+  if(hats&&!axes.some(a=>a.role>=6))throw Error("Invalid HAT profile version");
+  if(!full)exportButtonProfile(key,buttons);
+  return full?{buttons,axes,player}:{buttons};
+}
+
+function parseRecords(lines:string[],full:boolean,hats:boolean):{buttons:Binding[];axes:AxisBinding[]} {
+  const buttons:Binding[]=[];
+  const axes:AxisBinding[]=[];
   for(const line of lines){
     const fields=line.split(" ");
     if(full&&fields[0]==="A"){
@@ -50,10 +61,31 @@ export function importNativeProfile(text:string,key:string,state:InputSnapshot):
       buttons.push({action:actions[number(fields[0],0,15)],code:number(fields[1],0,65535)});
     }
   }
-  // Reuse export validation to reject duplicate roles/codes, malformed
-  // signatures and mismatched ranges. Button-only imports retain axes.
-  exportControllerProfile(key,buttons,axes,player||0,state);
-  if(hats&&!axes.some(a=>a.role>=6))throw Error("Invalid HAT profile version");
-  if(!full)exportButtonProfile(key,buttons);
-  return full?{buttons,axes,player}:{buttons};
+  return {buttons,axes};
+}
+
+export const SESSION_PROFILE_MAX=4096;
+function sessionHeader(input:NativeInput,state:InputSnapshot):string[] {
+  if(!validSnapshot(state)||![3,5].includes(input.bus)||![input.vendor,input.product,input.version].every(n=>Number.isInteger(n)&&n>=0&&n<=65535))throw Error("Invalid controller profile");
+  const keys=buttonSignature(state);
+  if(!keys)throw Error("Invalid controller profile");
+  return ["WGP-SESSION-1",[input.bus,input.vendor,input.product,input.version].join("/"),"K "+keys,
+    ...state.axes.slice().sort((a,b)=>a.code-b.code).map(a=>`S ${a.code} ${a.minimum} ${a.maximum} ${a.flat}`)];
+}
+
+// No address, interface name, live button/axis values or player assignment.
+export function exportSessionProfile(input:NativeInput,state:InputSnapshot,buttons:Binding[],axes:AxisBinding[]):string {
+  const result=[...sessionHeader(input,state),...mappingRecords(buttons,axes,state),"END", ""].join("\n");
+  if(result.length>SESSION_PROFILE_MAX)throw Error("Invalid controller profile");
+  return result;
+}
+
+export function importSessionProfile(text:string,input:NativeInput,state:InputSnapshot):ImportedProfile {
+  if(typeof text!=="string"||text.length>SESSION_PROFILE_MAX||!text.endsWith("\n")||/[^\x20-\x7e\n]/.test(text))throw Error("Invalid profile text; use the original LF format");
+  const lines=text.split("\n"),header=sessionHeader(input,state);
+  if(!header.every((line,i)=>line===lines[i]))throw Error("Profile does not match the selected controller");
+  if(lines.pop()!==""||lines.pop()!=="END")throw Error("Missing profile terminator");
+  const {buttons,axes}=parseRecords(lines.slice(header.length),true,true);
+  mappingRecords(buttons,axes,state);
+  return {buttons,axes};
 }

@@ -9,7 +9,7 @@
   import ControllerPreview from "./ControllerPreview.svelte";
   import { axisCapabilitySignature, axisProfileKey, loadAxisProfiles, saveAxisProfile } from "./axis-profiles";
   import { sameInput } from "./controller-identity";
-  import { importNativeProfile,type ImportedProfile } from "./profile-import";
+  import { importNativeProfile,importSessionProfile,exportSessionProfile,SESSION_PROFILE_MAX,type ImportedProfile } from "./profile-import";
   import { suggestedMapping } from "./mapping-template";
   import { actions, assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, exportButtonProfile,
     type Action, type Binding } from "./button-mapping";
@@ -29,6 +29,7 @@
   let error = "";
   let exported = "";
   let completeExport = "";
+  let sessionExport = "";
   let axisBindings: AxisBinding[] = [];
   let axisRole = 0;
   let showAxes = false;
@@ -57,6 +58,13 @@
   $: axisPreviewCompatible = compatible && initialAxes === axisCapabilitySignature(state);
   $: mapped = compatible ? mappedControlButtons(state, bindings, axisPreviewCompatible?axisBindings:[]) : [];
   $: template = compatible ? suggestedMapping(input,state) : undefined;
+  // Hide any previous anonymous export after edits or a changed capability schema.
+  $: { bindings; axisBindings; axisPreviewCompatible; sessionExport=""; }
+  function exportSession(){
+    if(!axisPreviewCompatible)return;
+    try {sessionExport=exportSessionProfile(input,state,bindings,axisBindings);error="";}
+    catch(failure){sessionExport="";error=errorMessage(failure);}
+  }
   function applyTemplate(){
     if(!templateConfirmed||!compatible)return;
     const suggestion=suggestedMapping(input,state);
@@ -141,21 +149,26 @@
   }
   function validateImport() {
     pendingImport=undefined; importError=""; importMessage="";
-    if(!persistent||!compatible||!axisCompatible)return;
-    try { const next=importNativeProfile(importText,key,state); if(hatConflict(next.buttons,next.axes??axisBindings))throw Error("D-pad button and HAT assignments conflict"); pendingImport=next; }
+    if(!axisPreviewCompatible)return;
+    try { const next=readImport(); if(hatConflict(next.buttons,next.axes??axisBindings))throw Error("D-pad button and HAT assignments conflict"); pendingImport=next; }
     catch(failure){importError=errorMessage(failure);}
   }
+  function readImport():ImportedProfile {
+    if(importText.startsWith("WGP-SESSION-1\n"))return importSessionProfile(importText,input,state);
+    if(!persistent||!axisCompatible||!key)throw Error("Profile does not match the selected controller");
+    return importNativeProfile(importText,key,state);
+  }
   function applyImport(){
-    if(!pendingImport||!persistent||!compatible||!axisCompatible)return;
+    if(!pendingImport||!axisPreviewCompatible)return;
     // Validate the current snapshot again; never apply stale capabilities.
     try{
-      const next=importNativeProfile(importText,key,state);
+      const next=readImport();
       if(hatConflict(next.buttons,next.axes??axisBindings))throw Error("D-pad button and HAT assignments conflict");
       bindings=next.buttons;
       if(next.axes!==undefined){axisBindings=next.axes;axisMessage="Unsaved axis assignments";showAxes=true;}
       message="Unsaved mapping preview";exported="";completeExport="";
       pendingImport=undefined;
-      importMessage="Imported into preview. Save button and axis assignments explicitly to persist.";
+      importMessage=persistent?"Imported into preview. Save button and axis assignments explicitly to persist.":"Imported into session preview only.";
       importError="";
     }catch(failure){pendingImport=undefined;importError=errorMessage(failure);}
   }
@@ -201,11 +214,18 @@
       <button class="focusable" on:click={() => save()}>{$t("Save button mapping")}</button>
       <button class="focusable" on:click={() => save(true)}>{$t("Remove saved button mapping")}</button>
       <button class="focusable" on:click={exportProfile}>{$t("Export native button profile")}</button>
+    {:else}<p>{$t("Session preview only: no reliable persistent interface identity.")}</p>{/if}
+    {#if axisPreviewCompatible}
+      <button class="focusable" on:click={exportSession}>{$t("Export session mapping")}</button>
+      {#if sessionExport}
+        <p>{$t("Contains model and capabilities, not a controller address or player reservation. Select the device explicitly and verify physical controls.")}</p>
+        <textarea class="focusable" aria-label={$t("Session mapping")} readonly rows="10" value={sessionExport}/>
+      {/if}
       <button class="focusable" aria-expanded={showImport} on:click={()=>{showImport=!showImport;pendingImport=undefined;}}>{$t("Import native profile")}</button>
       {#if showImport}
         <section aria-label={$t("Native profile import")}>
           <p>{$t("Paste a profile for this exact controller. Import replaces only the unsaved preview. Player reservations are not changed.")}</p>
-          <textarea class="focusable" aria-label={$t("Profile text to import")} maxlength="1024" rows="8" bind:value={importText}
+          <textarea class="focusable" aria-label={$t("Profile text to import")} maxlength={SESSION_PROFILE_MAX} rows="8" bind:value={importText}
             on:input={()=>{pendingImport=undefined;importError="";importMessage="";}}/>
           <button class="focusable" on:click={validateImport}>{$t("Validate profile")}</button>
           {#if pendingImport}
@@ -218,7 +238,7 @@
           {#if importError}<p role="alert">{$localMessage(importError)}</p>{/if}
         </section>
       {/if}
-    {:else}<p>{$t("Session preview only: no reliable persistent interface identity.")}</p>{/if}
+    {/if}
       <button class="focusable" aria-expanded={showAxes} on:click={() => showAxes = !showAxes}>{$t("Configure native axis profile")}</button>
       {#if showAxes}
         <section aria-label={$t("Native axis assignments")}>

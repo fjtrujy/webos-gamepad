@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { assignButton, buttonSignature, mappingKey, loadMappings, saveMapping, mappedButtons, MAPPING_KEY, exportButtonProfile } from "../app/src/lib/button-mapping";
 import { readFileSync } from "node:fs";
 import { axisProfileKey, loadAxisProfiles, saveAxisProfile, AXIS_PROFILE_KEY } from "../app/src/lib/axis-profiles";
-import {importNativeProfile} from "../app/src/lib/profile-import";
+import {importNativeProfile,importSessionProfile,exportSessionProfile} from "../app/src/lib/profile-import";
 import {suggestedMapping} from "../app/src/lib/mapping-template";
 import { candidates, initialPositions, assignPosition, readPositions } from "../app/src/lib/multiplayer-test";
 import { assignNativeAxis, exportControllerProfile, logicalAxisValue, mappedControlButtons, hatConflict } from "../app/src/lib/controller-profile";
@@ -14,6 +14,25 @@ import {sameNativeInventory} from "../app/src/lib/controller-identity";
 const input: NativeInput = { bus: 5, vendor: 0x054c, product: 0x0268, version: 1,
   name: "Controller", unique: "02:00:00:00:00:01", physical: "", sysfs: "/devices/mock/input/input1", event: "event1", joystick: "js1" };
 const snapshot: InputSnapshot = { buttons: [{code: 304, pressed: true}, {code: 305, pressed: false}], axes: [] };
+
+test("anonymous session profile matches C fixture and checks all capabilities, without address or player",()=>{
+  const device={...input,bus:3,unique:"",joystick:"js9"};
+  const state={...snapshot,axes:[{code:63,value:0,minimum:-2147483648,maximum:2147483647,flat:2147483647},
+    {code:16,value:-1,minimum:-1,maximum:1,flat:0},{code:0,value:255,minimum:0,maximum:255,flat:4}]};
+  const buttons=[{action:"South",code:304},{action:"East",code:305}] as const;
+  const axes=[{role:0,code:0,minimum:0,maximum:255,center:128,deadzone:5,inverted:false},
+    {role:6,code:16,minimum:-1,maximum:1,center:0,deadzone:0,inverted:true}];
+  const text=exportSessionProfile(device,state,[...buttons],axes);
+  expect(text).toBe(readFileSync("native/tests/fixtures/session-profile.txt","utf8"));
+  expect(importSessionProfile(text,{...device,unique:"02:00:00:00:00:42",event:"event42"},state)).toEqual({buttons:[...buttons],axes});
+  expect(()=>importSessionProfile(text,{...device,version:2},state)).toThrow();
+  expect(()=>importSessionProfile(text,device,{...state,axes:state.axes.map(a=>a.code===63?{...a,flat:0}:a)})).toThrow();
+  for(const bad of [text+"X",text.replace("K 304,305","K 304,304"),text.replace("S 16","S 00"),text.replace("B 1 305","B 1 304"),text.replace("A 0 0 0 255","A 0 0 0 254")])expect(()=>importSessionProfile(bad,device,state)).toThrow();
+  expect(text).not.toContain(device.sysfs);
+  const large={...snapshot,axes:Array.from({length:64},(_,code)=>({code,value:0,minimum:-2147483648,maximum:2147483647,flat:2147483647}))};
+  const big=exportSessionProfile(device,large,[...buttons],[]);
+  expect(big.length).toBeGreaterThan(1024);expect(importSessionProfile(big,device,large).buttons).toEqual([...buttons]);
+});
 
 test("unchanged polls preserve identity but detect every relevant state or inventory change",()=>{
   const state={...snapshot,axes:[{code:0,value:128,minimum:0,maximum:255,flat:4}]};

@@ -55,7 +55,7 @@ void gp_game_input_destroy(gp_game_input *g)
     for(i=0;i<GP_PLAYER_COUNT;i++)gp_game_input_release(g,i);
     free(g);
 }
-static gp_snapshot_result assign(gp_game_input *g,unsigned player,const gp_device *d,const gp_controller_profile *profile,const gp_mapping *mapping,gp_mapping_template *suggested)
+static gp_snapshot_result assign(gp_game_input *g,unsigned player,const gp_device *d,const gp_controller_profile *profile,const gp_session_profile *session,const gp_mapping *mapping,gp_mapping_template *suggested)
 {
     gp_snapshot state;gp_mapped_state mapped;gp_snapshot_result rc;game_slot *s;
     gp_mapping candidate;gp_mapping_template kind=GP_TEMPLATE_NONE;
@@ -66,7 +66,7 @@ static gp_snapshot_result assign(gp_game_input *g,unsigned player,const gp_devic
     if(!gp_multiplayer_snapshot(g->manager,player,&state))rc=GP_SNAPSHOT_IO;
     else {
         if(suggested){kind=gp_mapping_suggest(d,&state,&candidate);mapping=kind!=GP_TEMPLATE_NONE?&candidate:NULL;}
-        if(!mapping||!(profile?gp_controller_profile_map(profile,d,&state,&mapped):gp_map_snapshot(mapping,&state,&mapped))||
+        if(!mapping||!(profile?gp_controller_profile_map(profile,d,&state,&mapped):session?gp_session_profile_map(session,d,&state,&mapped):gp_map_snapshot(mapping,&state,&mapped))||
            !gp_action_tracker_feed(&s->actions,&mapped))rc=GP_SNAPSHOT_INVALID;
     }
     if(rc!=GP_SNAPSHOT_OK){gp_game_input_release(g,player);return rc;}
@@ -75,11 +75,13 @@ static gp_snapshot_result assign(gp_game_input *g,unsigned player,const gp_devic
     s->mapping=*mapping;if(suggested)*suggested=kind;return GP_SNAPSHOT_OK;
 }
 gp_snapshot_result gp_game_input_assign(gp_game_input *g,unsigned player,const gp_device *d,const gp_controller_profile *profile)
-{return assign(g,player,d,profile,profile?&profile->controls.mapping:NULL,NULL);}
+{return assign(g,player,d,profile,NULL,profile?&profile->controls.mapping:NULL,NULL);}
 gp_snapshot_result gp_game_input_assign_mapping(gp_game_input *g,unsigned player,const gp_device *d,const gp_mapping *mapping)
-{return assign(g,player,d,NULL,mapping,NULL);}
+{return assign(g,player,d,NULL,NULL,mapping,NULL);}
+gp_snapshot_result gp_game_input_assign_session(gp_game_input *g,unsigned player,const gp_device *d,const gp_session_profile *session)
+{return assign(g,player,d,NULL,session,session?&session->mapping:NULL,NULL);}
 gp_snapshot_result gp_game_input_assign_suggested(gp_game_input *g,unsigned player,const gp_device *d,gp_mapping_template *suggested)
-{return assign(g,player,d,NULL,NULL,suggested);}
+{return assign(g,player,d,NULL,NULL,NULL,suggested);}
 gp_snapshot_result gp_game_input_aux_enable(gp_game_input *g,unsigned player,gp_auxiliary_kind kind)
 {
     gp_player_status before;gp_snapshot_result rc;gp_auxiliary_sample sample;game_slot *s;

@@ -148,6 +148,33 @@ button and axis assignments within the current session, but cannot save
 or export an identity-scoped profile. Preview mappings are invalidated
 when the selected interface or corresponding capabilities change.
 
+**Export session mapping** produces `WGP-SESSION-1`, also importable into
+the unsaved preview for any explicitly selected compatible interface.
+It deliberately omits address, event node, device name, live input and
+player reservation. The header records the reported transport/model,
+sorted complete button set (`K`) and every axis's code, minimum,
+maximum and flat (`S`), including unbound axes. For example:
+
+```text
+WGP-SESSION-1
+3/1356/616/1
+K 304,305
+S 0 0 255 4
+B 0 304
+A 0 0 0 255 128 5 0
+END
+```
+
+The 4096-byte bounded format uses the same logical B/A records as the
+identity-scoped profile, including optional HAT bindings.
+`gp_session_profile_parse` validates the complete schema and mapping;
+`gp_session_profile_map` checks the reported model and exact capability
+set, independently of order. Neither treats these as unique identity.
+Verify physical controls even when the schema matches. The game input
+owner's `gp_game_input_assign_session` performs this check on the pinned
+opening snapshot before accepting a mapping. No automatic selection,
+storage, persistent association or global remapping is performed.
+
 ### Four-player game-loop example
 
 For new games, `gamepad/game_input.h` combines explicit multiplayer
@@ -198,7 +225,8 @@ gamepad-four-player 10 event7 player1.txt event8 player2.txt
 ```
 
 The self-test needs no input devices. The live example accepts one to
-four explicit WGP-PAD-1 or WGP-PAD-2 files, at most 1024 bytes each. Argument order
+four explicit WGP-PAD-1 or WGP-PAD-2 files (at most 1024 bytes each), or
+WGP-SESSION-1 files (at most 4096 bytes each). Argument order
 selects player slots, regardless of the suggested reservation in the
 profile. It verifies the complete inventory, selected identity and
 profile capabilities before using input, then periodically reconciles

@@ -1321,3 +1321,10 @@ Record progress here after each milestone, including failures and their causes, 
   exclusion and generic/ambiguous rejection. Explicit game input opt-in
   evaluates the pinned opening schema; example supports `--suggest`.
   Physical mappings remain unverified until real controller testing.
+
+- [x] Anonymous native session mapping interchange: export/import
+  WGP-SESSION-1 for explicitly selected generic or addressless pads,
+  complete model/button/axis schema including unbound axes, no address
+  or player reservation. C/TS shared fixture, bounded strict parsers,
+  pinned opening validation in game-input owner and four-player CLI.
+  EN/ES UI; no new persistent associations or hardware writes.
