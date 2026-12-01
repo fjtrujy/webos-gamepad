@@ -56,6 +56,30 @@ export function storeProfiles(storage: ProfileStorage, profiles: Profiles): Prof
   return validated;
 }
 
+/* Swapping two existing reservations is a single document change. Never
+ * evict an occupant or manufacture a new reservation implicitly. */
+export function swapSlots(profiles:Profiles,first:number,second:number):Profiles {
+  const checked=parseProfiles(JSON.stringify(profiles));
+  if(first===second||!checked.entries.some(p=>p.slot===first)||!checked.entries.some(p=>p.slot===second))
+    throw Error("Two different reserved players are required");
+  return {version:1,entries:checked.entries.map(p=>({address:p.address,slot:p.slot===first?second:p.slot===second?first:p.slot})).sort((a,b)=>a.slot-b.slot)};
+}
+
+/* Optimistic stale-editor check, not a cross-window atomic CAS. One
+ * synchronous storage write preserves the entire validated document. */
+export function replaceProfiles(storage:ProfileStorage,expected:Profiles,next:Profiles):Profiles {
+  const current=loadProfiles(storage),before=parseProfiles(JSON.stringify(expected));
+  if(current.entries.length!==before.entries.length||current.entries.some(p=>!before.entries.some(q=>q.slot===p.slot&&q.address===p.address)))
+    throw Error("Stored profiles changed; reload them first");
+  return storeProfiles(storage,next);
+}
+
+export function resetInvalidProfiles(storage:ProfileStorage):Profiles {
+  const raw=storage.getItem(PROFILE_KEY);
+  try {parseProfiles(raw);}catch(_){return storeProfiles(storage,emptyProfiles());}
+  throw Error("Stored profiles changed; reload them first");
+}
+
 export function profileAddress(controller: Controller): string | undefined {
   return controller.identity === "address" && !controller.conflicted ?
     canonicalAddress(controller.address) : undefined;

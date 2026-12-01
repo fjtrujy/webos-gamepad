@@ -1301,3 +1301,9 @@ Record progress here after each milestone, including failures and their causes, 
   counter immutability and per-counter saturation handling. Retain the
   validation schema across loss without exposing stale input state.
   123 contract tests, Svelte check, both builds and browser capture tests pass.
+
+- [x] Logical player profile swapping and stale-editor protection: swap
+  occupied reservations in one validated local document write, reject
+  conflicting storage updates, explicit reload, and refuse a reset of
+  newly valid data. English/Spanish UI, contract and browser coverage;
+  124 contract tests and three profile browser tests passed.

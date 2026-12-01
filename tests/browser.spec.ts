@@ -183,6 +183,27 @@ test("corrupt profile storage requires an explicit confirmed reset", async ({ pa
   await expect(modal.getByRole("group", { name: "Player 1" })).toContainText("Available");
 });
 
+test("logical player swaps preserve both reservations and stale editors cannot overwrite storage",async({page})=>{
+  await page.goto("/?scenario=four");
+  await expect(page.getByRole("group",{name:/02:00:00:00:00:/})).toHaveCount(4);
+  const key="webos-gamepad.profiles.v1";
+  const a="02:00:00:00:00:01",b="02:00:00:00:00:02";
+  await page.evaluate(({key,a,b})=>localStorage.setItem(key,JSON.stringify({version:1,entries:[{address:a,slot:1},{address:b,slot:2}]})),{key,a,b});
+  await page.reload();
+  await page.getByRole("button",{name:"Player profiles"}).click();
+  const modal=page.getByRole("region",{name:"Player profiles"});
+  await modal.getByRole("button",{name:/DualShock 3 · 02:00:00:00:00:01/}).click();
+  await modal.getByRole("button",{name:"Swap player 1 with player 2"}).click();
+  await expect(modal.getByRole("group",{name:"Player 2"})).toContainText(a);
+  await expect(modal.getByRole("group",{name:"Player 1"})).toContainText(b);
+  await page.evaluate(({key,a})=>localStorage.setItem(key,JSON.stringify({version:1,entries:[{address:a,slot:4}]})),{key,a});
+  await modal.getByRole("button",{name:"Release player 1"}).click();
+  await expect(modal.getByRole("alert")).toContainText("Stored profiles changed");
+  await modal.getByRole("button",{name:"Reload saved profiles"}).click();
+  await expect(modal.getByRole("group",{name:"Player 4"})).toContainText(a);
+  await expect(modal.getByRole("group",{name:"Player 1"})).toContainText("Available");
+});
+
 test("USB DS3 inspection is explicitly read-only", async ({ page }) => {
   await page.goto("/?scenario=usb");
   const card = page.getByRole("group", { name: "Native USB DualShock 3" });

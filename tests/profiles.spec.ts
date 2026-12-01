@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { assignSlot, emptyProfiles, loadProfiles, parseProfiles, playerSlot, profileAddress, storeProfiles, type ProfileStorage } from "../app/src/lib/profiles";
+import { assignSlot, emptyProfiles, loadProfiles, parseProfiles, playerSlot, profileAddress, storeProfiles, swapSlots, replaceProfiles, resetInvalidProfiles, PROFILE_KEY, type ProfileStorage } from "../app/src/lib/profiles";
 import type { Controller } from "../app/src/lib/controller-identity";
 
 const first = "02:00:00:00:00:01";
@@ -38,6 +38,25 @@ test("session and conflicting identities cannot inherit persistent reservations"
   expect(profileAddress(controller(first, { identity: "session" }))).toBeUndefined();
   expect(profileAddress(controller("00:00:00:00:00:00"))).toBeUndefined();
   expect(() => assignSlot(profiles, "invalid", 2)).toThrow();
+});
+
+test("swap occupied players without eviction and reject stale edits",()=>{
+  const storage=memory();
+  let original=assignSlot(assignSlot(emptyProfiles(),first,1),second,2);
+  storeProfiles(storage,original);
+  const swapped=swapSlots(original,1,2);
+  expect(swapped.entries).toEqual([{address:second,slot:1},{address:first,slot:2}]);
+  expect(original.entries[0].address).toBe(first);
+  expect(()=>swapSlots(original,1,3)).toThrow();
+  expect(()=>swapSlots(original,1,1)).toThrow();
+  expect(replaceProfiles(storage,{...original,entries:original.entries.slice().reverse()},swapped)).toEqual(swapped);
+  expect(()=>replaceProfiles(storage,original,assignSlot(original,third,3))).toThrow("Stored profiles changed");
+  expect(loadProfiles(storage)).toEqual(swapped);
+  expect(()=>resetInvalidProfiles(storage)).toThrow("Stored profiles changed");
+  storage.setItem(PROFILE_KEY,"broken");
+  expect(()=>replaceProfiles(storage,swapped,original)).toThrow();
+  expect(storage.getItem(PROFILE_KEY)).toBe("broken");
+  expect(resetInvalidProfiles(storage)).toEqual(emptyProfiles());
 });
 
 test("malformed or unsupported storage is rejected without silently changing assignments", () => {

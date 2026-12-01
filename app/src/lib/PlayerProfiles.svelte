@@ -1,32 +1,41 @@
 <script lang="ts">
-  import {t} from "./localization";
+  import {t,localMessage} from "./localization";
   import { closeModal } from "svelte-modals";
   import type { Controller } from "./controller-identity";
-  import { assignSlot, profileAddress, playerSlot, type Profiles } from "./profiles";
+  import { assignSlot, swapSlots, profileAddress, playerSlot, type Profiles } from "./profiles";
   import { errorMessage } from "./management";
 
   export let controllers: Controller[];
   export let profiles: Profiles;
-  export let save: (value: Profiles) => void;
+  export let save: (value: Profiles,expected:Profiles) => Profiles;
   export let loadFailed = false;
-  export let reset: () => void;
+  export let reset: () => Profiles;
+  export let refresh: () => {profiles:Profiles;loadFailed:boolean};
   let confirmReset = false;
   let error = "";
   let selected = "";
   $: eligible = controllers.filter(controller => !!profileAddress(controller));
   $: if (selected && !eligible.some(controller => profileAddress(controller) === selected)) selected = "";
+  $: selectedSlot=profiles.entries.find(p=>p.address===selected)?.slot;
   function assign(address: string, slot: number) {
     try {
       const next = assignSlot(profiles, address, slot);
-      save(next);
-      profiles = next;
+      profiles = save(next,profiles);
       error = "";
     } catch (failure) { error = errorMessage(failure); }
+  }
+  function swap(target:number){
+    if(!selectedSlot)return;
+    try {profiles=save(swapSlots(profiles,selectedSlot,target),profiles);error="";}
+    catch(failure){error=errorMessage(failure);}
+  }
+  function reload(){
+    const result=refresh();profiles=result.profiles;loadFailed=result.loadFailed;confirmReset=false;error="";
   }
   function exit() { closeModal(); }
   function clearInvalid() {
     if (!confirmReset) { confirmReset = true; return; }
-    try { reset(); loadFailed = false; confirmReset = false; error = ""; }
+    try { profiles=reset(); loadFailed = false; confirmReset = false; error = ""; }
     catch (failure) { error = errorMessage(failure); }
   }
   function back(event: KeyboardEvent) {
@@ -38,7 +47,8 @@
   <h1>{ $t("Player profiles") }</h1>
   <p>{ $t("Reserve logical players 1–4. These preferences stay in this app; they do not change LEDs, Bluetooth bonds, or native game port order.") }</p>
   <button class="focusable" on:click={exit}>{ $t("Back to devices") }</button>
-  {#if error}<p role="alert">{error}</p>{/if}
+  <button class="focusable" on:click={reload}>{$t("Reload saved profiles")}</button>
+  {#if error}<p role="alert">{$localMessage(error)}</p>{/if}
   {#if loadFailed}
     <p>{ $t("Stored profiles could not be loaded. Existing data will not be overwritten unless you reset it.") }</p>
     <button class="focusable" on:click={clearInvalid}>{$t(confirmReset ? "Confirm reset of stored profiles" : "Reset stored profiles")}</button>
@@ -54,6 +64,7 @@
           <span>{controller ? controller.name : $t("Reserved · offline or identity uncertain")}</span>
           <span>{entry.address}</span>
           <button class="focusable" on:click={() => assign(entry.address, 0)}>{ $t("Release player") } {slot}</button>
+          {#if selectedSlot && selectedSlot!==slot}<button class="focusable" on:click={()=>swap(slot)}>{$t("Swap player")} {selectedSlot} {$t("with player")} {slot}</button>{/if}
         {:else}
           <span>{ $t("Available") }</span>
           {#if selected}<button class="focusable" on:click={() => assign(selected, slot)}>{ $t("Assign player") } {slot}</button>{/if}

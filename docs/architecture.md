@@ -80,6 +80,12 @@ logical player slots by reported, non-conflicting Bluetooth address. No
 session-only identity is persisted, no slot is silently stolen or released
 on disconnect, and malformed storage requires explicit reset. Preferences
 do not alter actual kernel ordering, physical LEDs or pairing state.
+Two occupied logical reservations can be explicitly swapped in a single
+validated document update without evicting either controller. A stale
+editor compares the saved document with its opening/current baseline
+before writing and offers an explicit reload if it differs. This is an
+optimistic check, not an atomic compare-and-swap between browser windows.
+Confirmed reset also refuses to overwrite a newly repaired valid document.
 The tester has optional per-axis centered calibration preview. Settings
 are stored separately in a bounded versioned document, scoped to reported
 controller address, transport, VID/PID/version and axis code. Saved

@@ -14,7 +14,7 @@
   import ConfigurationBackup from "./lib/ConfigurationBackup.svelte";
   import DiagnosticReport from "./lib/DiagnosticReport.svelte";
   import {language,t,loadLanguage,saveLanguage} from "./lib/localization";
-  import { emptyProfiles, loadProfiles, storeProfiles, playerSlot, profileAddress, type Profiles } from "./lib/profiles";
+  import { emptyProfiles, loadProfiles, replaceProfiles, resetInvalidProfiles, playerSlot, profileAddress, type Profiles } from "./lib/profiles";
   import { onMount, tick } from "svelte";
   import type { Subscription } from "rxjs";
 
@@ -43,16 +43,19 @@
   function reloadProfiles(){
     try{profiles=loadProfiles(window.localStorage);profileLoadFailed=false;profileError="";}
     catch(failure){profiles=emptyProfiles();profileLoadFailed=true;profileError=errorMessage(failure);}
+    return {profiles,loadFailed:profileLoadFailed};
   }
-  function saveProfiles(next: Profiles) {
+  function saveProfiles(next: Profiles,expected:Profiles) {
     if (profileLoadFailed) throw new Error("Stored profiles could not be loaded; reset them explicitly first");
-    profiles = storeProfiles(window.localStorage, next);
+    profiles = replaceProfiles(window.localStorage,expected,next);
     profileError = "";
+    return profiles;
   }
   function resetProfiles() {
-    profiles = storeProfiles(window.localStorage, emptyProfiles());
+    profiles = resetInvalidProfiles(window.localStorage);
     profileLoadFailed = false;
     profileError = "";
+    return profiles;
   }
 
   function subscribeDevices() {
@@ -196,7 +199,7 @@
     {#if isMock}<button class="focusable" on:click={feedbackDemo}>Simulate controller feedback</button>{/if}
     {#if isMock}<button class="focusable" on:click={ds3PairingDemo}>Simulate DS3 host transaction</button>{/if}
     <button class="focusable" on:click={() => openModal(PlayerProfiles, { controllers, profiles, save: saveProfiles,
-      loadFailed: profileLoadFailed, reset: resetProfiles })}>{$t("Player profiles")}</button>
+      loadFailed: profileLoadFailed, reset: resetProfiles, refresh:reloadProfiles })}>{$t("Player profiles")}</button>
     <button class="focusable" on:click={changeLanguage}>{$language==="en"?"Español":"English"}</button>
   </div>
 </main>
