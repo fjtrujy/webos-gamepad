@@ -25,7 +25,7 @@ docker run --rm --platform linux/arm64 --entrypoint sh \
         -DCMAKE_TOOLCHAIN_FILE="$WEBOS_SDK/share/buildroot/toolchainfile.cmake" \
         -DWebOSGamepad_DIR=/tmp/sdk/lib/cmake/WebOSGamepad
     cmake --build /tmp/client --parallel
-    sh /src/scripts/verify-webos-elf.sh /tmp/client/gamepad-client-smoke
+    sh /src/scripts/verify-webos-elf.sh /tmp/client/gamepad-client-smoke --allow-librt
     sh /src/scripts/verify-webos-elf.sh /tmp/client/gamepad-monitor --allow-librt
     sh /src/scripts/verify-webos-elf.sh /tmp/client/gamepad-four-player
     tar -C /tmp/sdk -czf /out/webos-gamepad-native-sdk.tar.gz .

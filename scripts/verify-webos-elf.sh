@@ -15,8 +15,8 @@ if printf '%s\n' "$dynamic" | grep -Eq '\((RPATH|RUNPATH)\)'; then
 fi
 needed=$(printf '%s\n' "$dynamic" | sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p')
 allowed=libc.so.6
-# Only the standalone monitor uses clock_gettime (librt on glibc 2.24).
-# The production helper and SDK smoke client keep the strict libc-only gate.
+# Monotonic readers and broker use clock_gettime (librt on older glibc).
+# Only explicitly opted-in executables can link librt; all others stay libc-only.
 if [ "${2:-}" = "--allow-librt" ]; then
     needed=$(printf '%s\n' "$needed" | sort)
     if [ "$needed" != "libc.so.6" ]; then
