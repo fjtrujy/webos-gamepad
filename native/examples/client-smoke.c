@@ -6,6 +6,7 @@
 #include "gamepad/action_tracker.h"
 #include "gamepad/auxiliary_mapping.h"
 #include "gamepad/auxiliary_tracker.h"
+#include "gamepad/game_input.h"
 
 /* External SDK consumer smoke test; requires no input devices. */
 int main(void)
@@ -32,6 +33,15 @@ int main(void)
     if (!players) return 4;
     if (gp_multiplayer_status(players, 0) != GP_PLAYER_EMPTY ||
         gp_multiplayer_fd(players, 0) != -1) return 5;
+    {
+        gp_game_input *input=gp_game_input_create(players);
+        gp_game_frame frame;
+        gp_multiplayer_ready ready;
+        if(!input||!gp_game_input_take(input,0,&frame)||frame.primary_status!=GP_PLAYER_EMPTY||frame.actions.ready)return 18;
+        if(gp_game_input_wait(input,0,&ready)!=0||ready.primary||ready.auxiliary)return 19;
+        gp_game_input_pump(input);
+        gp_game_input_destroy(input);
+    }
     gp_multiplayer_destroy(players);
     players = gp_multiplayer_create_with_auxiliary();
     if (!players) return 12;

@@ -1307,3 +1307,10 @@ Record progress here after each milestone, including failures and their causes, 
   conflicting storage updates, explicit reload, and refuse a reset of
   newly valid data. English/Spanish UI, contract and browser coverage;
   124 contract tests and three profile browser tests passed.
+
+- [x] High-level native game tick input owner: one explicit selected
+  mapping per slot (exported identity-scoped profile or session-only
+  mapping), action/motion/touch consumers, independent readiness/loss,
+  primary-first cleanup, explicit replacement and suspend. SDK example
+  and installed consumer integration, 240000 synthetic callbacks and
+  generic-addressless mapping coverage. No automatic remapping or writes.

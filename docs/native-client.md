@@ -150,6 +150,30 @@ when the selected interface or corresponding capabilities change.
 
 ### Four-player game-loop example
 
+For new games, `gamepad/game_input.h` combines explicit multiplayer
+ownership, mapping and the action/motion/touch accumulators. Construct
+an empty `gp_multiplayer` (with the auxiliary constructor only when
+needed), then borrow it exclusively via `gp_game_input_create`. Assign
+an empty slot using `gp_game_input_assign` and a validated exported
+profile, or `gp_game_input_assign_mapping` for an explicitly selected
+session-only mapping. No address-based persistence is inferred for the
+latter. A failed initial mapping closes that slot; replacement requires
+an explicit release. The wrapper copies the mapping.
+
+Pump using `gp_game_input_pump_ready` (primary channels first), or
+`gp_game_input_pump` for all channels, and consume one `gp_game_frame`
+per player per game tick via `gp_game_input_take`. The three transport
+statuses are independent of their consumer-ready flags: an invalid HAT
+value can invalidate a mapped frame without physical disconnection.
+Check readiness, discontinuity and saturation before using accumulated
+edges. Explicit auxiliary enable seeds a fresh baseline; a primary
+disconnect invalidates both sensors. A sensor failure leaves the other
+channels intact. Neither loss nor reconnect causes implicit assignment.
+Use `gp_game_input_wait` and `gp_game_input_lost` with the readiness
+deadlines described below, and reconcile complete inventories. Suspend
+when inventory cannot be obtained. Destroy the wrapper before destroying
+its borrowed manager. No feedback writes, device injection or threads.
+
 The installed SDK includes `four-player-game.c`. Build the examples
 with `find_package(WebOSGamepad CONFIG REQUIRED)`, then run:
 
@@ -167,7 +191,7 @@ profile capabilities before using input, then periodically reconciles
 the inventory and pumps each reader. Missing or lost input clears the
 action baseline, without automatically reopening another device.
 
-The sample uses a simple fixed-step movement/action loop and prints
+The live sample uses `gp_game_input` and a simple fixed-step movement/action loop and prints
 positions and accumulated rising-edge counts. A per-player
 `gp_action_tracker` (include `gamepad/action_tracker.h`) is fed every
 validated mapped frame, including a complete press/release between

@@ -2,6 +2,7 @@
 #include "gamepad/multiplayer.h"
 #include "gamepad/button_profile.h"
 #include "gamepad/action_tracker.h"
+#include "gamepad/game_input.h"
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -30,18 +31,17 @@ static void feed(player *p,const gp_snapshot *state)
     else gp_action_tracker_feed(&p->input,&mapped);
 }
 
-static void step(player *p)
+static void consume(player *p,const gp_action_frame *input)
 {
-    gp_action_frame input;
     gp_mapped_state mapped;
     int32_t x=0,y=0;
-    if(!gp_action_tracker_take(&p->input,&input)||!input.ready){p->ready=false;return;}
-    mapped=input.state;
+    if(!input||!input->ready){p->ready=false;return;}
+    mapped=input->state;
     p->ready=true;
     /* The game consumes confirmed transitions even when a short pulse
      * has ended before this tick. Discard a discontinuous edge batch. */
-    if(!input.discontinuity&&!input.saturated){
-        unsigned n=input.presses[GP_SOUTH];
+    if(!input->discontinuity&&!input->saturated){
+        unsigned n=input->presses[GP_SOUTH];
         p->actions=n>UINT_MAX-p->actions?UINT_MAX:p->actions+n;
     }
     if (mapped.axes_available & (UINT32_C(1) << GP_LEFT_X)) x = mapped.axes[GP_LEFT_X] / 512;
@@ -55,6 +55,12 @@ static void step(player *p)
         if (mapped.buttons_pressed & (UINT32_C(1) << GP_DOWN)) y += 64;
     }
     p->x = clamp(p->x + x); p->y = clamp(p->y + y);
+}
+
+static void step(player *p)
+{
+    gp_action_frame input;
+    consume(p,gp_action_tracker_take(&p->input,&input)?&input:NULL);
 }
 
 static void frame(void *context,unsigned index,gp_player_status status,const gp_snapshot *state)
@@ -137,6 +143,7 @@ int main(int argc, char **argv)
     gp_device *devices;
     player players[GP_PLAYER_COUNT] = {0};
     gp_multiplayer *manager = NULL;
+    gp_game_input *input = NULL;
     size_t count = 0, selected, matches, j;
     unsigned i, tick, limit, seconds;
     char *end;
@@ -156,37 +163,34 @@ int main(int argc, char **argv)
     limit = (unsigned)(argc - 2) / 2;
     devices = calloc(GP_MAX_DEVICES, sizeof(*devices));
     manager = gp_multiplayer_create();
-    if (!devices || !manager || !read_inventory(devices, &count)) goto done;
+    input = gp_game_input_create(manager);
+    if (!devices || !input || !read_inventory(devices, &count)) goto done;
     for (i = 0; i < limit; ++i) {
-        gp_snapshot state;
-        gp_mapped_state mapped;
         selected = matches = 0;
         for (j = 0; j < count; ++j)
             if (!strcmp(devices[j].event, argv[2 + i * 2])) { selected = j; ++matches; }
         if (matches != 1 || !read_profile(argv[3 + i * 2], &players[i].profile)) goto done;
         players[i].device = devices[selected];
-        if (gp_multiplayer_assign(manager, i, &players[i].device) != GP_SNAPSHOT_OK ||
-            !gp_multiplayer_snapshot(manager, i, &state) ||
-            !gp_controller_profile_map(&players[i].profile, &players[i].device, &state, &mapped)) goto done;
+        if (gp_game_input_assign(input, i, &players[i].device, &players[i].profile) != GP_SNAPSHOT_OK) goto done;
         if (players[i].profile.player && players[i].profile.player != i + 1)
             fprintf(stderr, "Player %u: explicit argument order overrides suggested reservation\n", i + 1);
         players[i].x = players[i].y = 5000;
-        feed(&players[i],&state);
     }
     /* Validate against complete inventory before consuming game input,
      * and periodically thereafter. Any failed inventory suspends all. */
     for (tick = 0; tick < seconds * 60; ++tick) {
         struct timespec delay = {0, 16666667};
-        if (tick % 60 == 0) {
+        if (tick % 15 == 0) {
             if (!read_inventory(devices, &count) ||
-                !gp_multiplayer_reconcile(manager, devices, count, frame, players)) {
-                gp_multiplayer_suspend(manager, frame, players);
+                !gp_game_input_reconcile(input, devices, count)) {
+                gp_game_input_suspend(input);
                 goto done;
             }
         }
-        gp_multiplayer_pump(manager, frame, players);
+        gp_game_input_pump(input);
         for (i = 0; i < limit; ++i) {
-            step(&players[i]);
+            gp_game_frame state;
+            consume(&players[i],gp_game_input_take(input,i,&state)?&state.actions:NULL);
             if (tick % 60 == 0 || tick + 1 == seconds * 60)
                 printf("P%u %s x=%ld y=%ld actions=%u\n", i + 1,
                     players[i].ready ? "ready" : "unavailable",
@@ -198,6 +202,7 @@ int main(int argc, char **argv)
     result = 0;
 done:
     if (result) fputs("Unable to initialize or continue selected gamepad session\n", stderr);
+    gp_game_input_destroy(input);
     gp_multiplayer_destroy(manager);
     free(devices);
     return result;
