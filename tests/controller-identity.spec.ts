@@ -124,3 +124,15 @@ test("controller capability metadata distinguishes absent data and real zero cap
   expect(validCapabilities({...ds4,rumble:"unknown"})).toBe(false);
   await expect(manager.readCapabilities({ ...inputs[0], event: "event99" })).rejects.toBeDefined();
 });
+
+test("DualSense native metadata cannot be confused with legacy DS3 or DS4 LEDs",async()=>{
+  const manager=new BluetoothGamepadManager(new MockLuna("mixed"));
+  const input=(await manager.listNativeInputs()).find(i=>i.product===0x0ce6)!;
+  const caps=await manager.readCapabilities(input);
+  expect(caps.dualsenseLeds).toEqual({lightbar:{red:16,green:32,blue:128,brightness:192},playerMask:4});
+  expect(validCapabilities({...caps,dualsenseLeds:{playerMask:31}})).toBe(true);
+  expect(validCapabilities({...caps,dualsenseLeds:{playerMask:32}})).toBe(false);
+  expect(validCapabilities({...caps,ledCount:5})).toBe(false);
+  expect(validCapabilities({...caps,dualsenseLeds:{}})).toBe(false);
+  expect(validCapabilities({...caps,playerLedMask:1})).toBe(false);
+});

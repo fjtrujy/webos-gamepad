@@ -461,3 +461,11 @@ Native four-player encode benchmark 4113 -> 1737 bytes, Linux CPU similar.
 UI adaptive 200/400/800ms quiet polling, stable snapshots and rejects
 counter regression/disconnected resurrection; actual capture independent.
 No TV access. Next DualSense read-only capabilities and offline validation.
+
+DualSense milestone: gp_read_dualsense_leds uses exact modern Linux
+playstation driver (v6.6 reference), Sony 054c:0ce6/0df2, gamepad inputN
+RGB multicolor channels and 5 binary white LEDs. RGB intensity follows
+multi_index, global brightness separate; white pattern not player number.
+Independent read-only metadata, strict LS2/model/UI validation. SDK
+struct changed: rebuild clients. No TV access or driver/feedback writes.
+Next: layout suggestions and hat/trigger mapping coverage offline.

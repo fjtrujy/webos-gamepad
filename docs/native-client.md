@@ -250,3 +250,29 @@ channel aliases, missing entries, wrong driver and out-of-range values;
 other supported IDs and transports still require hardware validation.
 The development SDK's gp_capabilities struct is extended; rebuild native
 clients against the matching SDK headers and library.
+
+### Modern DualSense LED metadata
+
+Linux v6.6 `drivers/hid/hid-playstation.c` uses the `playstation` HID
+driver, the exact gamepad input device name (`inputN`), a multicolor
+`inputN:rgb:indicator` LED and five `inputN:white:player-N` binary LEDs.
+References: https://github.com/torvalds/linux/blob/v6.6/drivers/hid/hid-playstation.c,
+https://github.com/torvalds/linux/blob/v6.6/drivers/leds/led-class-multicolor.c,
+https://github.com/torvalds/linux/blob/v6.6/include/dt-bindings/leds/common.h.
+The optional `gp_read_dualsense_leds` helper accepts Sony 054c:0ce6/0df2
+only, requires the modern driver and exact HID/input ownership, and
+checks parent and input directory identities before and after reads.
+RGB intensity uses the names in `multi_index` rather than assuming order,
+requires exactly three distinct RGB components in 0..255, and reports
+separate global brightness. The white pattern is mapped only if all five
+binary channels are available. Either group may be reported independently.
+It is not a player-number assignment, inferred physical color, or proof
+of hardware feedback. LS2 validates the selected model and the complete
+bounded fields; the optional `dualsenseLeds` metadata is read-only.
+
+The fixture reproduces the Bluetooth 054c:0ce6 modern Linux layout;
+USB and Edge variants still need physical validation. Older webOS drivers
+may not expose these entries at all; missing entries remain unknown.
+No driver installation, write operation, or native feedback IPC is added.
+The public gp_capabilities struct grew again: rebuild clients using the
+matching SDK headers/library.

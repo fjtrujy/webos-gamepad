@@ -1158,3 +1158,11 @@ Record progress here after each milestone, including failures and their causes, 
   Adaptive diagnostic polling 200/400/800ms, stable state references and
   monotonic counters; no physical write route or TV access. Next: DualSense
   read-only capability metadata and additional offline regression work.
+
+- [x] Modern DualSense read-only capability metadata: exact hid-playstation
+  gamepad inputN LED ownership, RGB index/intensity/global brightness and
+  independent five-bit white LED pattern; LS2/UI validation and native
+  malformed/alias fixtures. Legacy DS3/DS4 unchanged. Driver availability
+  and physical behavior on old webOS remain unverified. Next: improve
+  controller layout suggestions and native mapping coverage for hats and
+  triggers; maintain compatibility and explicit previews.

@@ -144,7 +144,7 @@ static bool scan(const char *root, const char *parent, const char *kind, gp_capa
 gp_snapshot_result gp_read_capabilities(const char *root, const gp_device *device, gp_capabilities *out)
 {
     char relative[GP_SYSFS_SIZE], expected[PATH_MAX], parent[PATH_MAX], canonical[PATH_MAX];
-    gp_capabilities caps = {-1, GP_CHARGE_UNKNOWN, 0, false, {GP_RUMBLE_UNKNOWN, -1}, {0,false}, {0}};
+    gp_capabilities caps = {-1, GP_CHARGE_UNKNOWN, 0, false, {GP_RUMBLE_UNKNOWN, -1}, {0,false}, {0}, {0}};
     if (!root || !out || !parent_path(device, relative, sizeof(relative)))
         return GP_SNAPSHOT_UNSUPPORTED;
     if (!realpath(root, canonical) ||
@@ -160,6 +160,7 @@ gp_snapshot_result gp_read_capabilities(const char *root, const gp_device *devic
         (void)gp_read_ds3_leds(root,device,&caps.player_leds);
         (void)gp_read_ds4_lightbar(root,device,&caps.lightbar);
     }
+    if(caps.leds)(void)gp_read_dualsense_leds(root,device,&caps.dualsense_leds);
     *out = caps;
     return GP_SNAPSHOT_OK;
 }
@@ -174,7 +175,9 @@ bool gp_capabilities_json(FILE *out, const gp_capabilities *caps)
         caps->feedback.effects < -1 ||
         (caps->feedback.rumble == GP_RUMBLE_UNKNOWN && caps->feedback.effects != -1) ||
         (caps->player_leds.mapped&&(caps->leds<4||caps->player_leds.mask>15))||
-        (caps->lightbar.mapped&&(caps->leds<4||caps->player_leds.mapped)))
+        (caps->lightbar.mapped&&(caps->leds<4||caps->player_leds.mapped))||
+        ((caps->dualsense_leds.rgb_mapped||caps->dualsense_leds.players_mapped)&&
+         (caps->player_leds.mapped||caps->lightbar.mapped||caps->leds<(unsigned)(caps->dualsense_leds.rgb_mapped+5*caps->dualsense_leds.players_mapped)||caps->dualsense_leds.player_mask>31)))
         return false;
     fprintf(out, "{\"returnValue\":true,\"batteryPresent\":%s,\"capacity\":",
         caps->battery_present ? "true" : "false");
@@ -185,13 +188,21 @@ bool gp_capabilities_json(FILE *out, const gp_capabilities *caps)
     if(caps->player_leds.mapped)fprintf(out,",\"playerLedMask\":%u",(unsigned)caps->player_leds.mask);
     if(caps->lightbar.mapped)fprintf(out,",\"lightbar\":{\"red\":%u,\"green\":%u,\"blue\":%u,\"enabled\":%s}",
         (unsigned)caps->lightbar.red,(unsigned)caps->lightbar.green,(unsigned)caps->lightbar.blue,caps->lightbar.enabled?"true":"false");
+    if(caps->dualsense_leds.rgb_mapped||caps->dualsense_leds.players_mapped){
+        const gp_dualsense_leds *d=&caps->dualsense_leds;
+        fputs(",\"dualsenseLeds\":{",out);
+        if(d->rgb_mapped)fprintf(out,"\"lightbar\":{\"red\":%u,\"green\":%u,\"blue\":%u,\"brightness\":%u}",
+            (unsigned)d->red,(unsigned)d->green,(unsigned)d->blue,(unsigned)d->brightness);
+        if(d->players_mapped)fprintf(out,"%s\"playerMask\":%u",d->rgb_mapped?",":"",(unsigned)d->player_mask);
+        fputs("}",out);
+    }
     fputs(",\"writeEnabled\":false}\n", out);
     return !ferror(out);
 }
 
 /* Identify the exact legacy Sony HID parent, not a model name or an
  * arbitrary LED class symlink. Both DS3 and DS4 mappings use this guard. */
-static gp_snapshot_result sony_parent(const char *root,const gp_device *device,
+static gp_snapshot_result sony_parent(const char *root,const gp_device *device,const char *driver,
     char canonical[PATH_MAX],char parent[PATH_MAX],char base[32])
 {
     char relative[GP_SYSFS_SIZE],path[PATH_MAX],resolved[PATH_MAX],expected[PATH_MAX],prefix[32];
@@ -207,17 +218,21 @@ static gp_snapshot_result sony_parent(const char *root,const gp_device *device,
        snprintf(parent,PATH_MAX,"%s%s",canonical,relative)>=PATH_MAX||
        !realpath(parent,resolved)||strcmp(parent,resolved))return GP_SNAPSHOT_GONE;
     if(snprintf(path,sizeof path,"%s/driver",parent)>=(int)sizeof path||
-       snprintf(expected,sizeof expected,"%s/bus/hid/drivers/sony",canonical)>=(int)sizeof expected||
+       snprintf(expected,sizeof expected,"%s/bus/hid/drivers/%s",canonical,driver)>=(int)sizeof expected||
        !realpath(path,resolved)||strcmp(expected,resolved))return GP_SNAPSHOT_UNSUPPORTED;
     memcpy(base,name,strlen(name)+1);return GP_SNAPSHOT_OK;
 }
+static bool sony_led_path(const char *root,const char *parent,const char *name,char resolved[PATH_MAX])
+{
+    char path[PATH_MAX],expected[PATH_MAX];
+    return snprintf(expected,sizeof expected,"%s/leds/%s",parent,name)<(int)sizeof expected&&
+       snprintf(path,sizeof path,"%s/class/leds/%s",root,name)<(int)sizeof path&&
+       realpath(path,resolved)&&!strcmp(expected,resolved)&&owned_child(resolved,parent,"leds");
+}
 static bool sony_channel(const char *root,const char *parent,const char *name,int max,int *value)
 {
-    char path[PATH_MAX],resolved[PATH_MAX],expected[PATH_MAX],buf[64];
-    if(snprintf(expected,sizeof expected,"%s/leds/%s",parent,name)>=(int)sizeof expected||
-       snprintf(path,sizeof path,"%s/class/leds/%s",root,name)>=(int)sizeof path||
-       !realpath(path,resolved)||strcmp(expected,resolved)||!owned_child(resolved,parent,"leds")||
-       !attribute(resolved,"max_brightness",buf,sizeof buf)||number(buf,max)!=max||
+    char resolved[PATH_MAX],buf[64];
+    if(!sony_led_path(root,parent,name,resolved)||!attribute(resolved,"max_brightness",buf,sizeof buf)||number(buf,max)!=max||
        !attribute(resolved,"brightness",buf,sizeof buf))return false;
     *value=number(buf,max);return *value>=0;
 }
@@ -233,7 +248,7 @@ gp_snapshot_result gp_read_ds3_leds(const char *root,const gp_device *device,gp_
     if(!out)return GP_SNAPSHOT_INVALID;
     *out=(gp_ds3_leds){0,false};
     if(!device||device->product!=0x0268)return GP_SNAPSHOT_UNSUPPORTED;
-    rc=sony_parent(root,device,canonical,parent,base);if(rc!=GP_SNAPSHOT_OK)return rc;
+    rc=sony_parent(root,device,"sony",canonical,parent,base);if(rc!=GP_SNAPSHOT_OK)return rc;
     for(i=0;i<4;i++){
         int value;
         if(snprintf(name,sizeof name,"%s::sony%u",base,i+1)>=(int)sizeof name||
@@ -251,7 +266,7 @@ gp_snapshot_result gp_read_ds4_lightbar(const char *root,const gp_device *device
     if(!out)return GP_SNAPSHOT_INVALID;
     *out=(gp_ds4_lightbar){0};
     if(!device||(device->product!=0x05c4&&device->product!=0x09cc))return GP_SNAPSHOT_UNSUPPORTED;
-    rc=sony_parent(root,device,canonical,parent,base);if(rc!=GP_SNAPSHOT_OK)return rc;
+    rc=sony_parent(root,device,"sony",canonical,parent,base);if(rc!=GP_SNAPSHOT_OK)return rc;
     for(i=0;i<4;i++){
         if(snprintf(name,sizeof name,"%s:%s",base,channels[i])>=(int)sizeof name||
            !sony_channel(canonical,parent,name,i<3?255:1,&values[i]))return GP_SNAPSHOT_UNSUPPORTED;
@@ -259,4 +274,63 @@ gp_snapshot_result gp_read_ds4_lightbar(const char *root,const gp_device *device
     if(!parent_unchanged(parent))return GP_SNAPSHOT_GONE;
     *out=(gp_ds4_lightbar){(uint8_t)values[0],(uint8_t)values[1],(uint8_t)values[2],values[3]!=0,true};
     return GP_SNAPSHOT_OK;
+}
+
+static bool rgb_values(char *indices,char *intensities,uint8_t rgb[3])
+{
+    const char *names[]={"red","green","blue"};
+    char *index_save=NULL,*value_save=NULL,*index,*value;
+    unsigned i,j,seen=0;
+    for(i=0;i<3;i++){
+        int n;
+        index=strtok_r(i?NULL:indices," \t",&index_save);
+        value=strtok_r(i?NULL:intensities," \t",&value_save);
+        if(!index||!value||(n=number(value,255))<0)return false;
+        for(j=0;j<3;j++)if(!strcmp(index,names[j]))break;
+        if(j==3||(seen&(1u<<j)))return false;
+        rgb[j]=(uint8_t)n;seen|=1u<<j;
+    }
+    return !strtok_r(NULL," \t",&index_save)&&!strtok_r(NULL," \t",&value_save);
+}
+static bool same_directory(const char *path,const struct stat *before)
+{
+    struct stat after;char resolved[PATH_MAX];
+    return realpath(path,resolved)&&!strcmp(path,resolved)&&!lstat(path,&after)&&S_ISDIR(after.st_mode)&&
+        before->st_dev==after.st_dev&&before->st_ino==after.st_ino;
+}
+gp_snapshot_result gp_read_dualsense_leds(const char *root,const gp_device *device,gp_dualsense_leds *out)
+{
+    char canonical[PATH_MAX],parent[PATH_MAX],base[32],input[PATH_MAX],resolved[PATH_MAX];
+    char name[64],indices[64],values[64],buf[64];
+    const char *input_name;struct stat parent_before,input_before;
+    gp_dualsense_leds result={0};gp_snapshot_result rc;uint8_t rgb[3];
+    int brightness,value;unsigned i,mask=0;
+    if(!out)return GP_SNAPSHOT_INVALID;
+    *out=result;
+    if(!device||(device->product!=0x0ce6&&device->product!=0x0df2))return GP_SNAPSHOT_UNSUPPORTED;
+    rc=sony_parent(root,device,"playstation",canonical,parent,base);if(rc!=GP_SNAPSHOT_OK)return rc;
+    input_name=strrchr(device->sysfs,'/');if(!input_name)return GP_SNAPSHOT_UNSUPPORTED;++input_name;
+    if(snprintf(input,sizeof input,"%s%s",canonical,device->sysfs)>=(int)sizeof input||
+       lstat(parent,&parent_before)||!S_ISDIR(parent_before.st_mode)||
+       lstat(input,&input_before)||!S_ISDIR(input_before.st_mode)||
+       !same_directory(input,&input_before))return GP_SNAPSHOT_GONE;
+    if(snprintf(name,sizeof name,"%s:rgb:indicator",input_name)<(int)sizeof name&&
+       sony_led_path(canonical,parent,name,resolved)&&
+       attribute(resolved,"max_brightness",buf,sizeof buf)&&number(buf,255)==255&&
+       attribute(resolved,"brightness",buf,sizeof buf)&&(brightness=number(buf,255))>=0&&
+       attribute(resolved,"multi_index",indices,sizeof indices)&&
+       attribute(resolved,"multi_intensity",values,sizeof values)&&rgb_values(indices,values,rgb)){
+        result.red=rgb[0];result.green=rgb[1];result.blue=rgb[2];result.brightness=(uint8_t)brightness;
+        result.rgb_mapped=true;
+    }
+    for(i=0;i<5;i++){
+        if(snprintf(name,sizeof name,"%s:white:player-%u",input_name,i+1)>=(int)sizeof name||
+           !sony_channel(canonical,parent,name,1,&value))break;
+        if(value)mask|=1u<<i;
+    }
+    if(i==5){result.players_mapped=true;result.player_mask=(uint8_t)mask;}
+    if(!same_directory(parent,&parent_before)||!same_directory(input,&input_before)||
+       sony_parent(root,device,"playstation",canonical,parent,base)!=GP_SNAPSHOT_OK)return GP_SNAPSHOT_GONE;
+    if(!result.rgb_mapped&&!result.players_mapped)return GP_SNAPSHOT_UNSUPPORTED;
+    *out=result;return GP_SNAPSHOT_OK;
 }

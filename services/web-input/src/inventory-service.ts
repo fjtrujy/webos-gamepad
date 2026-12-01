@@ -21,6 +21,20 @@ function validLightbar(value:unknown):boolean {
   const c=value as Record<string,unknown>;
   return Object.keys(c).length===4&&[c.red,c.green,c.blue].every(n=>isU16(n)&&n<=255)&&typeof c.enabled==="boolean";
 }
+function validDualsenseLeds(value:unknown,count:unknown):boolean {
+  if(!value||typeof value!=="object"||Array.isArray(value)||!isU16(count))return false;
+  const c=value as Record<string,unknown>,keys=Object.keys(c);
+  if(!keys.length||keys.some(k=>k!=="lightbar"&&k!=="playerMask"))return false;
+  let required=0;
+  if(c.lightbar!==undefined){
+    if(!c.lightbar||typeof c.lightbar!=="object"||Array.isArray(c.lightbar))return false;
+    const rgb=c.lightbar as Record<string,unknown>;
+    if(Object.keys(rgb).length!==4||![rgb.red,rgb.green,rgb.blue,rgb.brightness].every(n=>isU16(n)&&n<=255))return false;
+    required++;
+  }
+  if(c.playerMask!==undefined){if(!isU16(c.playerMask)||c.playerMask>31)return false;required+=5;}
+  return required>0&&count>=required;
+}
 const isField = (value: unknown, limit = 128): value is string =>
   typeof value === "string" && value.indexOf("\0") < 0 && Buffer.byteLength(value, "utf8") < limit;
 const isInstance = (value: unknown): value is string => typeof value === "string" &&
@@ -194,6 +208,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
             !isU16(result.ledCount) || result.ledCount > 256 ||
             (result.playerLedMask!==undefined&&(!isU16(result.playerLedMask)||result.playerLedMask>15||result.ledCount<4||message.payload?.vendor!==0x054c||message.payload?.product!==0x0268)) ||
             (result.lightbar!==undefined&&(!validLightbar(result.lightbar)||result.ledCount<4||result.playerLedMask!==undefined||message.payload?.vendor!==0x054c||(message.payload?.product!==0x05c4&&message.payload?.product!==0x09cc))) ||
+            (result.dualsenseLeds!==undefined&&(!validDualsenseLeds(result.dualsenseLeds,result.ledCount)||result.lightbar!==undefined||result.playerLedMask!==undefined||message.payload?.vendor!==0x054c||(message.payload?.product!==0x0ce6&&message.payload?.product!==0x0df2))) ||
             typeof result.rumble !== "string" ||
             ["unknown", "not-reported", "advertised"].indexOf(result.rumble) < 0 ||
             !(result.effectSlots === null || (typeof result.effectSlots === "number" &&
@@ -207,7 +222,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       }
       if (accepted) accepted(result);
       // Do not forward unsolicited native fields for the restricted operation.
-      message.respond(mode === "capabilities" ? {returnValue:true,batteryPresent:result.batteryPresent,capacity:result.capacity,charge:result.charge,ledCount:result.ledCount,rumble:result.rumble,effectSlots:result.effectSlots,writeEnabled:false,...(result.playerLedMask===undefined?{}:{playerLedMask:result.playerLedMask}),...(result.lightbar===undefined?{}:{lightbar:result.lightbar})} :
+      message.respond(mode === "capabilities" ? {returnValue:true,batteryPresent:result.batteryPresent,capacity:result.capacity,charge:result.charge,ledCount:result.ledCount,rumble:result.rumble,effectSlots:result.effectSlots,writeEnabled:false,...(result.playerLedMask===undefined?{}:{playerLedMask:result.playerLedMask}),...(result.lightbar===undefined?{}:{lightbar:result.lightbar}),...(result.dualsenseLeds===undefined?{}:{dualsenseLeds:result.dualsenseLeds})} :
         mode === "broker-status" ? (result.mode==="absent"?{returnValue:true,mode:"absent"}:{returnValue:true,mode:result.mode,protocolVersion:result.protocolVersion,remainingMs:result.remainingMs}) :
         mode === "xinput-inspect" ? {returnValue:true,instance:result.instance,attempted:result.attempted} :
         mode === "xinput-activate" ? {returnValue:true,status:result.status} : result);

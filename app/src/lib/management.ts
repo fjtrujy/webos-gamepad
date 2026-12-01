@@ -249,10 +249,11 @@ export class BluetoothGamepadManager implements GamepadManager {
   async readCapabilities(input: NativeInput): Promise<Capabilities> {
     const result = checked(await this.nativeLuna.request<LunaResult & Capabilities>("input/capabilities", selection(input)));
     if (!validCapabilities(result)) throw new Error("Invalid controller capabilities");
-    const { batteryPresent, capacity, charge, ledCount, rumble, effectSlots, writeEnabled,playerLedMask,lightbar } = result;
+    const { batteryPresent, capacity, charge, ledCount, rumble, effectSlots, writeEnabled,playerLedMask,lightbar,dualsenseLeds } = result;
     if(playerLedMask!==undefined&&(input.vendor!==0x054c||input.product!==0x0268))throw Error("Invalid player LED mapping");
     if(lightbar!==undefined&&(input.vendor!==0x054c||(input.product!==0x05c4&&input.product!==0x09cc)))throw Error("Invalid lightbar mapping");
-    return { batteryPresent, capacity, charge, ledCount, rumble, effectSlots, writeEnabled,...(playerLedMask===undefined?{}:{playerLedMask}),...(lightbar===undefined?{}:{lightbar}) };
+    if(dualsenseLeds!==undefined&&(input.vendor!==0x054c||(input.product!==0x0ce6&&input.product!==0x0df2)))throw Error("Invalid DualSense LED mapping");
+    return { batteryPresent, capacity, charge, ledCount, rumble, effectSlots, writeEnabled,...(playerLedMask===undefined?{}:{playerLedMask}),...(lightbar===undefined?{}:{lightbar}),...(dualsenseLeds===undefined?{}:{dualsenseLeds}) };
   }
 
   async inspectDs3(input: NativeInput): Promise<Ds3Inspection> {

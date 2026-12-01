@@ -70,6 +70,14 @@
       <p>{$t("Driver-reported lightbar (not physical verification)")}</p>
       <p>RGB: {caps.lightbar.red}, {caps.lightbar.green}, {caps.lightbar.blue} · {$t(caps.lightbar.enabled?"On":"Off")}</p>
     {/if}
+    {#if caps.dualsenseLeds?.lightbar}
+      <p>{$t("DualSense driver-reported RGB intensities")}</p>
+      <p>RGB: {caps.dualsenseLeds.lightbar.red}, {caps.dualsenseLeds.lightbar.green}, {caps.dualsenseLeds.lightbar.blue} · {$t("Global brightness")}: {caps.dualsenseLeds.lightbar.brightness}/255</p>
+    {/if}
+    {#if caps.dualsenseLeds?.playerMask!==undefined}
+      <p>{$t("DualSense white LED pattern (not player assignment)")}</p>
+      <p>{#each [1,2,3,4,5] as led}<span>LED {led}: {(caps.dualsenseLeds.playerMask & (1<<(led-1)))!==0?$t("On"):$t("Off")} · </span>{/each}</p>
+    {/if}
     <h2>{$t("Force feedback")}</h2>
     <p>{$t(caps.rumble === "advertised" ? "Rumble advertised by selected input interface" : caps.rumble === "not-reported" ? "Rumble not reported by selected input interface" : "Rumble capability unavailable")}</p>
     <p>{$t("Effect slots")}: {caps.effectSlots === null ? $t("unknown") : caps.effectSlots}</p>

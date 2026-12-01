@@ -391,3 +391,26 @@ test("persistent capture negotiates compact snapshots and rejects malformed tupl
   expect(await request("capture/stop",{session})).toEqual({returnValue:true});
   expect(calls.slice(1,-1).every(a=>a[0]==="--capture-read-compact"&&a[1]===session)).toBe(true);
 });
+
+test("DualSense LED metadata separates RGB intensity, brightness and five white LEDs",async()=>{
+  const input={event:"event7",bus:5,vendor:0x054c,product:0x0ce6,version:1,name:"Controller",unique:"",physical:"",sysfs:"/devices/fixture/input/input7"};
+  const lightbar={red:16,green:32,blue:128,brightness:192};
+  const dualsenseLeds={lightbar,playerMask:4};
+  const base={returnValue:true,batteryPresent:true,capacity:80,charge:"discharging",ledCount:6,rumble:"advertised",effectSlots:16,writeEnabled:false};
+  let reply:Record<string,unknown>={...base,dualsenseLeds,privatePath:"/sys/private"};
+  const {request}=setup(()=>{},(_args,done)=>done(null,JSON.stringify(reply)));
+  expect(await request("input/capabilities",input)).toEqual({...base,dualsenseLeds});
+  expect(await request("input/capabilities",{...input,product:0x0df2})).toEqual({...base,dualsenseLeds});
+  expect(await request("input/capabilities",{...input,product:0x05c4})).toMatchObject({errorCode:4});
+  expect(await request("input/capabilities",{...input,vendor:0x045e})).toMatchObject({errorCode:4});
+  for(const leds of [null,{},[],{playerMask:32},{playerMask:-1},{playerMask:1.5},{playerMask:4,path:"/sys/private"},{lightbar:{...lightbar,brightness:256}},{lightbar:{...lightbar,enabled:true}},{lightbar:{red:1,green:2,blue:3}}]){
+    reply={...base,dualsenseLeds:leds};
+    expect(await request("input/capabilities",input)).toMatchObject({errorCode:4});
+  }
+  reply={...base,dualsenseLeds,ledCount:5};expect(await request("input/capabilities",input)).toMatchObject({errorCode:4});
+  reply={...base,dualsenseLeds,playerLedMask:2};expect(await request("input/capabilities",input)).toMatchObject({errorCode:4});
+  for(const leds of [{lightbar},{playerMask:0}]){
+    reply={...base,dualsenseLeds:leds,ledCount:"lightbar" in leds?1:5};
+    expect(await request("input/capabilities",input)).toEqual(reply);
+  }
+});
