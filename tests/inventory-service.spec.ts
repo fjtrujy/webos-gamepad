@@ -132,6 +132,15 @@ test("snapshot reports native disconnect instead of a successful neutral state",
   });
 });
 
+test("missing kernel input paths are distinct from a disconnected controller", async () => {
+  const payload = {event:"event7",bus:3,vendor:0x054c,product:0x0268,version:273,
+    name:"Controller",unique:"",physical:"usb-fixture",sysfs:"/devices/fixture/input/input7"};
+  const failure={returnValue:false,errorCode:13,errorText:"Native input paths unavailable in service environment; check read-only broker status"};
+  const {request}=setup(()=>{},(_args,done)=>done(null,JSON.stringify(failure)));
+  expect(await request("input/snapshot",payload)).toEqual(failure);
+  expect(await request("input/observe",payload)).toEqual(failure);
+});
+
 test("DS3 inspection accepts only the manager's selected USB DS3 and never enables writes", async () => {
   const payload = { event: "event7", bus: 3, vendor: 0x054c, product: 0x0268, version: 1,
     name: "USB controller", unique: "", physical: "", sysfs: "/devices/fixture/input/input7" };

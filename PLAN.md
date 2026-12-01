@@ -1508,3 +1508,9 @@ Record progress here after each milestone, including failures and their causes, 
   traffic remains unknown. Compare exact LG vendor USB initialization and
   upstream F5/conditional output/first-input handling before proposing
   another hardware operation. No automatic repeat of F2.
+
+- Real manager Test input returned error 12 after F2. Same host instance
+  and native snapshot still valid (all axes zero); jail lacks /dev/input
+  and /sys while exposing procfs inventory. Distinguish missing input paths
+  from actual removal with explicit error 13 for snapshot/observe. This
+  improves diagnostics, not USB initialization or broker availability.

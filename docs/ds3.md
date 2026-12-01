@@ -234,3 +234,15 @@ initial output deferral until first USB input in newer versions. Reference:
 https://kernel.googlesource.com/pub/scm/linux/kernel/git/torvalds/linux.git/+/bbf992775faa66d6c94097c2be9a0d254681a419/drivers/hid/hid-sony.c
 This is not the verified LG vendor source. Do not replay the output step,
 change pairing or assume clone-specific behavior applies to the original.
+
+Real manager acceptance after F2: the user opened Test input and received
+`[12] Controller changed or disconnected`. Read-only host inspection found
+that the same USB .000F instance still existed, with event6 and the original
+sysfs path. The installed host helper returned all 16 buttons released and
+all 27 axes zero. The actual retail service jail exposes procfs inventory
+but neither /dev/input nor /sys. Thus the UI error is explained by missing
+local input paths, independently of the USB reporting problem. Snapshot and
+observation dispatch now report an explicit environment error (13) if the
+selected inventory row exists but the fixed input directories are absent.
+Identity checks and broker authorization are unchanged. No mounts,
+permissions, driver changes or additional feature queries were performed.
