@@ -75,3 +75,12 @@ authorization and transport are unchanged. Targeted mock browser tests
 cover both diagnostic messages and the existing confirmed recovery flow;
 Svelte check has zero errors and warnings. This UI improvement is not a
 physical recovery and has not been installed on the TV.
+
+Offline comparison with the successful RetroArch session confirmed that the
+pilot writes the same Bluetooth-only generic HID ID, checks that the pinned
+instance is bound to hid-generic, and sends the same five F4 bytes to the
+physical controller address through Bluetooth2. It issues one activation.
+If input capture fails after activation, the verifier now rechecks the
+controller and reports input unverified when its identity and binding still
+match. A replacement during capture still invalidates verification. These
+offline checks add no physical acceptance result.

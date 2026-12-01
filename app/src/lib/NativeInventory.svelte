@@ -22,7 +22,7 @@
     prepared:"Recovery prepared. Confirm within 30 seconds.",cancelled:"Recovery cancelled. Changes already made are not undone.",
     changed:"Controller or recovery session changed. No retry.","attempt-denied":"Recovery attempt unavailable or already consumed this boot.",
     "bind-uncertain":"Driver binding uncertain. No retry.","activation-uncertain":"Controller activation uncertain. No retry.",
-    "await-input":"Activation completed. Verify a fresh physical button press.","input-unverified":"No fresh button press verified before expiry.",ready:"Recovery verified by physical button input."
+    "await-input":"Activation completed. Verify a fresh physical button press.","input-unverified":"A fresh controller button press could not be verified.",ready:"Recovery verified by physical button input."
   } as const;
   const driverLabels={unbound:"Driver not bound",generic:"Generic HID driver",sony:"Sony HID driver",other:"Other HID driver"} as const;
 

@@ -37,7 +37,7 @@ const spanish={
   "Driver binding uncertain. No retry.":"Asociación del driver incierta. Sin reintento.",
   "Controller activation uncertain. No retry.":"Activación del mando incierta. Sin reintento.",
   "Activation completed. Verify a fresh physical button press.":"Activación completada. Verifica una nueva pulsación física.",
-  "No fresh button press verified before expiry.":"No se verificó una nueva pulsación antes de caducar.",
+  "A fresh controller button press could not be verified.":"No se pudo verificar una nueva pulsación del mando.",
   "Recovery verified by physical button input.":"Recuperación verificada mediante pulsación física.",
   "Recovery result unavailable. Do not retry automatically.":"Resultado de recuperación no disponible. No reintentar automáticamente.",
   "Native broker ready (DS3 recovery only).":"Servicio nativo disponible (solo recuperación DS3).",

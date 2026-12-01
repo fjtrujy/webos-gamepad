@@ -223,18 +223,18 @@ int main(void)
     CHECK(gp_ds3_bt_confirm(&r,&io,true,true)==GP_DS3_BT_ACTIVATION_UNCERTAIN);
     CHECK(r.bind_attempted&&r.activation_attempted&&f.activations==1);
     CHECK(gp_ds3_bt_confirm(&r,&io,true,true)==GP_DS3_BT_ACTIVATION_UNCERTAIN&&f.activations==1);
-    for(unsigned i=0;i<6;i++){
+    for(unsigned i=0;i<7;i++){
         prepared(&f,&r,&io);
         CHECK(gp_ds3_bt_confirm(&r,&io,true,true)==GP_DS3_BT_AWAIT_INPUT);
         CHECK(f.binds==1&&f.activations==1&&!f.verifications);
         CHECK(gp_ds3_bt_verify(&r,&io)==GP_DS3_BT_AWAIT_INPUT);
         f.pressed=true;
-        if(i==1)f.verify_error=true;
-        if(i==2)f.replace_on_verify=true;
+        if(i==1||i==6)f.verify_error=true;
+        if(i==2||i==6)f.replace_on_verify=true;
         if(i==3)f.expire_on_verify=true;
         if(i==4)f.active=false;
         if(i==5)f.now+=GP_DS3_BT_CONSENT_MS+1;
-        CHECK(gp_ds3_bt_verify(&r,&io)==(i==0?GP_DS3_BT_READY:i<3?GP_DS3_BT_CHANGED:i==4?GP_DS3_BT_CANCELLED:GP_DS3_BT_INPUT_UNVERIFIED));
+        CHECK(gp_ds3_bt_verify(&r,&io)==(i==0?GP_DS3_BT_READY:(i==2||i==6)?GP_DS3_BT_CHANGED:i==4?GP_DS3_BT_CANCELLED:GP_DS3_BT_INPUT_UNVERIFIED));
         CHECK(gp_ds3_bt_confirm(&r,&io,true,true)==r.stage&&f.binds==1&&f.activations==1);
         CHECK(gp_ds3_bt_prepare(&r,&io,&selected)==r.stage);
     }

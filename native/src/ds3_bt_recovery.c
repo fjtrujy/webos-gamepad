@@ -224,15 +224,17 @@ gp_ds3_bt_stage gp_ds3_bt_confirm(gp_ds3_bt_recovery *r,const gp_ds3_bt_io *io,b
 
 gp_ds3_bt_stage gp_ds3_bt_verify(gp_ds3_bt_recovery *r,const gp_ds3_bt_io *io)
 {
-    bool pressed=false;
+    bool pressed=false, captured;
     if(!r)return GP_DS3_BT_CHANGED;
     if(r->stage!=GP_DS3_BT_AWAIT_INPUT)return r->stage;
     if(!io_valid(io))return stage(r,GP_DS3_BT_CHANGED);
     if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
     if(!within(r->activated_ms,io->clock_ms(io->context)))return stage(r,GP_DS3_BT_INPUT_UNVERIFIED);
-    if(!current(r,io,GP_DS3_BT_GENERIC)||!io->verify_press(io->context,&r->selected,&pressed)||
-       !current(r,io,GP_DS3_BT_GENERIC))return stage(r,GP_DS3_BT_CHANGED);
+    if(!current(r,io,GP_DS3_BT_GENERIC))return stage(r,GP_DS3_BT_CHANGED);
+    captured=io->verify_press(io->context,&r->selected,&pressed);
     if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
-    if(!within(r->activated_ms,io->clock_ms(io->context)))return stage(r,GP_DS3_BT_INPUT_UNVERIFIED);
+    if(!current(r,io,GP_DS3_BT_GENERIC))return stage(r,GP_DS3_BT_CHANGED);
+    if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
+    if(!captured||!within(r->activated_ms,io->clock_ms(io->context)))return stage(r,GP_DS3_BT_INPUT_UNVERIFIED);
     return pressed?stage(r,GP_DS3_BT_READY):r->stage;
 }
