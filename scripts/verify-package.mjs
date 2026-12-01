@@ -27,8 +27,9 @@ const service = JSON.parse(extract(serviceDir + "services.json"));
 const servicePackage = JSON.parse(extract(serviceDir + "package.json"));
 check(app.id === appId && service.id === serviceId && servicePackage.name === serviceId,
   "Package namespace mismatch");
-const commands=["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "ds3/recovery-status", "feedback/pilot-simulation", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/motion", "input/observe", "input/snapshot", "input/touch", "xinput/initialize", "xinput/inspect"];
+const commands=["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "ds3/recoveryStatus", "feedback/pilotSimulation", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/motion", "input/observe", "input/snapshot", "input/touch", "xinput/initialize", "xinput/inspect"];
 check(JSON.stringify(service.services[0].commands.map(command=>command.name).sort())===JSON.stringify(commands),"Unexpected LS2 command manifest");
+check(commands.every(name=>/^(?:[A-Za-z0-9_]+\/)*[A-Za-z0-9_]+$/.test(name)),"LS2 method name incompatible with retail webOS 4");
 check(!files.some(name => name.includes("com.superd22.bluetoothhid")), "Package would overwrite upstream");
 const html = extract(appDir + "index.html").toString();
 check(html.includes("vite-legacy-entry") && !/<script[^>]+type=["']module/.test(html),
@@ -185,8 +186,8 @@ esac
           assert.equal((await request("input/touch",motion)).errorCode,3);responses++;
           assert.equal((await request("input/motion",{...motion,child:"event10"})).errorCode,1);responses++;
           assert.deepEqual(await request("broker/status",{}),{returnValue:true,mode:"passive",protocolVersion:2,remainingMs:30000});responses++;
-          assert.deepEqual(await request("ds3/recovery-status",{}),{returnValue:true,writeEnabled:false,candidates:[{instance:"0005:054C:0268.0002",address:"02:11:22:33:44:55",driver:"unbound"}]});responses++;
-          assert.equal((await request("ds3/recovery-status",{path:"/sys"})).errorCode,1);responses++;
+          assert.deepEqual(await request("ds3/recoveryStatus",{}),{returnValue:true,writeEnabled:false,candidates:[{instance:"0005:054C:0268.0002",address:"02:11:22:33:44:55",driver:"unbound"}]});responses++;
+          assert.equal((await request("ds3/recoveryStatus",{path:"/sys"})).errorCode,1);responses++;
           assert.deepEqual(await request("input/capture",{players:[{slot:1,input:selected}]}),{returnValue:true,players:[{slot:1,status:"ready",frames:4,changedFrames:2,buttonTransitions:2,lost:0,saturated:false,state:{returnValue:true,buttons:[{code:304,pressed:false}],axes:[]}}]});responses++;
           const started=await request("capture/start",{players:[{slot:1,input:selected}]});
           assert.deepEqual(started,{returnValue:true,session:"0123456789abcdef0123456789abcdef"});responses++;
@@ -198,14 +199,14 @@ esac
           assert.equal((await request("feedback/simulation",{action:"pulse",session:lab.session,slot:1,strong:50,weak:25,duration:500,confirmed:false})).errorCode,1);responses++;
           assert.deepEqual(await request("feedback/simulation",{action:"stop",session:lab.session}),{returnValue:true,simulation:true});responses++;
           assert.equal((await request("feedback/simulation",{action:"read",session:lab.session})).errorCode,1);responses++;
-          const prepared=await request("feedback/pilot-simulation",{action:"prepare",feature:"led",player:2});
+          const prepared=await request("feedback/pilotSimulation",{action:"prepare",feature:"led",player:2});
           assert.equal(prepared.phase,"prepared");responses++;
-          assert.equal((await request("feedback/pilot-simulation",{action:"arm",token:prepared.challenge,confirmed:false})).errorCode,1);responses++;
-          const armed=await request("feedback/pilot-simulation",{action:"arm",token:prepared.challenge,confirmed:true});
+          assert.equal((await request("feedback/pilotSimulation",{action:"arm",token:prepared.challenge,confirmed:false})).errorCode,1);responses++;
+          const armed=await request("feedback/pilotSimulation",{action:"arm",token:prepared.challenge,confirmed:true});
           assert.equal(armed.phase,"armed");responses++;
-          assert.equal((await request("feedback/pilot-simulation",{action:"fire",token:armed.session,confirmed:true})).ledMask,2);responses++;
-          assert.equal((await request("feedback/pilot-simulation",{action:"fire",token:armed.session,confirmed:true})).errorCode,1);responses++;
-          const closed=await request("feedback/pilot-simulation",{action:"cancel",token:armed.session});
+          assert.equal((await request("feedback/pilotSimulation",{action:"fire",token:armed.session,confirmed:true})).ledMask,2);responses++;
+          assert.equal((await request("feedback/pilotSimulation",{action:"fire",token:armed.session,confirmed:true})).errorCode,1);responses++;
+          const closed=await request("feedback/pilotSimulation",{action:"cancel",token:armed.session});
           assert.equal(closed.cleanup,0);assert.equal(closed.ledMask,1);assert.equal(closed.physicalVerified,false);responses++;
           console.log("Extracted service verified broker success, missing-listener fallback and fail-closed errors");
         })().catch(error=>{console.error(error);process.exitCode=1;});

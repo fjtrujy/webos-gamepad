@@ -176,7 +176,7 @@ export class BluetoothGamepadManager implements GamepadManager {
   constructor(private readonly luna: LunaTransport, private readonly nativeLuna = luna) {}
 
   async pilotSimulation(request:PilotRequest):Promise<PilotResponse>{
-    return parsePilotResponse(checked(await this.nativeLuna.request<LunaResult>("feedback/pilot-simulation",{...request})),request);
+    return parsePilotResponse(checked(await this.nativeLuna.request<LunaResult>("feedback/pilotSimulation",{...request})),request);
   }
 
   async feedbackLab(request:FeedbackLabRequest):Promise<FeedbackLabResponse>{
@@ -197,7 +197,7 @@ export class BluetoothGamepadManager implements GamepadManager {
     return parseBrokerStatus(result);
   }
   async ds3RecoveryStatus():Promise<Ds3RecoveryStatus>{
-    const result=parseDs3RecoveryStatus(checked(await this.nativeLuna.request<LunaResult>("ds3/recovery-status")));
+    const result=parseDs3RecoveryStatus(checked(await this.nativeLuna.request<LunaResult>("ds3/recoveryStatus")));
     if(!result)throw Error("Invalid DS3 recovery status");
     return result;
   }

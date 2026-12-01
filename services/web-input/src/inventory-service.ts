@@ -138,7 +138,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
   let feedbackToken:string|undefined;
   let pilot:{token:string;phase:string}|undefined;
   service.register("health", message => {
-    message.respond({ returnValue: true, apiVersion: 14, readOnly: false, xinputInitialization: true });
+    message.respond({ returnValue: true, apiVersion: 15, readOnly: false, xinputInitialization: true });
   });
 
   service.register("broker/status", message=>{
@@ -150,7 +150,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
     invoke(message,done=>sample(["--status"],done),"broker-status");
   });
 
-  service.register("ds3/recovery-status", message=>{
+  service.register("ds3/recoveryStatus", message=>{
     if(message.sender!==APP_ID){message.respond({returnValue:false,errorCode:6,errorText:"DS3 diagnostic caller not authorized"});return;}
     const payload=message.payload||{};
     if(message.isSubscription||typeof payload!=="object"||Array.isArray(payload)||Object.keys(payload).some(key=>key!=="subscribe"||payload[key]!==false)){
@@ -343,7 +343,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
     invoke(message, run, "inventory");
   });
 
-  service.register("feedback/pilot-simulation",message=>{
+  service.register("feedback/pilotSimulation",message=>{
     if(message.sender!==APP_ID){message.respond({returnValue:false,errorCode:6,errorText:"Synthetic pilot caller not authorized"});return;}
     const p=message.payload;
     const invalid=()=>message.respond({returnValue:false,errorCode:1,errorText:"Invalid synthetic pilot request"});

@@ -15,8 +15,9 @@ function setup(run: Parameters<typeof registerInventoryService>[1],
 
 test("service exposes only inventory and explicitly gated XInput recovery", async () => {
   const { handlers, request } = setup(done => done(null, '{"returnValue":true,"devices":[]}'));
-  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "ds3/recovery-status", "feedback/pilot-simulation", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/motion", "input/observe", "input/snapshot", "input/touch", "xinput/initialize", "xinput/inspect"]);
-  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 14, readOnly: false, xinputInitialization: true });
+  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "ds3/recoveryStatus", "feedback/pilotSimulation", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/motion", "input/observe", "input/snapshot", "input/touch", "xinput/initialize", "xinput/inspect"]);
+  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 15, readOnly: false, xinputInitialization: true });
+  expect(Object.keys(handlers).every(name=>/^(?:[A-Za-z0-9_]+\/)*[A-Za-z0-9_]+$/.test(name))).toBe(true);
   expect(await request("input/list", { subscribe: false })).toEqual({ returnValue: true, devices: [] });
 });
 
@@ -25,21 +26,21 @@ test("Bluetooth DS3 binding status is manager-only, passive and normalized",asyn
   let output:unknown={returnValue:true,writeEnabled:false,candidates:[{...candidate,path:"/private",inode:42}]};
   const calls:string[][]=[];
   const {request}=setup(done=>done(null,'{"returnValue":true,"devices":[]}'),(args,done)=>{calls.push(args);done(null,JSON.stringify(output));});
-  expect(await request("ds3/recovery-status",{},false,"other.app")).toMatchObject({errorCode:6});
-  expect(await request("ds3/recovery-status",{address:candidate.address})).toMatchObject({errorCode:1});
-  expect(await request("ds3/recovery-status",{},true)).toMatchObject({errorCode:1});
+  expect(await request("ds3/recoveryStatus",{},false,"other.app")).toMatchObject({errorCode:6});
+  expect(await request("ds3/recoveryStatus",{address:candidate.address})).toMatchObject({errorCode:1});
+  expect(await request("ds3/recoveryStatus",{},true)).toMatchObject({errorCode:1});
   expect(calls).toHaveLength(0);
-  expect(await request("ds3/recovery-status",{subscribe:false})).toEqual({returnValue:true,writeEnabled:false,candidates:[candidate]});
+  expect(await request("ds3/recoveryStatus",{subscribe:false})).toEqual({returnValue:true,writeEnabled:false,candidates:[candidate]});
   expect(calls).toEqual([["--ds3-bt-scan"]]);
   for(const rows of [[candidate,candidate], [{...candidate,instance:"0003:054C:0268.0002"}],
     [{...candidate,address:"00:00:00:00:00:00"}], [{...candidate,driver:"ready"}], Array(9).fill(candidate)]){
     output={returnValue:true,writeEnabled:false,candidates:rows};
-    expect(await request("ds3/recovery-status")).toMatchObject({errorCode:4});
+    expect(await request("ds3/recoveryStatus")).toMatchObject({errorCode:4});
   }
   output={returnValue:true,writeEnabled:true,candidates:[candidate]};
-  expect(await request("ds3/recovery-status")).toMatchObject({errorCode:4});
+  expect(await request("ds3/recoveryStatus")).toMatchObject({errorCode:4});
   output={returnValue:true,writeEnabled:false,candidates:[candidate,{...candidate,instance:"0005:054C:0268.0003"}]};
-  expect(await request("ds3/recovery-status")).toEqual(output);
+  expect(await request("ds3/recoveryStatus")).toEqual(output);
 });
 
 test("rejects caller-supplied paths, arguments and subscriptions", async () => {
@@ -393,8 +394,8 @@ test("one-shot synthetic pilot binds tokens, phases and explicit consent",async(
   let reply:Record<string,unknown>={...base,phase:"prepared",challenge};
   const calls:string[][]=[];
   const {request}=setup(()=>{},(args,done)=>{calls.push(args);done(null,JSON.stringify(reply));});
-  const run=(p:Record<string,unknown>)=>request("feedback/pilot-simulation",p);
-  expect(await request("feedback/pilot-simulation",{action:"prepare",feature:"rumble",player:0},false,"other.app")).toMatchObject({errorCode:6});
+  const run=(p:Record<string,unknown>)=>request("feedback/pilotSimulation",p);
+  expect(await request("feedback/pilotSimulation",{action:"prepare",feature:"rumble",player:0},false,"other.app")).toMatchObject({errorCode:6});
   expect(await run({action:"prepare",feature:"rumble",player:0,path:"/dev/input/event6"})).toMatchObject({errorCode:1});
   expect(await run({action:"prepare",feature:"led",player:0})).toMatchObject({errorCode:1});
   expect(await run({action:"fire",token:session,confirmed:true})).toMatchObject({errorCode:1});

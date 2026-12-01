@@ -111,7 +111,7 @@ the actual TV remain unmeasured.
 ## Implemented offline rehearsal (API v12)
 
 The previous logical operations now have a separate, simulation-only
-transport: `feedback/pilot-simulation` (prepare, arm, fire, status,
+transport: `feedback/pilotSimulation` (prepare, arm, fire, status,
 cancel). This method accepts only a fixed synthetic controller and
 one action, not the physical inventory identity. Its broker commands
 are `--feedback-pilot-*` and can run only in the explicitly selected

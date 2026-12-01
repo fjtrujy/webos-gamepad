@@ -316,7 +316,7 @@ direction when no loss or relevant saturation prevents that check.
 
 ### Passive Bluetooth DS3 binding diagnosis (API 14)
 
-The manager-only `ds3/recovery-status` endpoint sends one fixed, argument-free
+The manager-only `ds3/recoveryStatus` endpoint sends one fixed, argument-free
 `--ds3-bt-scan` request through the authenticated broker. The broker scans the
 retail MTK UHID subtree even when no evdev joystick exists. It returns up to
 eight validated instances, physical addresses and driver states (unbound,
@@ -363,3 +363,16 @@ operations through the actual jail's inode and UID/GID. It is not proof
 of the genuine LS2 service process, packaged client or new app UI on TV:
 the installed app/service still predates API 14. An explicitly authorized
 development IPK upgrade and application-originated request remain needed.
+
+### Retail LS2 method-name correction (API 15)
+
+The API 14 CI IPK installed successfully on the primary TV and both native
+binary hashes matched the archive. However, the actual webOS 4 Luna URI
+parser rejected `ds3/recovery-status` with LSUriParse error -22, before
+any request reached the service. The endpoint is renamed to
+`ds3/recoveryStatus`; the older synthetic-only `feedback/pilot-simulation`
+is likewise renamed to `feedback/pilotSimulation`. The app, manifest,
+service, mock and package checks use the same names. The API version is
+15 to distinguish the corrected transport from the installed API 14.
+All manifest method names are checked against the conservative alphanumeric
+and underscore grammar. No broker wire command or privilege policy changes.

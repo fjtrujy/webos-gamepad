@@ -1436,3 +1436,12 @@ Record progress here after each milestone, including failures and their causes, 
   verify the new endpoint from the genuine LS2 app/service process.
   Keep the working Bluetooth DS3 and Magic Remote intact. The private
   mutation adapter/attempt ledger and real recovery mode remain pending.
+
+### Retail LS2 installation follow-up (2026-12-01)
+
+- API 14 hosted CI artifact b57be02 installed in-place on the real TV;
+  verified both native executable hashes and health API14. Actual URI parser
+  rejects hyphenated method `ds3/recovery-status` before dispatch (-22).
+- API 15 corrects DS3 and synthetic feedback method names to camelCase;
+  package and contract checks enforce the retail-compatible grammar.
+  Genuine app-originated request remains the acceptance criterion.

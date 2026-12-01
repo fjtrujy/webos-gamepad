@@ -27,7 +27,7 @@
           "description": "Read reported USB DualShock 3 identity and stored host; no writes"
         },
         {
-          "name": "ds3/recovery-status",
+          "name": "ds3/recoveryStatus",
           "description": "Read retail Bluetooth DS3 HID binding status before native input registration; no writes"
         },
         {
@@ -67,7 +67,7 @@
           "description": "Operate synthetic feedback fixtures only in explicitly selected broker simulation mode"
         },
         {
-          "name": "feedback/pilot-simulation",
+          "name": "feedback/pilotSimulation",
           "description": "Rehearse one-shot feedback consent using synthetic fixtures only"
         },
         {

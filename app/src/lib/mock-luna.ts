@@ -134,7 +134,7 @@ export class MockLuna implements LunaTransport {
   }
 
   async request<T>(method: string, parameters: Record<string, unknown> = {}): Promise<T> {
-    if(method==="feedback/pilot-simulation"){
+    if(method==="feedback/pilotSimulation"){
       if(this.scenario!=="feedback-lab")return this.fail("Feedback simulation mode required",14);
       const now=Math.floor(performance.now());
       if(this.feedbackLab&&now>=this.feedbackLab.deadline)this.feedbackLab=undefined;
@@ -219,7 +219,7 @@ export class MockLuna implements LunaTransport {
       if(this.scenario==="empty")return {returnValue:true,mode:"absent"} as unknown as T;
       return {returnValue:true,mode:this.scenario==="feedback-lab"?"feedback-simulation":this.scenario==="usb"?"passive":"recovery",protocolVersion:2,remainingMs:120000} as unknown as T;
     }
-    if(method==="ds3/recovery-status"){
+    if(method==="ds3/recoveryStatus"){
       if(this.scenario==="native-error"||this.scenario==="empty")return this.fail("Native inventory unavailable",3);
       return {returnValue:true,writeEnabled:false,candidates:this.scenario==="ds3-unbound"?
         [{instance:"0005:054C:0268.0002",address:"02:00:00:00:00:07",driver:"unbound"}]:[]} as unknown as T;
