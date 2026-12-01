@@ -184,3 +184,12 @@ and selected inversion remain unchanged. Unstable samples, extreme
 resting positions or schema changes invalidate the proposal. This is a
 short sampled observation, not a drift guarantee or hardware calibration.
 The user confirms the preview and separately saves it if desired.
+
+Diagnostic report collection checks that each opening interface has a
+unique event/sysfs match, and checks all selected interfaces again against
+final inventory. `identity` is `matched`, `changed`, `ambiguous`, or
+`unavailable`; only matched selections retain sampled capability data.
+A match is inventory evidence, not a persistent hardware handle. Cached
+PlayStation firmware/hardware versions and LED-support flags are allowed;
+actual LED values, battery percentages, input values, names and unique
+addresses remain excluded.

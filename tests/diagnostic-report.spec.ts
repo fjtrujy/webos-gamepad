@@ -9,7 +9,7 @@ function fixture(){
   return {calls,io:{
     brokerStatus:async()=>({mode:"recovery" as const,protocolVersion:2 as const,remainingMs:120000}),
     listAdapters:async()=>[{address:"AA:BB:CC:DD:EE:FF",powered:true}],
-    listNativeInputs:async()=>Array.from({length:6},()=>({...input})),
+    listNativeInputs:async()=>Array.from({length:6},(_,i)=>({...input,event:`event${123+i}`,sysfs:`/devices/private/input/input${i+1}`})),
     sampleInput:async()=>{calls.push("sample");return {buttons:[{code:304,pressed:true}],
       axes:[{code:0,value:123456,minimum:0,maximum:255,flat:4}]};},
     readCapabilities:async()=>{calls.push("capabilities");return {batteryPresent:true,capacity:67,charge:"charging" as const,
@@ -37,4 +37,17 @@ test("diagnostic report omits raw errors and stops further reads after cancellat
     storage,()=>active,false);
   expect(cancelled).toBeUndefined();
   expect(f.calls.filter(c=>c==="capabilities")).toHaveLength(4);
+});
+test("diagnostics discard stale samples and skip ambiguous interfaces without leaking identity",async()=>{
+  const f=fixture();let reads=0;
+  const other={...input,event:"event124",sysfs:"/devices/private/input/input2"};
+  const report=await collectDiagnostics({...f.io,listNativeInputs:async()=>++reads===1?[input,other,{...other}]:[{...input,physical:"changed"},other]},storage,()=>true,false);
+  expect(f.calls).toEqual(["sample","capabilities"]);
+  expect(report?.inventory).toMatchObject({status:"ok",count:3,sampled:3,controllers:[
+    {identity:"changed",sample:{status:"unavailable"},capabilities:{status:"unavailable"}},
+    {identity:"ambiguous",sample:{status:"unavailable"},capabilities:{status:"unavailable"}},
+    {identity:"ambiguous",sample:{status:"unavailable"},capabilities:{status:"unavailable"}}]});
+  expect(JSON.stringify(report)).not.toContain("/devices/");
+  const unavailable=await collectDiagnostics({...f.io,listNativeInputs:async()=>{if(++reads>3)throw Error("PRIVATE");return [input];}},storage,()=>true,false);
+  expect(unavailable?.inventory).toMatchObject({controllers:[{identity:"unavailable",sample:{status:"unavailable"},capabilities:{status:"unavailable"}}]});
 });

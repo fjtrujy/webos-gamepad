@@ -1365,3 +1365,8 @@ Record progress here after each milestone, including failures and their causes, 
   reject unstable or endpoint-adjacent samples and full schema changes.
   Explicit preview confirmation, cancellation and separate persistence.
   132 contracts and focused browser test passed; no physical calibration.
+
+- [x] Diagnostic report revalidates exact selected interface against final
+  inventory, skips initial aliases/duplicates, discards changed/unavailable
+  observations, and includes only allowlisted LED support and cached
+  PlayStation version metadata. No names, addresses, paths or live values.

@@ -516,3 +516,20 @@ CI now runs this gate explicitly with experimental feedback OFF and
 includes the auxiliary example in both native and installed SDK checks.
 These results do not establish TV driver support, jail integration,
 calibrated sensor readings, or physical feedback compatibility.
+
+## 2026-12-01: subsequent offline integration and TV UI
+
+| Capability | Offline evidence | Physical acceptance |
+| --- | --- | --- |
+| Four-player input owner and auxiliary channels | Injected ownership, readiness/loss/disconnect and 240000 callback game-tick tests | Concurrent native game input and sensors pending |
+| Native mapping templates and anonymous profiles | Shared C/TS fixtures, complete capability schema and explicit selection | Confirm every physical control for each model |
+| Per-button capture diagnostics | Native saturation/short pulse/endurance tests, strict shared parser and browser fixtures | Real pulse timing, loss and throughput pending |
+| Game clock and readiness loop | All 1000 supported rates, rational deadlines, rollback/overflow/overrun tests | TV scheduler and load measurements pending |
+| Mapping and calibration UI | Guided button mapping, temporary four-player mappings, logical slot swap, rest sample preview | Real controller usability and remote navigation pending |
+| Battery overview and diagnostic report | Sequential reads, expiry, cancellation and inventory-change rejection | Actual metadata and standby behavior pending |
+
+50/50 macOS native and 58/58 Linux ARM64 ASan/UBSan tests passed.
+Hosted CI succeeded for 79a9e6a, and immutable aa2502f package/SDK/broker
+passed ARM ELF checks, extracted-service tests and SHA256 verification.
+Later changes are tested independently; no target execution, install,
+publication or hardware writes were performed.
