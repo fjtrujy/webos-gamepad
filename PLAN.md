@@ -1328,3 +1328,10 @@ Record progress here after each milestone, including failures and their causes, 
   or player reservation. C/TS shared fixture, bounded strict parsers,
   pinned opening validation in game-input owner and four-player CLI.
   EN/ES UI; no new persistent associations or hardware writes.
+
+- [x] Per-position temporary mappings in the four-player tester:
+  explicit suggestion/import, schema and selection match, isolated
+  preview only; loss, changed inventory and suspension invalidate the
+  override without silently falling back to stored assignments.
+  Contract and browser tests include addressless USB export/import,
+  slot isolation and visibility invalidation.

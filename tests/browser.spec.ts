@@ -508,6 +508,36 @@ test("four-player tester independently assigns and releases temporary positions"
   await expect(modal.getByRole("img",{name:"Logical controller preview"})).toHaveCount(3);
 });
 
+test("four-player temporary anonymous mappings are isolated and discarded on suspension",async({page})=>{
+  await page.goto("/?scenario=usb");
+  await page.getByRole("group",{name:"Native USB DualShock 3"}).getByRole("button",{name:"Test input"}).click();
+  const tester=page.getByRole("region",{name:"Controller input tester"});
+  const mapping=tester.getByRole("region",{name:"Button mapping preview"});
+  await tester.getByRole("button",{name:"Map buttons"}).click();
+  await mapping.getByRole("button",{name:"Map button 304",exact:true}).click();
+  await mapping.getByRole("button",{name:"Export session mapping"}).click();
+  const text=await mapping.getByRole("textbox",{name:"Session mapping",exact:true}).inputValue();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button",{name:"Four-player tester"}).click();
+  const modal=page.getByRole("region",{name:"Four-player input tester"});
+  const p1=modal.getByRole("region",{name:"Test player 1"});
+  await modal.getByRole("button",{name:/Use USB DualShock 3 · event7/}).click();
+  await expect(p1).toContainText("Input readable");
+  await modal.getByRole("button",{name:"Import session mapping for test"}).click();
+  await modal.getByRole("textbox",{name:"Session mapping to import"}).fill(text);
+  await modal.getByRole("button",{name:"Apply session mapping to test"}).click();
+  await expect(p1).toContainText("Temporary test mapping active");
+  await expect(modal.getByText("Temporary test mapping active",{exact:true})).toHaveCount(1);
+  await expect(p1.getByTestId("logical-button-South")).not.toHaveAttribute("data-state","unmapped");
+  await page.evaluate(()=>{Object.defineProperty(document,"hidden",{configurable:true,get:()=>true});document.dispatchEvent(new Event("visibilitychange"));});
+  await expect(p1).toContainText("Temporary mapping invalidated");
+  await page.evaluate(()=>{Object.defineProperty(document,"hidden",{configurable:true,get:()=>false});document.dispatchEvent(new Event("visibilitychange"));});
+  await expect(p1).toContainText("Input readable");
+  await expect(p1.getByTestId("logical-button-South")).toHaveAttribute("data-state","unmapped");
+  await modal.getByRole("button",{name:"Clear temporary test mapping"}).click();
+  await expect(p1.getByText(/Temporary mapping invalidated/)).toHaveCount(0);
+});
+
 test("reconnect policy is explicitly enabled, bounded and cancellable in simulation",async({page})=>{
   await page.goto("/?scenario=four");
   await page.getByRole("button",{name:"Simulate reconnect policy"}).click();

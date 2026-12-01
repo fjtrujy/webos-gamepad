@@ -2,9 +2,37 @@ import { canonicalAddress, reconcileControllers, sameInput, type Controller } fr
 import { profileAddress, type Profiles } from "./profiles";
 import type { NativeInput,CaptureReading,CaptureSelection } from "./management";
 import type { InputSnapshot } from "./input-state";
+import {buttonSignature,type Binding} from "./button-mapping";
+import {axisCapabilitySignature} from "./axis-profiles";
+import type {AxisBinding} from "./controller-profile";
+import {exportSessionProfile,importSessionProfile} from "./profile-import";
+import {suggestedMapping} from "./mapping-template";
 
 export interface TestPosition { slot: number; input?: NativeInput; name?: string; }
 export interface TestReading { slot: number; state?: InputSnapshot; error?: string; capture?:CaptureReading; }
+export interface TestMapping {slot:number;input:NativeInput;buttons:Binding[];axes:AxisBinding[];schema:string;source:"imported"|"suggested";}
+
+function schema(state:InputSnapshot):string {
+  const buttons=buttonSignature(state);
+  if(!buttons)throw Error("Invalid control capabilities");
+  return buttons+"/"+axisCapabilitySignature(state);
+}
+
+export function testMapping(position:TestPosition,reading:TestReading,text?:string):TestMapping {
+  if(!position.input||!reading.state||position.slot!==reading.slot||reading.error)throw Error("Awaiting fresh input");
+  const input=position.input,state=reading.state;
+  const map=text===undefined?suggestedMapping(input,state):importSessionProfile(text,input,state);
+  if(!map)throw Error("No supported mapping suggestion for this interface");
+  const axes=map.axes||[];
+  // Validate both suggestions and imports under the same schema rules.
+  exportSessionProfile(input,state,map.buttons,axes);
+  return {slot:position.slot,input:{...input},buttons:map.buttons,axes,schema:schema(state),source:text===undefined?"suggested":"imported"};
+}
+
+export function testMappingMatches(mapping:TestMapping,position:TestPosition,reading:TestReading):boolean {
+  if(!position.input||!reading.state||reading.error||position.slot!==mapping.slot||reading.slot!==mapping.slot||!sameInput(mapping.input,position.input))return false;
+  try{return schema(reading.state)===mapping.schema;}catch(_){return false;}
+}
 
 export {sameInput};
 

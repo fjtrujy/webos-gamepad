@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { axisProfileKey, loadAxisProfiles, saveAxisProfile, AXIS_PROFILE_KEY } from "../app/src/lib/axis-profiles";
 import {importNativeProfile,importSessionProfile,exportSessionProfile} from "../app/src/lib/profile-import";
 import {suggestedMapping} from "../app/src/lib/mapping-template";
-import { candidates, initialPositions, assignPosition, readPositions } from "../app/src/lib/multiplayer-test";
+import { candidates, initialPositions, assignPosition, readPositions,testMapping,testMappingMatches } from "../app/src/lib/multiplayer-test";
 import { assignNativeAxis, exportControllerProfile, logicalAxisValue, mappedControlButtons, hatConflict } from "../app/src/lib/controller-profile";
 import type { NativeInput } from "../app/src/lib/management";
 import type { InputSnapshot } from "../app/src/lib/input-state";
@@ -218,6 +218,23 @@ test("four-player sweep is serialized, rotates, rejects reused instances and ign
   expect(readings.find(r=>r.slot===3).error).toContain("changed");
   let active=true;
   await readPositions(positions,0,{listNativeInputs:async()=>inputs,sampleInput:async()=>{active=false;return snapshot;}},()=>active,()=>{throw new Error("late publication");});
+});
+
+test("temporary player mapping is exact-slot and complete-schema scoped",()=>{
+  const p={slot:1,input:{...input,unique:""}},state={...snapshot,axes:[{code:0,value:100,minimum:0,maximum:255,flat:4}]};
+  const text=exportSessionProfile(p.input,state,[{action:"South",code:304}],[]);
+  const map=testMapping(p,{slot:1,state},text);
+  expect(map.source).toBe("imported");
+  expect(testMappingMatches(map,p,{slot:1,state:{...state,buttons:[...state.buttons].reverse(),axes:[{...state.axes[0],value:250}]}})).toBe(true);
+  expect(testMappingMatches(map,{...p,slot:2},{slot:2,state})).toBe(false);
+  expect(testMappingMatches(map,{...p,input:{...p.input,event:"event9"}},{slot:1,state})).toBe(false);
+  expect(testMappingMatches(map,p,{slot:1,state:{...state,axes:[{...state.axes[0],flat:0}]}})).toBe(false);
+  expect(testMappingMatches(map,p,{slot:1,error:"Input unavailable"})).toBe(false);
+  expect(()=>testMapping(p,{slot:2,state},text)).toThrow();
+  expect(()=>testMapping(p,{slot:1,state,error:"Input unavailable"},text)).toThrow();
+  expect(()=>testMapping(p,{slot:1,state})).toThrow("No supported mapping suggestion");
+  const full={...state,buttons:[304,305,307,308].map(code=>({code,pressed:false}))};
+  expect(testMapping(p,{slot:1,state:full}).source).toBe("suggested");
 });
 
 

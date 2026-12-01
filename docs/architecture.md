@@ -103,6 +103,12 @@ The four-player tester loads unambiguous saved reservations and permits
 temporary explicit assignments. Its rotating sequential sweep matches
 fresh native inventory before sampling each selected instance. Raw
 values remain visible even without mappings; hidden state is cleared.
+Each temporary test position can explicitly apply a capability-gated
+suggestion or import an anonymous WGP-SESSION-1 mapping. Overrides are
+local to that position and modal, checked against the exact selection
+and complete schema, and invalidated by loss, changed inventory,
+read failure or visibility suspension. An invalidated override does not
+silently fall back to a stored mapping until explicitly cleared.
 
 ## Native service and package
 
