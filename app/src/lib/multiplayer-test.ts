@@ -1,4 +1,4 @@
-import { canonicalAddress, reconcileControllers, sameInput, type Controller } from "./controller-identity";
+import { controllerAddress, reconcileControllers, sameInput, type Controller } from "./controller-identity";
 import { profileAddress, type Profiles } from "./profiles";
 import type { NativeInput,CaptureReading,CaptureSelection } from "./management";
 import type { InputSnapshot } from "./input-state";
@@ -18,8 +18,15 @@ function schema(state:InputSnapshot):string {
   return buttons+"/"+axisCapabilitySignature(state);
 }
 
+/* A capture can already have resynchronized to ready while its cumulative
+ * loss count is nonzero. A valid final snapshot is not a continuous input
+ * history. Require a clean capture before accepting temporary mappings. */
+function cleanReading(reading:TestReading):boolean {
+  return !reading.error&&(!reading.capture||(reading.capture.status==="ready"&&reading.capture.lost===0&&!reading.capture.saturated));
+}
+
 export function testMapping(position:TestPosition,reading:TestReading,text?:string):TestMapping {
-  if(!position.input||!reading.state||position.slot!==reading.slot||reading.error)throw Error("Awaiting fresh input");
+  if(!position.input||!reading.state||position.slot!==reading.slot||!cleanReading(reading))throw Error("Awaiting fresh input");
   const input=position.input,state=reading.state;
   const map=text===undefined?suggestedMapping(input,state):importSessionProfile(text,input,state);
   if(!map)throw Error("No supported mapping suggestion for this interface");
@@ -30,7 +37,7 @@ export function testMapping(position:TestPosition,reading:TestReading,text?:stri
 }
 
 export function testMappingMatches(mapping:TestMapping,position:TestPosition,reading:TestReading):boolean {
-  if(!position.input||!reading.state||reading.error||position.slot!==mapping.slot||reading.slot!==mapping.slot||!sameInput(mapping.input,position.input))return false;
+  if(!position.input||!reading.state||!cleanReading(reading)||position.slot!==mapping.slot||reading.slot!==mapping.slot||!sameInput(mapping.input,position.input))return false;
   try{return schema(reading.state)===mapping.schema;}catch(_){return false;}
 }
 
@@ -59,7 +66,7 @@ export function assignPosition(positions: TestPosition[], slot: number, controll
   if (!positions.some(p => p.slot === slot)) throw new Error("Invalid test position");
   if (controller && (controller.native.length !== 1 || positions.some(p => p.slot !== slot &&
       p.input && (sameInput(p.input,controller.native[0]) || p.input.event === controller.native[0].event ||
-        (!!canonicalAddress(p.input.unique) && canonicalAddress(p.input.unique) === canonicalAddress(controller.native[0].unique))))))
+        (!!controllerAddress(p.input) && controllerAddress(p.input) === controllerAddress(controller.native[0]))))))
     throw new Error("Controller already assigned");
   return positions.map(p => p.slot === slot ? {slot,input:controller?.native[0],name:controller?.name} : p);
 }

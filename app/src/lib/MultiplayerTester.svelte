@@ -65,9 +65,11 @@
   }
   function changeMode(){
     if(persistent)return;
+    for(const m of temporary)invalidate(m.slot);
     simultaneous=!simultaneous;generation++;readings=[];error="";clearTimeout(timer);void sweep();
   }
   function changePersistent(){
+    for(const m of temporary)invalidate(m.slot);
     persistent=!persistent;streamFailed=false;generation++;readings=[];poll=initialCapturePoll();error="";clearTimeout(timer);void sweep();
   }
   async function stopSession(){

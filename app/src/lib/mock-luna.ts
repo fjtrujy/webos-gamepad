@@ -321,10 +321,11 @@ export class MockLuna implements LunaTransport {
         state.buttons=[304,305,307,308,310,311,312,313,314,315,316,317,318].map(code=>({code,pressed:false}));
         state.axes=[0,1,2,3,4,5,16,17].map(code=>({code,value:code<16?(code===2||code===5?0:128):code===16?-1:1,minimum:code<16?0:-1,maximum:code<16?255:1,flat:0}));
       }
-      if (this.scenario === "ds3-legacy-usb") {
+      if (this.scenario === "ds3-legacy-usb"||this.scenario === "ds3-recovery-pilot") {
+        const bluetooth=this.scenario==="ds3-recovery-pilot";
         state.buttons=Array.from({length:16},(_,i)=>({code:288+i,pressed:i===14&&phase===1}));
-        state.axes=[0,1,2,5,...Array.from({length:23},(_,i)=>40+i)].map(code=>({
-          code,minimum:0,maximum:code>=59?1023:255,flat:0,
+        state.axes=[0,1,2,5,...Array.from({length:bluetooth?24:23},(_,i)=>40+i)].map(code=>({
+          code,minimum:0,maximum:!bluetooth&&code>=59?1023:255,flat:bluetooth?15:0,
           value:code===2&&phase===1?255:code<6?128:0
         }));
       }

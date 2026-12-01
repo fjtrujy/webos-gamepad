@@ -1474,3 +1474,18 @@ Record progress here after each milestone, including failures and their causes, 
   the DS3-only pilot for the exact currently unbound instance. Confirm via
   real manager and independently verify button press and working RetroArch.
   Stop temporary broker afterward; no permanent driver policy or autostart.
+
+### MTK Bluetooth mapping and logical identity follow-up (2026-12-01)
+
+- Added provisional exact 16-button/28-axis Bluetooth template in C and TS,
+  distinct from USB; only explicit previews, no inferred pressure roles.
+- Correlate exact observed MTK physical/reversed unique address for logical
+  grouping and player reservations, preserving kernel identity. Reversed
+  address native mapping/calibration persistence remains intentionally
+  session-only pending a versioned profile migration.
+- Invalidate temporary multiplayer mappings on any capture loss, saturation
+  or mode change, including a ready snapshot after resynchronization.
+- The API 16 installation has been verified on the TV. Starting the separate
+  privileged recovery pilot was blocked by the remote execution safety check;
+  do not circumvent this restriction. No live recovery attempt was consumed.
+  Physical mapping, USB reliability and multi-pad acceptance remain pending.

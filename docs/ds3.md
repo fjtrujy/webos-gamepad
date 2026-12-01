@@ -169,3 +169,29 @@ manager reloads the actual inventory after proof. Cancelling stops the session,
 not changes already made. Real TV activation and genuine UI physical proof
 remain an explicitly authorized acceptance step; no persistent startup,
 permission changes, pairing writes or multi-controller recovery are enabled.
+
+## Provisional MTK Bluetooth mapping and logical identity
+
+The recorded recovered retail MTK input (Bluetooth 054c:0268 revision 0100,
+name `MTK HID`) has all 16 legacy button codes 288..303 and exactly 28 axes
+0,1,2,5,40..63 with range 0..255 and flat 15. Both the C SDK and TypeScript
+manager now offer a distinct explicit provisional mapping for this complete
+signature, reusing the legacy button vocabulary and four stick axes 0,1,2,5.
+This is a suggested preview, not verified per-button physical association;
+pressure, motion and analog trigger roles remain unmapped. Other signatures
+are rejected rather than silently treated as the USB layout.
+
+For the exact MTK UHID primary path and model, logical controller grouping
+uses the reported physical Bluetooth address only if the raw unique bytes
+match in display or reverse order. Raw kernel identity remains unchanged
+for input operations. Duplicate instances stay ambiguous. Logical player
+reservations can use the physical address; existing WGP-PAD and calibration
+keys still require the raw unique address. Reversed-address devices use
+explicit anonymous session mappings until a versioned identity/profile
+migration has been designed; no older saved profile is silently migrated.
+
+Temporary multiplayer mapping previews are discarded after capture loss
+(including already-resynchronized snapshots), counter saturation or a
+capture-mode change. A new clean capture is required before reapplying a
+preview. These changes are offline-validated; individual physical controls
+and actual UI on the retail TV remain acceptance work.

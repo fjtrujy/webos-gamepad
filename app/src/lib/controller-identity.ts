@@ -17,6 +17,18 @@ export function canonicalAddress(value: string): string | undefined {
   return address === "00:00:00:00:00:00" || address === "FF:FF:FF:FF:FF:FF" ? undefined : address;
 }
 
+/* Retail MTK UHID reports the Bluetooth physical address in display order
+ * and may reverse the raw HID unique bytes. Restrict this exception to the
+ * observed DS3 interface, and never rewrite the kernel identity fields.
+ * Address correlation is not authentication. */
+export function controllerAddress(input:NativeInput):string|undefined {
+  const unique=canonicalAddress(input.unique);
+  if(input.bus!==5||input.vendor!==0x054c||input.product!==0x0268||input.name!=="MTK HID")return unique;
+  const physical=canonicalAddress(input.physical);
+  if(input.version!==0x0100||!/^\/devices\/virtual\/misc\/uhid\/0005:054C:0268\.[0-9A-Fa-f]{4,8}\/input\/input[0-9]+$/.test(input.sysfs)||!physical||!unique)return undefined;
+  return unique===physical||unique.split(":").reverse().join(":")===physical?physical:undefined;
+}
+
 // Exact selected kernel identity. Joystick is display metadata, not
 // part of the verified event-reader identity.
 export function sameInput(a:NativeInput,b:NativeInput):boolean {
@@ -40,7 +52,7 @@ export function reconcileControllers(bluetooth: Device[], native: NativeInput[])
   const models = new Map<string, string>();
   const instanceByTransport = new Map<string, string>();
   for (const input of native) {
-    const address = canonicalAddress(input.unique);
+    const address = controllerAddress(input);
     if (!address) continue;
     const model = input.vendor + ":" + input.product;
     if (models.has(address) && models.get(address) !== model) conflicting.add(address);
@@ -63,7 +75,7 @@ export function reconcileControllers(bluetooth: Device[], native: NativeInput[])
     });
   }
   for (const input of native) {
-    const address = canonicalAddress(input.unique);
+    const address = controllerAddress(input);
     const trusted = address && !conflicting.has(address);
     const id = trusted ? "address:" + address :
       ["session", input.bus, input.vendor, input.product, input.sysfs || input.event, input.event].join(":");

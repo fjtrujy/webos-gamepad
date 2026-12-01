@@ -199,7 +199,7 @@ int main(int argc, char **argv)
         if(!strcmp(argv[3+i*2],"--suggest")){
             gp_mapping_template kind;
             if(gp_game_input_assign_suggested(input,i,&players[i].device,&kind)!=GP_SNAPSHOT_OK)goto done;
-            fprintf(stderr,"Player %u: using explicit %s suggestion; verify physical controls\n",i+1,kind==GP_TEMPLATE_LEGACY_DS3_USB?"legacy DS3 USB":"standard Linux");
+            fprintf(stderr,"Player %u: using explicit %s suggestion; verify physical controls\n",i+1,kind==GP_TEMPLATE_LEGACY_DS3_USB?"legacy DS3 USB":kind==GP_TEMPLATE_LEGACY_DS3_MTK_BT?"provisional MTK Bluetooth DS3":"standard Linux");
         }else{
             if(!assign_profile(argv[3+i*2],input,i,&players[i]))goto done;
             if(players[i].profile.player&&players[i].profile.player!=i+1)

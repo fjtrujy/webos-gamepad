@@ -107,6 +107,28 @@ test("legacy retail USB DS3 template is capability gated and excludes auxiliary 
   expect(mappingKey(usb,undefined,state,[usb])).toBeUndefined();
 });
 
+test("retail MTK Bluetooth template is provisional and requires the complete observed signature",()=>{
+  const bt={...input,version:0x0100,name:"MTK HID"};
+  const state:InputSnapshot={buttons:Array.from({length:16},(_,i)=>({code:288+i,pressed:false})),
+    axes:[0,1,2,5,...Array.from({length:24},(_,i)=>40+i)].map(code=>({code,value:128,minimum:0,maximum:255,flat:15}))};
+  const result=suggestedMapping(bt,state)!;
+  expect(result.label).toContain("provisional MTK Bluetooth layout");
+  expect(result.buttons).toHaveLength(16);
+  expect(result.buttons).toContainEqual({action:"South",code:302});
+  expect(result.axes.map(a=>[a.role,a.code])).toEqual([[0,0],[1,1],[2,2],[3,5]]);
+  expect(suggestedMapping(bt,{buttons:state.buttons.slice().reverse(),axes:state.axes.slice().reverse()})).toEqual(result);
+  for(const changed of [{...bt,version:0x0101},{...bt,name:"Other HID"},{...bt,bus:3},{...bt,product:0x05c4}])expect(suggestedMapping(changed,state)).toBeUndefined();
+  expect(suggestedMapping(bt,{...state,axes:state.axes.slice(0,-1)})).toBeUndefined();
+  expect(suggestedMapping(bt,{...state,axes:state.axes.map(a=>a.code===63?{...a,flat:0}:a)})).toBeUndefined();
+  expect(suggestedMapping(bt,{...state,buttons:state.buttons.slice(1)})).toBeUndefined();
+  const text=exportSessionProfile(bt,state,result.buttons,result.axes);
+  const imported=importSessionProfile(text,bt,state);
+  expect(imported.buttons).toHaveLength(result.buttons.length);
+  expect(imported.buttons).toEqual(expect.arrayContaining(result.buttons));
+  expect(imported.axes).toEqual(result.axes);
+  expect(exportSessionProfile(bt,state,imported.buttons,imported.axes!)).toBe(text);
+});
+
 function storage() {
   const data = new Map<string, string>();
   return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } };
@@ -250,6 +272,12 @@ test("temporary player mapping is exact-slot and complete-schema scoped",()=>{
   expect(testMappingMatches(map,{...p,input:{...p.input,event:"event9"}},{slot:1,state})).toBe(false);
   expect(testMappingMatches(map,p,{slot:1,state:{...state,axes:[{...state.axes[0],flat:0}]}})).toBe(false);
   expect(testMappingMatches(map,p,{slot:1,error:"Input unavailable"})).toBe(false);
+  const capture={slot:1,status:"ready" as const,frames:3,changedFrames:2,buttonTransitions:2,lost:0,saturated:false,state};
+  expect(testMappingMatches(map,p,{slot:1,state,capture})).toBe(true);
+  for(const uncertain of [{...capture,lost:1},{...capture,saturated:true},{...capture,status:"lost" as const}]){
+    expect(testMappingMatches(map,p,{slot:1,state,capture:uncertain})).toBe(false);
+    expect(()=>testMapping(p,{slot:1,state,capture:uncertain},text)).toThrow("Awaiting fresh input");
+  }
   expect(()=>testMapping(p,{slot:2,state},text)).toThrow();
   expect(()=>testMapping(p,{slot:1,state,error:"Input unavailable"},text)).toThrow();
   expect(()=>testMapping(p,{slot:1,state})).toThrow("No supported mapping suggestion");

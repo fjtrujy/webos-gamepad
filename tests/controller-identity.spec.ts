@@ -2,7 +2,9 @@ import { test, expect } from "@playwright/test";
 import { firstValueFrom } from "rxjs";
 import { BluetoothGamepadManager, type NativeInput } from "../app/src/lib/management";
 import { MockLuna } from "../app/src/lib/mock-luna";
-import { reconcileControllers } from "../app/src/lib/controller-identity";
+import { reconcileControllers, controllerAddress, sameInput } from "../app/src/lib/controller-identity";
+import { profileAddress } from "../app/src/lib/profiles";
+import { calibrationKey } from "../app/src/lib/calibration";
 import { axisPercent, stateChanged, validSnapshot } from "../app/src/lib/input-state";
 import { observeDs3 } from "../app/src/lib/ds3-observation";
 import { compareHost, parseAdapterStatus } from "../app/src/lib/adapter-status";
@@ -20,6 +22,31 @@ test("correlates exact addresses, preserves unknown identical USB pads", async (
   const merged = reconcileControllers(bt, [identifiedUsb, ...native]);
   expect(merged).toHaveLength(4);
   expect(merged.find(d => d.address === native[0].unique)?.native).toHaveLength(2);
+});
+
+test("MTK Bluetooth DS3 correlates the physical address without rewriting native identity or migrating profiles",async()=>{
+  const manager=new BluetoothGamepadManager(new MockLuna("ds3-recovery-pilot"));
+  const bt=await firstValueFrom(manager.watchDevices());
+  const address="02:00:00:00:00:07";
+  const input:NativeInput={bus:5,vendor:0x054c,product:0x0268,version:0x0100,name:"MTK HID",
+    physical:address,unique:"07:00:00:00:00:02",event:"event6",joystick:"js3",
+    sysfs:"/devices/virtual/misc/uhid/0005:054C:0268.0002/input/input8"};
+  expect(controllerAddress(input)).toBe(address);
+  const combined=reconcileControllers(bt,[input]);
+  expect(combined).toHaveLength(1);
+  expect(combined[0].native).toEqual([input]);
+  expect(profileAddress(combined[0])).toBe(address);
+  expect(sameInput(input,{...input,unique:address})).toBe(false);
+  // WGP-PAD-1/2 identity remains raw unique; do not silently migrate an
+  // older mapping to a different address. Session export is still possible.
+  expect(calibrationKey(input,address,0)).toBeUndefined();
+  for(const changed of [{...input,version:1},{...input,sysfs:"/devices/other/input/input8"},{...input,unique:"02:00:00:00:00:08"}]){
+    expect(controllerAddress(changed)).toBeUndefined();
+    expect(reconcileControllers(bt,[changed])).toHaveLength(2);
+  }
+  const duplicate={...input,event:"event9",sysfs:input.sysfs.replace(".0002/",".0003/")};
+  expect(reconcileControllers(bt,[input,duplicate]).filter(c=>c.native.length).every(c=>c.identity==="session")).toBe(true);
+  expect(observeDs3(address,{...input,bus:3,unique:"",event:"event7",sysfs:"/devices/usb/input/input7"},[input])).toEqual({state:"present",inputs:[input]});
 });
 
 test("cache absence does not remove a native controller; conflicting IDs fail closed", async () => {

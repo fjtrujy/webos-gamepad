@@ -644,3 +644,12 @@ acceptance is explicit user approval for a model-wide temporary binding
 registration, genuine manager confirmation, fresh button event and RetroArch
 check. Keep Magic Remote and other controllers intact; no policy edits or
 persistent startup. See docs/ds3.md and PLAN.md.
+
+Offline follow-up: provisional exact MTK BT legacy mapping added to C and TS;
+logical Bluetooth grouping uses verified physical/reversed-unique relation
+without rewriting native identity. Reversed-address persistent mappings are
+not migrated and remain session-only. Temporary multiplayer overrides now
+invalidate on capture loss/saturation and capture-mode changes. API 16 is
+installed, but remote execution safety checks blocked the privileged pilot
+startup; do not retry or circumvent that blocked action. Continue with
+ordinary read-only USB input/physical mapping tests when the user can act.
