@@ -493,3 +493,28 @@ falling back. During monitoring, disconnection is isolated and no reader
 is reopened automatically. The example reports per-channel frame, loss
 and rebaseline counts, not hardware latency, calibrated measurements or
 an assertion of lossless capture. It is not in the IPK or started by it.
+
+### Auxiliary game-tick consumption
+
+`gamepad/auxiliary_tracker.h` adds independent, zero-initialized
+`gp_touch_tracker` and `gp_motion_tracker` consumers. Seed each tracker
+with the current snapshot before processing committed frames. Feed every
+committed frame, not just the latest sample at the render tick. A touch
+tracker preserves per-slot begin/end and click edges even if a complete
+tap occurs between ticks; replacing a tracking ID counts an end and a
+begin. Motion tracks the latest normalized state and the extrema of
+delivered frames since the previous take, excluding the baseline.
+It does not estimate orientation, velocity, timing or physical units.
+
+Call `gp_touch_tracker_take` or `gp_motion_tracker_take` once per game
+tick to consume counters and flags while retaining the current baseline.
+No tracking IDs appear in the returned touch frame. A saturated flag
+indicates that an increment exceeded a counter's representable range.
+An invalid sample, loss, or incompatible axis/coordinate schema clears
+pending counters and signals discontinuity; the next valid baseline
+does not manufacture edges or motion extrema. Check `ready` and
+`discontinuity` before using a frame. Feed NULL on loss/removal and
+reset the appropriate tracker when replacing a controller or disabling
+a channel. Do not retain earlier callbacks from a failed pump: invalidate
+the corresponding consumer before taking its frame. These APIs require
+single-owner, nonconcurrent use and perform no allocation or device I/O.

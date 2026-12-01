@@ -5,6 +5,7 @@
 #include "gamepad/linux_auxiliary.h"
 #include "gamepad/action_tracker.h"
 #include "gamepad/auxiliary_mapping.h"
+#include "gamepad/auxiliary_tracker.h"
 
 /* External SDK consumer smoke test; requires no input devices. */
 int main(void)
@@ -52,6 +53,10 @@ int main(void)
         gp_auxiliary_sample aux_sample;
         gp_action_tracker tracker={0};
         gp_action_frame frame;
+        gp_touch_tracker touch_tracker={0};
+        gp_touch_frame touch_frame;
+        gp_motion_tracker motion_tracker={0};
+        gp_motion_frame motion_frame;
         state.contacts[0].tracking_id=-1;
         if(gp_linux_motion_snapshot(NULL,&motion)!=GP_SNAPSHOT_UNSUPPORTED||motion.mask)return 8;
         if(gp_linux_auxiliary_open(NULL,GP_AUX_MOTION,&aux)!=GP_SNAPSHOT_UNSUPPORTED||aux)return 9;
@@ -59,6 +64,11 @@ int main(void)
         gp_linux_auxiliary_close(aux);
         if(!gp_touch_init(&touch,&state)||!gp_touch_snapshot(&touch,&state))return 6;
         if(!gp_normalize_touch(&state,&normalized)||normalized.slots!=1||normalized.active)return 11;
+        if(!gp_touch_tracker_feed(&touch_tracker,&state)||
+           !gp_touch_tracker_take(&touch_tracker,&touch_frame)||!touch_frame.ready)return 16;
+        if(gp_motion_tracker_feed(&motion_tracker,NULL)||
+           !gp_motion_tracker_take(&motion_tracker,&motion_frame)||
+           motion_frame.ready||!motion_frame.discontinuity)return 17;
         if(!gp_action_tracker_feed(&tracker,&result)||!gp_action_tracker_take(&tracker,&frame)||!frame.ready)return 7;
     }
     return 0;

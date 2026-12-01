@@ -557,3 +557,11 @@ checks before/after opening and no automatic sensor reopen. Primary
 disconnect/replacement/suspend closes owned channels; sensor-only errors
 stay isolated. Primary-only binaries retain libc-only ARM verification.
 Next: combined readiness scheduling and game-loop touch consumption.
+
+Combined readiness now polls all twelve possible owned descriptors,
+with separate primary/auxiliary masks and loss-only retry; installed
+multiplayer monitor uses bounded monotonic scheduling. Commit edfee1f
+passed 45 macOS and 53 Linux sanitizer tests and immutable IPK verification.
+Portable auxiliary trackers preserve short touch/click edges and motion
+extrema between game ticks, clear pending state on discontinuity and
+return no tracking IDs. Physical TV acceptance still pending.

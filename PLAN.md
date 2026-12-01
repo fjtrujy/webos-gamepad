@@ -1275,3 +1275,8 @@ Record progress here after each milestone, including failures and their causes, 
   Monitor uses bounded monotonic duration, 250ms inventory sweep and
   10ms loss-only retry; counts only, no sensor recording or auto-reopen.
   Installed example and ARM checks integrated into packaging and CI.
+
+- [x] Portable auxiliary game-tick trackers: preserve brief touch and
+  click edges, per-slot replacement, latest motion and normalized
+  extrema, with independent consumers, loss/schema discontinuities and
+  saturating counters. No device I/O or physical calibration.
