@@ -33,6 +33,8 @@ grep -q 'BROKER READY' "$log"
 "$broker" --probe-jail "$name" 5904 5000 | grep -q '"returnValue":true'
 jailed_client | grep -q '"returnValue":true'
 jailed_client --status | grep -q '"protocolVersion":2,"mode":"passive"'
+jailed_client --ds3-bt-prepare 02:11:22:33:44:55 0005:054C:0268.0002 | grep -q '"errorCode":14'
+jailed_client --ds3-bt-confirm 0123456789abcdef0123456789abcdef confirmed scope-acknowledged | grep -q '"errorCode":14'
 if "$broker" --serve "$name" 5904 5000 1; then exit 1; fi
 jailed_client --status | grep -q '"mode":"passive"'
 jailed_client --snapshot event999 3 1118 654 272 Controller '' usb /devices/nonexistent | grep -q '"errorCode":12'

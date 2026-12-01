@@ -9,6 +9,14 @@ export function runNative(exec:NativeExec,args:string[],done:NativeDone):void {
     if(args.length!==1){done(new Error("Invalid DS3 diagnostic request"),"");return;}
     exec("gamepad-broker-client",args,done);return;
   }
+  if(args[0]&&args[0].indexOf("--ds3-bt-")===0){
+    const op=args[0],token=/^[0-9a-f]{32}$/;
+    const valid=op==="--ds3-bt-prepare"?args.length===3&&/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(args[1])&&/^0005:054C:0268\.[0-9A-Fa-f]{4,8}$/.test(args[2]):
+      op==="--ds3-bt-confirm"?args.length===4&&token.test(args[1])&&args[2]==="confirmed"&&args[3]==="scope-acknowledged":
+      (op==="--ds3-bt-verify"||op==="--ds3-bt-cancel")&&args.length===2&&token.test(args[1]);
+    if(!valid){done(new Error("Invalid DS3 recovery command"),"");return;}
+    exec("gamepad-broker-client",args,done);return;
+  }
   if(args[0]&&args[0].indexOf("--feedback-pilot-")===0){
     const op=args[0],token=/^[0-9a-f]{32}$/;
     const valid=op==="--feedback-pilot-prepare"?args.length===3&&((args[1]==="rumble"&&args[2]==="0")||(args[1]==="led"&&/^[1-4]$/.test(args[2]))):

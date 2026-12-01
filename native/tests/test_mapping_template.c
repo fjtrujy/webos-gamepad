@@ -63,6 +63,18 @@ int main(int argc,char **argv)
     s.axes[26].maximum=255;CHECK(gp_mapping_suggest(&d,&s,&m)==GP_TEMPLATE_NONE);s=legacy();
     CHECK(gp_snapshot_add_button(&s,304,false)&&gp_snapshot_add_button(&s,305,false)&&gp_snapshot_add_button(&s,307,false)&&gp_snapshot_add_button(&s,308,false));
     CHECK(gp_mapping_suggest(&d,&s,&m)==GP_TEMPLATE_NONE);
+    d.bus=5;d.version=0x0100;strcpy(d.name,"MTK HID");s=legacy();
+    for(i=0;i<s.axis_count;i++){s.axes[i].maximum=255;s.axes[i].flat=15;}
+    CHECK(gp_snapshot_add_axis(&s,63,205,0,255,15));
+    CHECK(gp_mapping_suggest(&d,&s,&m)==GP_TEMPLATE_LEGACY_DS3_MTK_BT&&m.button_count==16&&m.axis_count==4);
+    CHECK(m.buttons[14].code==302&&m.buttons[14].action==GP_SOUTH&&m.axes[2].code==2&&m.axes[3].code==5);
+    CHECK(gp_map_snapshot(&m,&s,&mapped)&&mapped.axes_available==15);
+    first=m;r=s;for(i=0;i<s.axis_count;i++)r.axes[i]=s.axes[s.axis_count-1-i];
+    CHECK(gp_mapping_suggest(&d,&r,&m)==GP_TEMPLATE_LEGACY_DS3_MTK_BT);same_mapping(&first,&m);
+    d.version=0x0101;CHECK(gp_mapping_suggest(&d,&s,&m)==GP_TEMPLATE_NONE);d.version=0x0100;
+    strcpy(d.name,"other");CHECK(gp_mapping_suggest(&d,&s,&m)==GP_TEMPLATE_NONE);strcpy(d.name,"MTK HID");
+    s.axes[27].flat=0;CHECK(gp_mapping_suggest(&d,&s,&m)==GP_TEMPLATE_NONE);s.axes[27].flat=15;
+    s.axis_count--;CHECK(gp_mapping_suggest(&d,&s,&m)==GP_TEMPLATE_NONE);
     CHECK(gp_mapping_suggest(&d,NULL,&m)==GP_TEMPLATE_NONE&&gp_mapping_suggest(NULL,&s,&m)==GP_TEMPLATE_NONE);
     puts("Capability-gated Linux templates, shared modern profile, legacy DS3 and rejected ambiguity passed");return 0;
 }

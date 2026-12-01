@@ -1,4 +1,5 @@
 #include "ds3_bt_recovery.h"
+#include "ds3_bt_session.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -19,9 +20,10 @@ typedef struct {
     gp_ds3_bt_candidate c;
     int64_t now;
     size_t count;
-    unsigned scans,binds,activations,verifications;
+    unsigned scans,reservations,binds,activations,verifications;
     bool connected,active,scan_error,bind_error,activate_error,verify_error,pressed;
     bool replace_on_bind,disconnect_on_bind,cancel_on_bind,replace_on_verify,expire_on_verify;
+    bool reserved,deny_reservation,replace_on_reserve,cancel_on_reserve;
 } fixture;
 static gp_result scan(void *ctx,gp_ds3_bt_candidate *out,size_t cap,size_t *count)
 {
@@ -35,9 +37,20 @@ static bool connected(void *ctx,const gp_bt_address *a)
 {fixture *f=ctx;CHECK(!memcmp(a->bytes,selected.bytes,6));return f->connected;}
 static bool active(void *ctx){return ((fixture *)ctx)->active;}
 static int64_t clock_ms(void *ctx){return ((fixture *)ctx)->now;}
+static bool reserve_attempt(void *ctx,const gp_ds3_bt_candidate *c)
+{
+    fixture *f=ctx;CHECK(gp_ds3_bt_same(c,&f->c));CHECK(!f->binds&&!f->activations);
+    ++f->reservations;
+    if(f->reserved||f->deny_reservation)return false;
+    f->reserved=true;
+    if(f->replace_on_reserve)++f->c.inode;
+    if(f->cancel_on_reserve)f->active=false;
+    return true;
+}
 static bool bind_generic(void *ctx,const gp_ds3_bt_candidate *c)
 {
     fixture *f=ctx;CHECK(gp_ds3_bt_same(c,&f->c));CHECK(c->driver==GP_DS3_BT_UNBOUND);
+    CHECK(f->reserved&&f->reservations==1);
     CHECK(f->binds++==0);if(f->bind_error)return false;
     f->c.driver=GP_DS3_BT_GENERIC;
     if(f->replace_on_bind)++f->c.inode;
@@ -108,8 +121,43 @@ static void input_evidence(void)
 int main(void)
 {
     gp_ds3_bt_candidate c,d;gp_ds3_bt_recovery r;fixture f;
-    gp_ds3_bt_io io={&f,scan,connected,active,clock_ms,bind_generic,activate,verify};
+    gp_ds3_bt_io io={&f,scan,connected,active,clock_ms,reserve_attempt,bind_generic,activate,verify};
     char duplicate[512];
+    {
+        const char *token="0123456789abcdef0123456789abcdef",*addr="02:11:22:33:44:55";
+        gp_ds3_bt_session session={0};
+        reset(&f,&r);
+        CHECK(gp_ds3_bt_session_arm(&session,&f.c));
+        CHECK(gp_ds3_bt_session_available(&session,&f.c,1));
+        CHECK(!gp_ds3_bt_session_available(&session,&f.c,2));
+        CHECK(!gp_ds3_bt_session_prepare(&session,&io,"02:11:22:33:44:56",instance,token));
+        CHECK(!gp_ds3_bt_session_prepare(&session,&io,addr,"0005:054C:0268.0003",token));
+        CHECK(!gp_ds3_bt_session_prepare(&session,&io,addr,instance,"bad"));
+        CHECK(gp_ds3_bt_session_prepare(&session,&io,addr,instance,token));
+        CHECK(!gp_ds3_bt_session_available(&session,&f.c,1));
+        CHECK(!f.reservations&&!f.binds&&!f.activations);
+        CHECK(!gp_ds3_bt_session_verify(&session,&io,token));
+        CHECK(!gp_ds3_bt_session_confirm(&session,&io,"ffffffffffffffffffffffffffffffff",true,true));
+        CHECK(gp_ds3_bt_session_confirm(&session,&io,token,true,true));
+        CHECK(session.recovery.stage==GP_DS3_BT_AWAIT_INPUT&&f.binds==1&&f.activations==1);
+        CHECK(!gp_ds3_bt_session_confirm(&session,&io,token,true,true));
+        CHECK(gp_ds3_bt_session_verify(&session,&io,token)&&session.recovery.stage==GP_DS3_BT_AWAIT_INPUT);
+        f.pressed=true;
+        CHECK(gp_ds3_bt_session_verify(&session,&io,token)&&session.recovery.stage==GP_DS3_BT_READY);
+        CHECK(!gp_ds3_bt_session_verify(&session,&io,token));
+        CHECK(!gp_ds3_bt_session_cancel(&session,token));
+        CHECK(!gp_ds3_bt_session_prepare(&session,&io,addr,instance,token));
+        {FILE *out=tmpfile();char json[512];CHECK(out);CHECK(gp_ds3_bt_session_json(&session,out));rewind(out);
+         CHECK(fgets(json,sizeof json,out)&&strstr(json,"\"phase\":\"ready\"")&&strstr(json,"\"physicalVerified\":true"));fclose(out);}
+        memset(&session,0,sizeof session);reset(&f,&r);
+        CHECK(gp_ds3_bt_session_arm(&session,&f.c));f.c.inode++;
+        CHECK(!gp_ds3_bt_session_prepare(&session,&io,addr,instance,token)&&session.recovery.stage==GP_DS3_BT_CHANGED);
+        CHECK(!f.reservations&&!f.binds);
+        memset(&session,0,sizeof session);reset(&f,&r);
+        CHECK(gp_ds3_bt_session_arm(&session,&f.c));CHECK(gp_ds3_bt_session_prepare(&session,&io,addr,instance,token));
+        CHECK(gp_ds3_bt_session_cancel(&session,token));CHECK(!gp_ds3_bt_session_confirm(&session,&io,token,true,true));
+        CHECK(!f.reservations&&!f.binds);
+    }
     input_evidence();
     CHECK(parse(uevent,instance,GP_DS3_BT_UNBOUND,&c));
     {FILE *out=tmpfile();char json[512];CHECK(out);
@@ -158,6 +206,13 @@ int main(void)
     CHECK(gp_ds3_bt_confirm(&r,&io,true,true)==GP_DS3_BT_BIND_UNCERTAIN);
     CHECK(r.bind_attempted&&!r.activation_attempted&&f.binds==1&&!f.activations);
     CHECK(gp_ds3_bt_confirm(&r,&io,true,true)==GP_DS3_BT_BIND_UNCERTAIN&&f.binds==1);
+    for(unsigned i=0;i<4;i++){
+        prepared(&f,&r,&io);
+        f.deny_reservation=i==0;f.reserved=i==1;f.replace_on_reserve=i==2;f.cancel_on_reserve=i==3;
+        CHECK(gp_ds3_bt_confirm(&r,&io,true,true)==(i<2?GP_DS3_BT_ATTEMPT_DENIED:i==2?GP_DS3_BT_CHANGED:GP_DS3_BT_CANCELLED));
+        CHECK(f.reservations==1&&!f.binds&&!f.activations);
+        CHECK(gp_ds3_bt_confirm(&r,&io,true,true)==r.stage&&f.reservations==1);
+    }
     for(unsigned i=0;i<3;i++){
         prepared(&f,&r,&io);
         f.replace_on_bind=i==0;f.disconnect_on_bind=i==1;f.cancel_on_bind=i==2;

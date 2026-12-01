@@ -145,6 +145,8 @@ test("Bluetooth DS3 diagnostic exposes an unbound instance without native input"
   await expect(diagnostic.getByText("Driver not bound")).toBeVisible();
   await expect(diagnostic.getByText("02:00:00:00:00:07")).toBeVisible();
   await expect(diagnostic.getByText("Read-only HID binding status. A bound driver does not prove that controls work.")).toBeVisible();
+  await expect(diagnostic.getByText("The Bluetooth HID instance exists, but no driver is bound. Recovery is not currently available. Re-pairing is not indicated by this finding alone.")).toBeVisible();
+  await expect(diagnostic.getByRole("button",{name:"Prepare controller recovery"})).toHaveCount(0);
   await inventory.getByRole("button",{name:"Refresh",exact:true}).click();
   await expect(diagnostic).toHaveCount(0);
   await page.goto("/?scenario=empty");
@@ -152,6 +154,7 @@ test("Bluetooth DS3 diagnostic exposes an unbound instance without native input"
   await expect(inventory.getByText("No native gamepad candidates found.")).toBeVisible();
   await inventory.getByRole("button",{name:"Inspect Bluetooth DS3"}).click();
   await expect(inventory.getByRole("alert")).toContainText("Bluetooth DS3 diagnostic unavailable");
+  await expect(inventory.getByText("The native input broker is not running. Bluetooth driver status cannot be checked here. This does not mean that pairing failed.")).toBeVisible();
 });
 
 test("native-only controller tester samples independent controls and closes", async ({ page }) => {
@@ -1073,4 +1076,39 @@ test("digital cruceta and modern trigger profile is previewed, saved and exporte
   await card.getByRole("button",{name:"Test input"}).click();
   await tester.getByRole("button",{name:"Map buttons"}).click();
   await expect(mapping.getByTestId("logical-button-Left")).toHaveAttribute("data-state","pressed");
+});
+
+test("DS3 recovery pilot requires confirmation and independently verifies input before refreshing",async({page})=>{
+  await page.goto("/?scenario=ds3-recovery-pilot");
+  await page.getByRole("button",{name:"Native input inventory"}).click();
+  const inventory=page.getByRole("region",{name:"Native input inventory"});
+  await inventory.getByRole("button",{name:"Inspect Bluetooth DS3"}).click();
+  const diagnostic=inventory.getByRole("region",{name:"Bluetooth DS3 diagnostic"});
+  await diagnostic.getByRole("button",{name:"Prepare controller recovery"}).click();
+  await expect(diagnostic.getByText("It is not a per-controller change.",{exact:false})).toBeVisible();
+  await expect(inventory.getByText("No native gamepad candidates found.")).toBeVisible();
+  await diagnostic.getByRole("button",{name:"Confirm recovery until TV restart"}).click();
+  await expect(diagnostic.getByRole("status")).toContainText("Activation completed");
+  await diagnostic.getByRole("button",{name:"Verify controller input"}).click();
+  await expect(diagnostic.getByRole("status")).toContainText("Recovery verified by physical button input");
+  await expect(inventory.getByText("MTK HID",{exact:true})).toBeVisible();
+  await expect(diagnostic.getByRole("button",{name:"Prepare controller recovery"})).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  const card=page.getByRole("group",{name:/^DualShock 3 02:00:00:00:00:07$/i});
+  await expect(card).toContainText("Native input present");
+  await card.click();
+  await expect(card.getByRole("button",{name:"Test input"})).toBeVisible();
+  await expect(page.getByRole("group",{name:"Native MTK HID"})).toHaveCount(0);
+  await card.getByRole("button",{name:"Test input"}).click();
+  const tester=page.getByRole("region",{name:"Controller input tester"});
+  await tester.getByRole("button",{name:"Map buttons"}).click();
+  const mapping=tester.getByRole("region",{name:"Button mapping preview"});
+  await expect(mapping.getByText(/provisional MTK Bluetooth layout/)).toBeVisible();
+  await mapping.getByRole("button",{name:"Preview suggested layout"}).click();
+  await mapping.getByRole("button",{name:"Apply suggested preview"}).click();
+  await expect(mapping.getByRole("button",{name:"South · 302"})).toBeVisible();
+  await expect(mapping.getByTestId("logical-right-stick")).toHaveAttribute("data-state","mapped");
+  await expect(mapping.getByRole("button",{name:"Save button mapping"})).toHaveCount(0);
+  await mapping.getByRole("button",{name:"Export session mapping"}).click();
+  await expect(mapping.getByRole("textbox",{name:"Session mapping",exact:true})).toHaveValue(/^WGP-SESSION-1\n5\/1356\/616\/256\n/);
 });

@@ -7,7 +7,8 @@
  * layouts are rejected; never infer a trigger or pressure axis from a
  * name. This does not open devices, apply mappings or assign players. */
 typedef enum {
-    GP_TEMPLATE_NONE=0,GP_TEMPLATE_STANDARD_LINUX,GP_TEMPLATE_LEGACY_DS3_USB
+    GP_TEMPLATE_NONE=0,GP_TEMPLATE_STANDARD_LINUX,GP_TEMPLATE_LEGACY_DS3_USB,
+    GP_TEMPLATE_LEGACY_DS3_MTK_BT
 } gp_mapping_template;
 gp_mapping_template gp_mapping_suggest(const gp_device *,const gp_snapshot *,gp_mapping *);
 #endif

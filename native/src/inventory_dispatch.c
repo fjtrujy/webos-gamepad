@@ -10,6 +10,14 @@
 #include <limits.h>
 #include <string.h>
 #include <stdlib.h>
+#include <sys/stat.h>
+
+bool gp_inventory_input_paths_available(const char *events,const char *sysfs)
+{
+    struct stat s;
+    return events&&sysfs&&!stat(events,&s)&&S_ISDIR(s.st_mode)&&
+        !stat(sysfs,&s)&&S_ISDIR(s.st_mode);
+}
 
 static int report_error(FILE *out, gp_snapshot_result result)
 {
@@ -109,6 +117,14 @@ int gp_inventory_dispatch(FILE *out, int argc, char **argv)
         return gp_inventory_json(out, devices, count) == GP_OK ? 0 : 1;
     if (!gp_inventory_unique_match(&selected,devices,count,&matched))
         return report_error(out,GP_SNAPSHOT_GONE);
+    /* A retail service jail may expose procfs inventory but omit both
+     * kernel input trees. Distinguish that environment from removal of
+     * one selected controller. Never relax the native identity checks. */
+    if (!inspect_ds3 && !capabilities && !xinput_inspect && !xinput_activate &&
+        !gp_inventory_input_paths_available("/dev/input","/sys/class/input")) {
+        fputs("{\"returnValue\":false,\"errorCode\":13,\"errorText\":\"Native input paths unavailable in service environment; check read-only broker status\"}\n",out);
+        return ferror(out)?1:0;
+    }
     {
         gp_snapshot state;
         gp_ds3_usb_info usb_info;

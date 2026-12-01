@@ -1,0 +1,77 @@
+# Bluetooth-first acceptance milestone
+
+Status: pending physical repeatability on the LG UK6950PLB.
+User requirement, 2026-12-01: reliable Bluetooth gameplay with original
+Sony PS3 controllers and compatible controllers. A manual recovery after
+TV restart is acceptable. USB gameplay and persistent driver configuration
+are not release prerequisites for this milestone.
+
+## Starting evidence and limits
+
+- Original Sony DS3 Bluetooth input previously worked in RetroArch after
+  a temporary model-wide generic HID binding and an activation report.
+  This is one successful session, not a validated repeatable workflow.
+- Driver registration is volatile. Losing it after restart is expected.
+  Do not assume that Bluetooth bonding or controller host assignment is
+  also lost; inspect the current connection before considering re-pairing.
+- API 16 is installed. Its separately authorized recovery pilot is built
+  and tested offline, but starting it on the TV was blocked by the remote
+  execution safety check. Do not retry or bypass that blocked operation.
+  This is a hardware acceptance blocker, not proof of an implementation bug.
+- The current pilot permits a single exact unbound candidate, with a
+  model-wide binding attempt per boot. It is not a two-pad recovery tool.
+  Additional instances and already-bound-but-inactive devices need separate
+  evidence and design; do not broaden mutation scope or reset the ledger.
+- Compatible controllers may differ from Sony even with identical IDs.
+  No blanket compatibility claim or automatic reuse of Sony quirks.
+
+## Acceptance order
+
+| Test | Pass criterion | Current status |
+| --- | --- | --- |
+| Original DS3, Bluetooth only | Physical new button presses and stick movement; RetroArch menu and gameplay respond | Previously worked once; repeatability pending |
+| Same controller after normal disconnect/reconnect | No USB cable during play; recover from current observed state without unnecessary pairing changes | Pending |
+| Three separate TV boots | Same documented manual workflow succeeds on each boot; no permanent driver changes required | Pending |
+| Compatible PS3 controller | Independently identify model/transport, verify native input and RetroArch gameplay | Pending |
+| Two simultaneous Bluetooth controllers | Distinct physical identities and independent player input in RetroArch and MM2 | Pending |
+
+For each test record boot/session, model and transport, initial HID state,
+result of the authorized operation if needed, observed button/axis input,
+application outcome, and whether reconnect or user action was required.
+Use sanitized identities in public documentation. Preserve the Magic Remote,
+other Bluetooth profiles and existing pairing whenever possible. A paired
+status, a driver link or successful service response is not a gameplay pass.
+
+## Intended user experience
+
+After TV startup, press PS to connect an already-paired controller. The
+manager should distinguish disconnected, connected-but-unbound,
+bound-but-input-unverified, and verified working states. If an approved
+runtime recovery is needed, expose an explicit understandable action;
+otherwise no repair is needed. After input verification the user may close
+Gamepad Manager and play. Whether this works without manual setup remains
+an acceptance question; the current optional pilot is not yet a production
+one-click solution.
+
+## Deferred work
+
+USB gameplay initialization (including F2/F5 research), persistence across
+TV reboot, advanced LED/rumble, new mapping features and older-TV porting
+are deferred until Bluetooth gameplay is repeatable. USB-assisted initial
+pairing is still in scope only if a controller actually needs host setup.
+
+## Latest diagnostic checkpoint
+
+The original controller remains Bluetooth-connected (HID profile connected,
+not connecting). The same `0005:054C:0268.000E` instance is unbound and the
+native gamepad inventory is empty. No USB cable is needed to reproduce this
+state. No additional pairing or driver operation was attempted.
+
+The manager now distinguishes an explicitly absent native broker (after a
+failed diagnostic and a successful read-only broker-status check) from an
+unbound HID instance whose recovery action is unavailable. Neither result
+is a reason by itself to re-pair the controller. The existing recovery
+authorization and transport are unchanged. Targeted mock browser tests
+cover both diagnostic messages and the existing confirmed recovery flow;
+Svelte check has zero errors and warnings. This UI improvement is not a
+physical recovery and has not been installed on the TV.

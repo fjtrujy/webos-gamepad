@@ -31,13 +31,19 @@ function legacyDs3Shape(input:NativeInput,state:InputSnapshot):boolean {
     state.axes.length===legacyAxes.length && legacyAxes.every(code=>state.axes.some(a=>
       a.code===code && a.minimum===0 && a.maximum===(code>=59?1023:255)));
 }
+function legacyMtkBluetoothShape(input:NativeInput,state:InputSnapshot):boolean {
+  return input.bus===5&&controllerFamily(input).id==="ds3"&&input.version===0x0100&&input.name==="MTK HID"&&
+    state.buttons.length===16&&legacyDs3Buttons.every(([,code])=>state.buttons.some(b=>b.code===code))&&
+    state.axes.length===28&&[...legacyAxes,63].every(code=>state.axes.some(a=>a.code===code&&a.minimum===0&&a.maximum===255&&a.flat===15));
+}
 export interface MappingTemplate {label:string;buttons:Binding[];axes:AxisBinding[];}
 export function suggestedMapping(input:NativeInput,state:InputSnapshot):MappingTemplate|undefined {
   if(!validSnapshot(state))return undefined;
   const family=controllerFamily(input);
   if(family.id==="generic")return undefined;
   const codes=state.buttons.map(b=>b.code);
-  const legacy=legacyDs3Shape(input,state);
+  const bluetoothLegacy=legacyMtkBluetoothShape(input,state);
+  const legacy=legacyDs3Shape(input,state)||bluetoothLegacy;
   // A mixed/incomplete DS3 legacy signature is ambiguous, not a standard pad.
   if(!legacy && ((family.id==="ds3" && codes.some(code=>code>=288&&code<=303)) ||
       ![304,305,307,308].every(code=>codes.includes(code))))return undefined;
@@ -64,5 +70,5 @@ export function suggestedMapping(input:NativeInput,state:InputSnapshot):MappingT
       [16,17].every(code=>state.axes.some(a=>a.code===code&&isDigitalHat(a)));
     if(modern)for(const [role,code] of [[4,2],[5,5]])axes=assignNativeAxis(axes,role,state.axes.find(a=>a.code===code)!);
   }
-  return {label:family.label+(legacy?" · legacy Linux USB layout":" · standard Linux layout"),buttons,axes};
+  return {label:family.label+(bluetoothLegacy?" · provisional MTK Bluetooth layout":legacy?" · legacy Linux USB layout":" · standard Linux layout"),buttons,axes};
 }

@@ -1,5 +1,5 @@
 import {parseAuxiliaryObservation,type AuxiliaryKind,type AuxiliaryObservation} from "../../../services/web-input/src/auxiliary-observation";
-import {parseDs3RecoveryStatus,type Ds3RecoveryStatus} from "../../../services/web-input/src/ds3-recovery-status";
+import {parseDs3RecoveryStatus,parseDs3RecoveryRequest,parseDs3RecoveryResult,type Ds3RecoveryStatus,type Ds3RecoveryRequest,type Ds3RecoveryResult} from "../../../services/web-input/src/ds3-recovery-status";
 import {validCaptureCounts,type ButtonEdges} from "../../../services/web-input/src/capture-history";
 import {parsePilotResponse,type PilotRequest,type PilotResponse} from "./pilot-simulation";
 import { Observable, firstValueFrom, map, take, takeUntil, takeWhile, timer, timeout } from "rxjs";
@@ -68,12 +68,12 @@ export function parseCapture(value:unknown,slots:number[]):CaptureReading[]{
       ...(p.buttonEdges!==undefined?{buttonEdges:p.buttonEdges.map((e:ButtonEdges)=>[e[0],e[1],e[2]] as ButtonEdges)}:{})};
   });
 }
-export type BrokerStatus={mode:"absent"}|{mode:"passive"|"recovery"|"feedback-simulation";protocolVersion:2;remainingMs:number};
+export type BrokerStatus={mode:"absent"}|{mode:"passive"|"recovery"|"feedback-simulation"|"ds3-recovery";protocolVersion:2;remainingMs:number};
 export function parseBrokerStatus(value:unknown):BrokerStatus{
   if(!value||typeof value!=="object")throw new Error("Invalid broker status response");
   const status=value as Record<string,unknown>;
   if(status.mode==="absent")return {mode:"absent"};
-  if((status.mode!=="passive"&&status.mode!=="recovery"&&status.mode!=="feedback-simulation")||status.protocolVersion!==2||
+  if((status.mode!=="passive"&&status.mode!=="recovery"&&status.mode!=="feedback-simulation"&&status.mode!=="ds3-recovery")||status.protocolVersion!==2||
     typeof status.remainingMs!=="number"||!Number.isInteger(status.remainingMs)||status.remainingMs<1||status.remainingMs>180000)
     throw new Error("Invalid broker status response");
   return {mode:status.mode,protocolVersion:2,remainingMs:status.remainingMs};
@@ -105,6 +105,8 @@ export interface GamepadManager {
   stopCapture(session:string):Promise<void>;
   captureInputs(players:CaptureSelection[]):Promise<CaptureReading[]>;
   brokerStatus():Promise<BrokerStatus>;
+  ds3RecoveryStatus():Promise<Ds3RecoveryStatus>;
+  recoverDs3(request:Ds3RecoveryRequest):Promise<Ds3RecoveryResult>;
   listAdapters(): Promise<AdapterStatus[]>;
   watchDevices(): Observable<Device[]>;
   listNativeInputs(): Promise<NativeInput[]>;
@@ -199,6 +201,13 @@ export class BluetoothGamepadManager implements GamepadManager {
   async ds3RecoveryStatus():Promise<Ds3RecoveryStatus>{
     const result=parseDs3RecoveryStatus(checked(await this.nativeLuna.request<LunaResult>("ds3/recoveryStatus")));
     if(!result)throw Error("Invalid DS3 recovery status");
+    return result;
+  }
+  async recoverDs3(request:Ds3RecoveryRequest):Promise<Ds3RecoveryResult>{
+    const clean=parseDs3RecoveryRequest(request);
+    if(!clean)throw Error("Invalid DS3 recovery request");
+    const result=parseDs3RecoveryResult(checked(await this.nativeLuna.request<LunaResult>("ds3/recovery",{...clean})),clean);
+    if(!result)throw Error("Invalid DS3 recovery result");
     return result;
   }
   async captureInputs(players:CaptureSelection[]):Promise<CaptureReading[]>{

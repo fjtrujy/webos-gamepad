@@ -32,10 +32,18 @@ gp_result gp_linux_ds3_bt_scan(gp_ds3_bt_candidate *out, size_t capacity, size_t
 /* Minimal manager diagnostic: no inode, paths, raw unique address or
  * command data crosses the boundary. Never advertises write support. */
 bool gp_ds3_bt_status_json(FILE *, const gp_ds3_bt_candidate *, size_t count);
+bool gp_ds3_bt_status_json_ex(FILE *, const gp_ds3_bt_candidate *, size_t count, bool recovery_available);
+bool gp_ds3_bt_address_parse(const char *, gp_bt_address *);
 /* Private fixture seam. The live wrapper always uses /sys; never expose
  * the root argument to clients or IPC. */
 gp_result gp_linux_ds3_bt_scan_at(const char *sysfs, gp_ds3_bt_candidate *out,
     size_t capacity, size_t *count);
+/* Private adapter, not exposed to the broker/client or SDK. The caller
+ * must have consumed the model-wide attempt and authorized the exact
+ * selected instance. The fixed write's success is not binding proof;
+ * confirm() independently checks the post-write driver. */
+bool gp_linux_ds3_bt_bind_generic(const gp_ds3_bt_candidate *selected);
+bool gp_linux_ds3_bt_bind_at(const char *sysfs, const gp_ds3_bt_candidate *selected);
 /* Resolve only the exact legacy MTK primary input beneath the pinned HID
  * parent. Never match the reversed raw unique field to Bluetooth2. */
 bool gp_ds3_bt_match_input(const gp_ds3_bt_candidate *, const gp_device *,
@@ -48,7 +56,7 @@ bool gp_linux_ds3_bt_verify_press(void *, const gp_ds3_bt_candidate *, bool *pre
 
 typedef enum {
     GP_DS3_BT_IDLE, GP_DS3_BT_PREPARED, GP_DS3_BT_CANCELLED,
-    GP_DS3_BT_CHANGED, GP_DS3_BT_BIND_UNCERTAIN, GP_DS3_BT_ACTIVATION_UNCERTAIN,
+    GP_DS3_BT_CHANGED, GP_DS3_BT_ATTEMPT_DENIED, GP_DS3_BT_BIND_UNCERTAIN, GP_DS3_BT_ACTIVATION_UNCERTAIN,
     GP_DS3_BT_AWAIT_INPUT, GP_DS3_BT_INPUT_UNVERIFIED, GP_DS3_BT_READY
 } gp_ds3_bt_stage;
 
@@ -71,6 +79,10 @@ typedef struct {
     bool (*connected)(void *, const gp_bt_address *);
     bool (*active)(void *);
     int64_t (*clock_ms)(void *);
+    /* Atomically consume the boot-wide binding attempt before any mutation.
+     * The dynamic ID affects the entire model, not just this instance.
+     * Failure, cancellation or uncertain I/O must never release it. */
+    bool (*reserve_attempt)(void *, const gp_ds3_bt_candidate *);
     bool (*bind_generic)(void *, const gp_ds3_bt_candidate *);
     bool (*activate)(void *, const gp_ds3_bt_candidate *, const uint8_t *, size_t);
     /* A fresh, loss-aware event window on an independently pinned evdev
@@ -80,8 +92,7 @@ typedef struct {
 } gp_ds3_bt_io;
 
 /* Zero-initialize one transaction. Terminal states are not reusable.
- * A future broker must additionally retain a per-instance attempt ledger
- * across requests and broker lifetime; this object alone is not that ledger. */
+ * The trusted reserve_attempt adapter must survive broker restarts. */
 gp_ds3_bt_stage gp_ds3_bt_prepare(gp_ds3_bt_recovery *, const gp_ds3_bt_io *,
     const gp_bt_address *selected);
 gp_ds3_bt_stage gp_ds3_bt_confirm(gp_ds3_bt_recovery *, const gp_ds3_bt_io *,

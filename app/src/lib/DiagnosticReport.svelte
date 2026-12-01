@@ -41,7 +41,7 @@
   <button class="focusable" on:click={collect} disabled={running||checkingBroker}>{$t("Generate diagnostic report")}</button>
   <button class="focusable" on:click={checkBroker} disabled={running||checkingBroker}>{$t("Check native broker")}</button>
   {#if checkingBroker}<p>{$t("Checking native broker…")}</p>{/if}
-  {#if broker}<p role="status">{broker.mode==="absent"?$t("Native broker not running."):broker.mode==="passive"?$t("Native broker ready (read-only)."):broker.mode==="feedback-simulation"?$t("Native broker ready (synthetic feedback only)."):$t("Native broker ready (explicit recovery).")}
+  {#if broker}<p role="status">{broker.mode==="absent"?$t("Native broker not running."):broker.mode==="passive"?$t("Native broker ready (read-only)."):broker.mode==="feedback-simulation"?$t("Native broker ready (synthetic feedback only)."):broker.mode==="ds3-recovery"?$t("Native broker ready (DS3 recovery only)."):$t("Native broker ready (explicit recovery).")}
     {#if broker.mode!=="absent"} {$t("Remaining pilot time at last check:")} {Math.ceil(broker.remainingMs/1000)} s{/if}</p>{/if}
   {#if brokerError}<p role="alert">{$t("Native broker unavailable or incompatible.")}</p>{/if}
   {#if broker?.mode==="feedback-simulation"}<BrokerFeedbackLab /><BrokerPilotSimulation />{/if}

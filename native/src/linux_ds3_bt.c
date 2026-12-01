@@ -9,6 +9,7 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <sys/stat.h>
+#include <sys/vfs.h>
 #include <unistd.h>
 
 static bool driver_at(int fd,gp_ds3_bt_driver *driver)
@@ -78,6 +79,37 @@ gp_result gp_linux_ds3_bt_scan_at(const char *sysfs,gp_ds3_bt_candidate *out,siz
     if(result!=GP_OK){memset(out,0,capacity*sizeof *out);return result;}
     *count=n;return GP_OK;
 }
+
+static bool bind_at(const char *sysfs,const gp_ds3_bt_candidate *selected,bool live)
+{
+    static const char request[]="0005 054c 0268\n";
+    gp_ds3_bt_candidate candidates[GP_DS3_BT_MAX];size_t n=0;
+    char canonical[PATH_MAX],path[PATH_MAX],resolved[PATH_MAX];
+    int dir=-1,fd=-1;struct stat st;struct statfs fs;bool ok=false;
+    if(!sysfs||!selected||selected->driver!=GP_DS3_BT_UNBOUND||
+       (live&&geteuid()!=0)||!realpath(sysfs,canonical)||
+       snprintf(path,sizeof path,"%s/bus/hid/drivers/hid-generic",canonical)>=(int)sizeof path||
+       !realpath(path,resolved)||strcmp(path,resolved))return false;
+    dir=open(path,O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW);
+    if(dir<0)goto done;
+    fd=openat(dir,"new_id",O_WRONLY|O_CLOEXEC|O_NOFOLLOW);
+    if(fd<0||fstat(fd,&st)||!S_ISREG(st.st_mode)||(st.st_mode&0022)||
+       (live&&(st.st_uid!=0||fstatfs(fd,&fs)||(unsigned long)fs.f_type!=0x62656572UL)))goto done;
+    /* Revalidate after opening the fixed attribute. The kernel API is
+     * model-wide; a concurrent device can still arrive after this scan.
+     * Never attempt unbind, arbitrary IDs, a retry or a compensating write. */
+    if(gp_linux_ds3_bt_scan_at(canonical,candidates,GP_DS3_BT_MAX,&n)!=GP_OK||n!=1||
+       candidates[0].driver!=GP_DS3_BT_UNBOUND||!gp_ds3_bt_same(selected,candidates))goto done;
+    ok=write(fd,request,sizeof request-1)==(ssize_t)(sizeof request-1);
+done:
+    if(fd>=0&&close(fd))ok=false;
+    if(dir>=0)close(dir);
+    return ok;
+}
+bool gp_linux_ds3_bt_bind_at(const char *sysfs,const gp_ds3_bt_candidate *selected)
+{return bind_at(sysfs,selected,false);}
+bool gp_linux_ds3_bt_bind_generic(const gp_ds3_bt_candidate *selected)
+{return bind_at("/sys",selected,true);}
 #else
 gp_result gp_linux_ds3_bt_scan_at(const char *sysfs,gp_ds3_bt_candidate *out,size_t capacity,size_t *count)
 {
@@ -88,6 +120,10 @@ gp_result gp_linux_ds3_bt_scan_at(const char *sysfs,gp_ds3_bt_candidate *out,siz
     memset(out,0,capacity*sizeof *out);
     return GP_IO_ERROR;
 }
+bool gp_linux_ds3_bt_bind_at(const char *sysfs,const gp_ds3_bt_candidate *selected)
+{(void)sysfs;(void)selected;return false;}
+bool gp_linux_ds3_bt_bind_generic(const gp_ds3_bt_candidate *selected)
+{(void)selected;return false;}
 #endif
 
 gp_result gp_linux_ds3_bt_scan(gp_ds3_bt_candidate *out,size_t capacity,size_t *count)

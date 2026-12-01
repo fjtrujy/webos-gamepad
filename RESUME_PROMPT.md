@@ -632,3 +632,50 @@ empty; sysfs/dmesg independently confirm Sony probe EIO. Real LS2 and
 passive broker acceptance is complete. Next implement bounded recovery
 adapter/attempt ledger offline and separately authorize physical writes.
 No automatic recovery or persistent privileged service yet.
+
+2026-12-01: API 16 one-shot DS3 recovery pilot implemented and offline tests
+pass (51 macOS + 61 Linux sanitized + 139 contract + 49 browser). Optional
+`sh scripts/build-webos-ds3-pilot.sh` builds two separate ARM executables;
+regular IPK excludes both privileged binaries. Read-only root-operator
+eligibility probe on the TV succeeded for the previously unbound Bluetooth
+DS3; native anonymous Luna registration failed -1027. No mutation or ledger
+reservation, API 16 installation or operator broker arming yet. Next physical
+acceptance is explicit user approval for a model-wide temporary binding
+registration, genuine manager confirmation, fresh button event and RetroArch
+check. Keep Magic Remote and other controllers intact; no policy edits or
+persistent startup. See docs/ds3.md and PLAN.md.
+
+Offline follow-up: provisional exact MTK BT legacy mapping added to C and TS;
+logical Bluetooth grouping uses verified physical/reversed-unique relation
+without rewriting native identity. Reversed-address persistent mappings are
+not migrated and remain session-only. Temporary multiplayer overrides now
+invalidate on capture loss/saturation and capture-mode changes. API 16 is
+installed, but remote execution safety checks blocked the privileged pilot
+startup; do not retry or circumvent that blocked action. Continue with
+ordinary read-only USB input/physical mapping tests when the user can act.
+
+USB F2-only diagnostic now available as opt-in GAMEPAD_BUILD_DS3_USB_DIAGNOSTIC.
+Real retail Sony DS3 .000F on second USB host responded to the single explicit
+F2 query with 18 bytes, errno0, valid identity, same instance. No F5/F4/write.
+Subsequent remote report capture was blocked; do not retry/circumvent that
+operation. Ask user for ordinary USB controller interaction in RetroArch or
+Gamepad Manager with the same cable connected. Root cause and recovery proof
+still pending. Bluetooth privileged startup remains separately blocked.
+
+USB F5-only follow-up: optional standalone diagnostic supports explicit
+--confirmed-f5. Actual unchanged .000F returned eight bytes, errno0,
+validHostFormat=false, sameInstance=true. Immediate normal host snapshot
+all zero axes, LED1, temporary files absent. No output or SET_REPORT;
+unknown response byte must not be replayed. User should test RA with same
+USB connection after pressing PS. Exact LG vendor driver source still
+needed; app jail error fix committed but not installed. No retry of blocked
+capture or privileged Bluetooth broker.
+
+Latest user priority (2026-12-01): reliable Sony DS3 and compatible Bluetooth
+gameplay, manual recovery each TV boot acceptable. Follow
+`docs/bluetooth-acceptance.md`: original first, reconnect and three boot
+cycles, compatible controller separately, then two simultaneous pads in
+RetroArch/MM2. USB gameplay and permanent recovery deferred. Existing
+API 16 pilot is offline-tested but remote startup blocked; do not bypass.
+Begin with current Bluetooth connection/driver state, not further USB
+feature-report experiments. Do not assume same VID/PID means same quirks.

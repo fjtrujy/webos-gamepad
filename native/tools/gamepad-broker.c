@@ -10,6 +10,10 @@
 #include "broker_feedback.h"
 #include "broker_pilot_lab.h"
 #include "ds3_bt_recovery.h"
+#ifdef GP_DS3_BT_OPERATOR_ONLY
+#include "ds3_bt_session.h"
+#include "ds3_bt_webos.h"
+#endif
 #endif
 #include <errno.h>
 #include <fcntl.h>
@@ -43,9 +47,14 @@ static bool service_owned_allowed;
 static gp_broker_feedback feedback;
 static gp_broker_pilot_lab pilot_lab;
 static bool feedback_lab;
+#ifdef GP_DS3_BT_OPERATOR_ONLY
+static gp_ds3_bt_session ds3_session;
+static gp_ds3_bt_webos ds3_adapter;
+#endif
 /* Retail webOS creates the jail root under root-controlled ancestors,
  * but assigns the final directory to the dedicated service account.
- * Only the passive pilot accepts that layout. Never follow a symlink,
+ * Only passive mode and the separately built, operator-armed DS3-only
+ * pilot accept that layout. Never follow a symlink,
  * allow a writable ancestor, or accept an unrelated owner. */
 static bool jail_identity(struct stat *out)
 {
@@ -201,6 +210,49 @@ static bool peer(int fd,uid_t uid,gid_t gid,const struct stat *jail)
     if(snprintf(path,sizeof path,"/proc/%ld/root",(long)c.pid)>=(int)sizeof path||stat(path,&st))return false;
     return st.st_dev==jail->st_dev&&st.st_ino==jail->st_ino;
 }
+#ifdef GP_DS3_BT_OPERATOR_ONLY
+typedef struct {int fd;uid_t uid;gid_t gid;const struct stat *jail;} ds3_peer;
+static bool ds3_authorized(void *context)
+{
+    ds3_peer *p=context;struct pollfd fd={p->fd,POLLIN|POLLRDHUP,0};
+    return !stopped&&jail_current(p->jail)&&peer(p->fd,p->uid,p->gid,p->jail)&&poll(&fd,1,0)==0;
+}
+static bool arm_ds3(const char *address,const char *instance)
+{
+    gp_bt_address selected;gp_ds3_bt_recovery inspection={0};gp_ds3_bt_io io;int64_t now=now_ms();
+    if(geteuid()!=0||now<0||!gp_ds3_bt_address_parse(address,&selected)||!gp_ds3_bt_instance(instance))return false;
+    ds3_adapter.operator_transport=true;ds3_adapter.deadline_ms=now+2000;
+    io=gp_ds3_bt_webos_io(&ds3_adapter);
+    return gp_ds3_bt_prepare(&inspection,&io,&selected)==GP_DS3_BT_PREPARED&&
+        !strcmp(inspection.selected.instance,instance)&&gp_ds3_bt_session_arm(&ds3_session,&inspection.selected);
+}
+static int ds3_dispatch(FILE *out,int argc,char **args,int64_t lifetime)
+{
+    int64_t now=now_ms();gp_ds3_bt_io io;bool accepted=false;
+    if(now<0||now>=lifetime)return 1;
+    ds3_adapter.deadline_ms=now+2100;if(ds3_adapter.deadline_ms>lifetime)ds3_adapter.deadline_ms=lifetime;
+    io=gp_ds3_bt_webos_io(&ds3_adapter);
+    if(argc==2&&!strcmp(args[1],"--ds3-bt-scan")){
+        gp_ds3_bt_candidate rows[GP_DS3_BT_MAX];size_t n=0;
+        if(io.scan(io.context,rows,GP_DS3_BT_MAX,&n)!=GP_OK)goto rejected;
+        return gp_ds3_bt_status_json_ex(out,rows,n,gp_ds3_bt_session_available(&ds3_session,rows,n))?0:1;
+    }
+    if(argc==4&&!strcmp(args[1],"--ds3-bt-prepare")){
+        char nonce[33];
+        accepted=new_token(nonce)&&gp_ds3_bt_session_prepare(&ds3_session,&io,args[2],args[3],nonce);
+    }else if(argc==5&&!strcmp(args[1],"--ds3-bt-confirm")){
+        accepted=gp_ds3_bt_session_confirm(&ds3_session,&io,args[2],!strcmp(args[3],"confirmed"),!strcmp(args[4],"scope-acknowledged"));
+    }else if(argc==3&&!strcmp(args[1],"--ds3-bt-verify")){
+        accepted=gp_ds3_bt_session_verify(&ds3_session,&io,args[2]);
+    }else if(argc==3&&!strcmp(args[1],"--ds3-bt-cancel")){
+        accepted=gp_ds3_bt_session_cancel(&ds3_session,args[2]);
+    }
+    if(accepted)return gp_ds3_bt_session_json(&ds3_session,out)?0:1;
+rejected:
+    fputs("{\"returnValue\":false,\"errorCode\":14,\"errorText\":\"DS3 recovery session or operation unavailable\"}\n",out);
+    return ferror(out)?1:0;
+}
+#endif
 #endif
 static uint32_t length_decode(const unsigned char b[4])
 {
@@ -239,8 +291,20 @@ static int dispatch(FILE *out,int argc,char **args,gp_broker_consent *consent,bo
         int64_t now=now_ms(),remaining=lifetime-now;
         if(now<0||remaining<=0||stopped)return 1;
         fprintf(out,"{\"returnValue\":true,\"protocolVersion\":%d,\"mode\":\"%s\",\"remainingMs\":%ld}\n",
-            GP_BROKER_PROTOCOL_VERSION,feedback_lab?"feedback-simulation":recovery?"recovery":"passive",(long)remaining);
+            GP_BROKER_PROTOCOL_VERSION,
+#ifdef GP_DS3_BT_OPERATOR_ONLY
+            "ds3-recovery",
+#else
+            feedback_lab?"feedback-simulation":recovery?"recovery":"passive",
+#endif
+            (long)remaining);
         return ferror(out)?1:0;
+    }
+#ifdef GP_DS3_BT_OPERATOR_ONLY
+    return ds3_dispatch(out,argc,args,lifetime);
+#endif
+    if(argc>1&&!strncmp(args[1],"--ds3-bt-",9)&&strcmp(args[1],"--ds3-bt-scan")){
+        fputs("{\"returnValue\":false,\"errorCode\":14,\"errorText\":\"Explicit DS3 operator pilot required\"}\n",out);return ferror(out)?1:0;
     }
     if(feedback_lab||(argc>1&&!strncmp(args[1],"--feedback-",11))){
         int64_t now=now_ms();unsigned slot=0,a=0,b=0,duration=0;
@@ -385,12 +449,27 @@ static void request(int fd,uid_t uid,gid_t gid,const struct stat *jail,int64_t l
     if(stopped||now_ms()>=lifetime||!jail_current(jail)||!peer(fd,uid,gid,jail)){gp_broker_consent_clear(consent);return;}
     out=open_memstream(&response,&count);
     if(!out){gp_broker_consent_clear(consent);return;}
+#ifdef GP_DS3_BT_OPERATOR_ONLY
+    ds3_peer authorized={fd,uid,gid,jail};
+    ds3_adapter.authorized=ds3_authorized;ds3_adapter.authorization_context=&authorized;
+#endif
     rc=dispatch(out,argc,args,consent,recovery,lifetime);
-    if(fclose(out)||rc||!count||count>GP_BROKER_MAX_RESPONSE||!jail_current(jail)||!peer(fd,uid,gid,jail)){free(response);gp_broker_consent_clear(consent);gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);gp_feedback_pilot_close(&pilot_lab.pilot);return;}
+#ifdef GP_DS3_BT_OPERATOR_ONLY
+    ds3_adapter.authorized=NULL;ds3_adapter.authorization_context=NULL;
+#endif
+    if(fclose(out)||rc||!count||count>GP_BROKER_MAX_RESPONSE||!jail_current(jail)||!peer(fd,uid,gid,jail)){
+#ifdef GP_DS3_BT_OPERATOR_ONLY
+        gp_ds3_bt_session_invalidate(&ds3_session);
+#endif
+        free(response);gp_broker_consent_clear(consent);gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);gp_feedback_pilot_close(&pilot_lab.pilot);return;}
     length_encode(header,count);
     deadline=now_ms()+IO_MS;
     if(deadline>lifetime)deadline=lifetime;
-    if(!transfer(fd,header,4,true,deadline)||!transfer(fd,response,count,true,deadline)){gp_broker_consent_clear(consent);gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);gp_feedback_pilot_close(&pilot_lab.pilot);}
+    if(!transfer(fd,header,4,true,deadline)||!transfer(fd,response,count,true,deadline)){
+#ifdef GP_DS3_BT_OPERATOR_ONLY
+        gp_ds3_bt_session_invalidate(&ds3_session);
+#endif
+        gp_broker_consent_clear(consent);gp_capture_session_close(&stream);gp_broker_feedback_close(&feedback);gp_feedback_pilot_close(&pilot_lab.pilot);}
     free(response);
 }
 static int serve(const char *name,uid_t uid,gid_t gid,unsigned seconds,bool recovery)
@@ -408,7 +487,12 @@ static int serve(const char *name,uid_t uid,gid_t gid,unsigned seconds,bool reco
     deadline+=(int64_t)seconds*1000;
     stream_manager=gp_multiplayer_create();
     if(!stream_manager){close(fd);return 1;}
-    puts(feedback_lab?"BROKER READY (feedback simulation only)":recovery?"BROKER READY (explicit recovery enabled)":"BROKER READY (passive only)");fflush(stdout);
+#ifdef GP_DS3_BT_OPERATOR_ONLY
+    puts("BROKER READY (operator-armed DS3 recovery only)");
+#else
+    puts(feedback_lab?"BROKER READY (feedback simulation only)":recovery?"BROKER READY (explicit recovery enabled)":"BROKER READY (passive only)");
+#endif
+    fflush(stdout);
     while(ready(fd,POLLIN,deadline)){
         if(!jail_current(&jail))break;
         client=accept4(fd,NULL,NULL,SOCK_CLOEXEC|SOCK_NONBLOCK);
@@ -457,6 +541,12 @@ int main(int argc,char **argv)
 #else
     unsigned uid,gid,seconds;
     signal(SIGTERM,stop);signal(SIGINT,stop);signal(SIGPIPE,SIG_IGN);
+#ifdef GP_DS3_BT_OPERATOR_ONLY
+    if(argc==8&&!strcmp(argv[1],"--serve-ds3-pilot")&&number(argv[3],INT_MAX,&uid)&&uid&&number(argv[4],INT_MAX,&gid)&&number(argv[5],180,&seconds)&&seconds&&arm_ds3(argv[6],argv[7]))
+        return serve(argv[2],(uid_t)uid,(gid_t)gid,seconds,false);
+    fputs("Usage: --serve-ds3-pilot NAME UID GID SECONDS ADDRESS INSTANCE (one controller, explicit operator authorization)\n",stderr);
+    return 2;
+#endif
     if(argc==6&&!strcmp(argv[1],"--serve-feedback-simulation")&&number(argv[3],INT_MAX,&uid)&&number(argv[4],INT_MAX,&gid)&&number(argv[5],180,&seconds)){
         feedback_lab=true;return serve(argv[2],(uid_t)uid,(gid_t)gid,seconds,false);
     }

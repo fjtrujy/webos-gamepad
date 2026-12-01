@@ -1,5 +1,6 @@
 #define _XOPEN_SOURCE 700
 #include "gamepad/ds3_usb.h"
+#include "ds3_usb_probe.h"
 #include <string.h>
 
 #ifdef GAMEPAD_HAVE_HIDRAW
@@ -79,41 +80,50 @@ static int get_feature(void *context, uint8_t id, uint8_t *data, size_t size)
     return ioctl(ctx->fd, HIDIOCGFEATURE(size), data);
 }
 
-gp_snapshot_result gp_linux_ds3_inspect(const gp_device *device, gp_ds3_usb_info *info)
+static gp_snapshot_result open_usb(const gp_device *device, usb_context *ctx)
 {
     char parent[GP_SYSFS_SIZE], path[PATH_MAX], expected[PATH_MAX];
-    usb_context ctx = {-1, "", ""};
     DIR *dir;
     struct dirent *entry;
     unsigned visited = 0, matches = 0;
-    gp_ds3_result result;
-    gp_ds3_io io = { &ctx, check_usb, get_feature, NULL, NULL };
-    if (!info || !gp_ds3_usb_parent(device, parent, sizeof(parent)))
+    if (!gp_ds3_usb_parent(device, parent, sizeof(parent)))
         return GP_SNAPSHOT_UNSUPPORTED;
-    memset(info, 0, sizeof(*info));
     snprintf(expected, sizeof(expected), "/sys%s", parent);
-    if (!realpath(expected, ctx.parent) || strcmp(expected, ctx.parent) != 0)
+    if (!realpath(expected, ctx->parent) || strcmp(expected, ctx->parent) != 0)
         return GP_SNAPSHOT_GONE;
-    if (!sony_driver(ctx.parent))
+    if (!sony_driver(ctx->parent))
         return GP_SNAPSHOT_UNSUPPORTED;
     dir = opendir("/sys/class/hidraw");
     if (!dir)
         return errno == EACCES ? GP_SNAPSHOT_PERMISSION : GP_SNAPSHOT_UNSUPPORTED;
     while ((entry = readdir(dir)) != NULL) {
         if (++visited > 256) { matches = 2; break; }
-        if (!linked_parent(entry->d_name, ctx.parent))
+        if (!linked_parent(entry->d_name, ctx->parent))
             continue;
         if (++matches != 1)
             break;
-        memcpy(ctx.node, entry->d_name, strlen(entry->d_name) + 1);
+        memcpy(ctx->node, entry->d_name, strlen(entry->d_name) + 1);
     }
     closedir(dir);
     if (matches != 1)
         return GP_SNAPSHOT_UNSUPPORTED;
-    snprintf(path, sizeof(path), "/dev/%s", ctx.node);
-    ctx.fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);
-    if (ctx.fd < 0)
+    snprintf(path, sizeof(path), "/dev/%s", ctx->node);
+    ctx->fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);
+    if (ctx->fd < 0)
         return errno == EACCES || errno == EPERM ? GP_SNAPSHOT_PERMISSION : GP_SNAPSHOT_GONE;
+    return GP_SNAPSHOT_OK;
+}
+
+gp_snapshot_result gp_linux_ds3_inspect(const gp_device *device, gp_ds3_usb_info *info)
+{
+    usb_context ctx = {-1, "", ""};
+    gp_ds3_result result;
+    gp_snapshot_result opened;
+    gp_ds3_io io = { &ctx, check_usb, get_feature, NULL, NULL };
+    if (!info) return GP_SNAPSHOT_INVALID;
+    memset(info, 0, sizeof(*info));
+    opened = open_usb(device, &ctx);
+    if (opened != GP_SNAPSHOT_OK) return opened;
     result = gp_ds3_inspect(&io, &info->controller, &info->host);
     close(ctx.fd);
     if (result == GP_DS3_OK)
@@ -122,6 +132,42 @@ gp_snapshot_result gp_linux_ds3_inspect(const gp_device *device, gp_ds3_usb_info
     return result == GP_DS3_CHANGED ? GP_SNAPSHOT_GONE :
         result == GP_DS3_UNSUPPORTED ? GP_SNAPSHOT_UNSUPPORTED : GP_SNAPSHOT_IO;
 }
+
+/* Compiled only into the explicit standalone diagnostic. No manager method,
+ * normal inventory command, or automatic fallback invokes this operation. */
+#ifdef GP_DS3_USB_F2_DIAGNOSTIC
+#include "linux_identity.h"
+static gp_snapshot_result probe_feature(const gp_device *device, gp_ds3_f2_result *out, bool host)
+{
+    usb_context ctx = {-1, "", ""};
+    gp_snapshot_result result;
+    gp_bt_address address;
+    uint8_t report[GP_DS3_F2_LENGTH] = {0};
+    size_t size=host?GP_DS3_F5_LENGTH:GP_DS3_F2_LENGTH;
+    if (!out) return GP_SNAPSHOT_INVALID;
+    memset(out, 0, sizeof(*out));
+    if (!gp_linux_fresh_candidate(device)) return GP_SNAPSHOT_GONE;
+    result = open_usb(device, &ctx);
+    if (result != GP_SNAPSHOT_OK) return result;
+    if (!check_usb(&ctx) || !gp_linux_fresh_candidate(device)) {
+        close(ctx.fd); return GP_SNAPSHOT_GONE;
+    }
+    out->attempted = true;
+    report[0]=host?0xf5:0xf2;
+    errno = 0;
+    out->length = ioctl(ctx.fd, HIDIOCGFEATURE(size), report);
+    out->error = out->length < 0 ? errno : 0;
+    out->valid_identity = out->length >= 0 && (size_t)out->length<=size &&
+        (host?gp_ds3_decode_host(report,(size_t)out->length,&address):gp_ds3_decode_identity(report,(size_t)out->length,&address));
+    out->same_instance = check_usb(&ctx) && gp_linux_fresh_candidate(device);
+    close(ctx.fd);
+    return out->same_instance ? GP_SNAPSHOT_OK : GP_SNAPSHOT_GONE;
+}
+gp_snapshot_result gp_linux_ds3_f2_probe(const gp_device *device,gp_ds3_f2_result *out)
+{return probe_feature(device,out,false);}
+gp_snapshot_result gp_linux_ds3_f5_probe(const gp_device *device,gp_ds3_f2_result *out)
+{return probe_feature(device,out,true);}
+#endif
 #else
 gp_snapshot_result gp_linux_ds3_inspect(const gp_device *device, gp_ds3_usb_info *info)
 {

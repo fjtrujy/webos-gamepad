@@ -13,7 +13,7 @@ static const gp_bt_address new_host = {{2, 0, 0, 0, 0, 3}};
 typedef struct {
     gp_bt_address controller, host;
     bool supported, backup_ok, ignore_write, disconnect_on_write, swap_on_backup;
-    bool change_host_on_backup, fail_write, disconnect_after_f2, malformed_f5;
+    bool change_host_on_backup, fail_write, disconnect_after_f2, malformed_f5, wrong_f5_prefix;
     unsigned reads, writes, backups;
 } fixture;
 
@@ -37,6 +37,7 @@ static int get(void *context, uint8_t id, uint8_t *data, size_t size)
     } else if (id == 0xf5 && size == GP_DS3_F5_LENGTH) {
         memcpy(data + 2, f->host.bytes, 6);
         if (f->malformed_f5) return (int)size - 1;
+        if (f->wrong_f5_prefix) data[0] = 0;
     } else
         return -1;
     return (int)size;
@@ -118,6 +119,9 @@ int main(void)
     CHECK(gp_ds3_prepare(&io, &new_host, &plan) == GP_DS3_CHANGED && f.reads == 1 && f.writes == 0);
     f = fresh(); f.malformed_f5 = true;
     CHECK(gp_ds3_prepare(&io, &new_host, &plan) == GP_DS3_READ_FAILED && !plan.prepared);
+    f = fresh(); f.wrong_f5_prefix = true;
+    CHECK(gp_ds3_prepare(&io, &new_host, &plan) == GP_DS3_READ_FAILED && !plan.prepared);
+    CHECK(f.reads == 2 && f.writes == 0 && f.backups == 0);
     f = fresh(); f.change_host_on_backup = true;
     CHECK(gp_ds3_prepare(&io, &new_host, &plan) == GP_DS3_OK);
     CHECK(gp_ds3_commit(&io, &plan, true) == GP_DS3_CHANGED && f.writes == 0);

@@ -35,6 +35,17 @@ static bool legacy_shape(const gp_device *d,const gp_snapshot *s)
     for(i=0;i<=62;i++)if(i<3||i==5||i>=40){a=axis(s,i);if(!a||a->minimum!=0||a->maximum!=(i>=59?1023:255))return false;}
     return true;
 }
+/* Observed retail MTK Bluetooth capability signature. The associations
+ * remain provisional suggestions; no sensor or pressure role is inferred. */
+static bool legacy_bt_shape(const gp_device *d,const gp_snapshot *s)
+{
+    unsigned i;const gp_axis *a;
+    if(d->bus!=5||d->vendor!=0x054c||d->product!=0x0268||d->version!=0x0100||
+       memcmp(d->name,"MTK HID",sizeof "MTK HID")||s->button_count!=16||s->axis_count!=28)return false;
+    for(i=288;i<=303;i++)if(!button(s,i))return false;
+    for(i=0;i<=63;i++)if(i<3||i==5||i>=40){a=axis(s,i);if(!a||a->minimum!=0||a->maximum!=255||a->flat!=15)return false;}
+    return true;
+}
 static bool hat(const gp_axis *a)
 {return a&&a->code>=16&&a->code<=23&&a->minimum==-1&&a->maximum==1&&!a->flat;}
 static bool modern_shape(const gp_device *d,const gp_snapshot *s)
@@ -60,12 +71,12 @@ static void stick(gp_mapping *m,const gp_snapshot *s,unsigned role,unsigned x,un
 }
 gp_mapping_template gp_mapping_suggest(const gp_device *d,const gp_snapshot *s,gp_mapping *out)
 {
-    gp_event_stream validation;gp_mapping result={0};bool old;unsigned i;
+    gp_event_stream validation;gp_mapping result={0};bool old,bt;unsigned i;
     const gp_button_binding *table;
     if(!out)return GP_TEMPLATE_NONE;
     memset(out,0,sizeof *out);
     if(!supported(d)||!gp_event_stream_init(&validation,s))return GP_TEMPLATE_NONE;
-    old=legacy_shape(d,s);
+    bt=legacy_bt_shape(d,s);old=legacy_shape(d,s)||bt;
     if(!old){
         if(d->vendor==0x054c&&d->product==0x0268)for(i=288;i<=303;i++)if(button(s,i))return GP_TEMPLATE_NONE;
         if(!button(s,304)||!button(s,305)||!button(s,307)||!button(s,308))return GP_TEMPLATE_NONE;
@@ -78,5 +89,5 @@ gp_mapping_template gp_mapping_suggest(const gp_device *d,const gp_snapshot *s,g
         if(hat(axis(s,16))&&!button(s,546)&&!button(s,547))add_axis(&result,GP_DPAD_X,axis(s,16),GP_AXIS_HAT);
         if(hat(axis(s,17))&&!button(s,544)&&!button(s,545))add_axis(&result,GP_DPAD_Y,axis(s,17),GP_AXIS_HAT);
     }
-    *out=result;return old?GP_TEMPLATE_LEGACY_DS3_USB:GP_TEMPLATE_STANDARD_LINUX;
+    *out=result;return bt?GP_TEMPLATE_LEGACY_DS3_MTK_BT:old?GP_TEMPLATE_LEGACY_DS3_USB:GP_TEMPLATE_STANDARD_LINUX;
 }

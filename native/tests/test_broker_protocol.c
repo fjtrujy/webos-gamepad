@@ -17,6 +17,15 @@ int main(void)
      CHECK(!gp_broker_encode(3,status,buffer,&size));
      status[1]="--ds3-bt-bind";CHECK(!gp_broker_encode(2,status,buffer,&size));
      status[1]="--ds3-bt-activate";CHECK(!gp_broker_encode(2,status,buffer,&size));}
+    {char *recovery[]={"broker","--ds3-bt-prepare","02:11:22:33:44:55","0005:054C:0268.0002","scope-acknowledged"};
+     CHECK(gp_broker_encode(4,recovery,buffer,&size)&&gp_broker_parse(buffer,size,decoded,&count)&&count==4);
+     recovery[3]="0003:054C:0268.0002";CHECK(!gp_broker_encode(4,recovery,buffer,&size));
+     recovery[3]="0005:054C:0268.0002/";CHECK(!gp_broker_encode(4,recovery,buffer,&size));
+     recovery[1]="--ds3-bt-confirm";recovery[2]="0123456789abcdef0123456789abcdef";recovery[3]="confirmed";
+     CHECK(gp_broker_encode(5,recovery,buffer,&size));CHECK(!gp_broker_encode(4,recovery,buffer,&size));
+     recovery[4]="false";CHECK(!gp_broker_encode(5,recovery,buffer,&size));
+     recovery[1]="--ds3-bt-verify";CHECK(gp_broker_encode(3,recovery,buffer,&size));
+     recovery[1]="--ds3-bt-cancel";CHECK(gp_broker_encode(3,recovery,buffer,&size));}
     CHECK(gp_broker_encode(11,args,buffer,&size));
     CHECK(gp_broker_parse(buffer,size,decoded,&count)&&count==11);
     for(i=1;i<count;i++)CHECK(!strcmp(decoded[i],args[i]));

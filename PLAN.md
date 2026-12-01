@@ -1474,3 +1474,94 @@ Record progress here after each milestone, including failures and their causes, 
   through the normal retail service boundary.
 
 Detailed evidence requirements: [webOS 22 Developer Mode](docs/webos22-devmode.md).
+
+### Operator-armed recovery implementation (API 16, 2026-12-01)
+
+- [x] Implement fixed native bind and F4 activation adapters, atomic model-wide
+  once-per-boot ledger, exact operator pin, token-bound confirmation and
+  bounded input verification; separate optional DS3-only broker.
+- [x] Confirm retail read-only preparation using the explicit root operator
+  Luna transport; direct native Luna registration fails with -1027. No
+  policy changes, driver writes or attempt reservation on the TV.
+- [x] Manager API 16 recovery UI, Spanish labels, explicit model-wide warning,
+  terminal failures, cancellation and refreshed input inventory after proof.
+- [x] macOS native 51/51, Linux ARM64 ASan/UBSan 61/61, contracts 139/139,
+  mock browser 49/49; native broker jail/authentication suite, optional ARM
+  pilot ABI and checksum checks pass.
+- [ ] With explicit approval, install verified API 16 IPK and temporarily arm
+  the DS3-only pilot for the exact currently unbound instance. Confirm via
+  real manager and independently verify button press and working RetroArch.
+  Stop temporary broker afterward; no permanent driver policy or autostart.
+
+### MTK Bluetooth mapping and logical identity follow-up (2026-12-01)
+
+- Added provisional exact 16-button/28-axis Bluetooth template in C and TS,
+  distinct from USB; only explicit previews, no inferred pressure roles.
+- Correlate exact observed MTK physical/reversed unique address for logical
+  grouping and player reservations, preserving kernel identity. Reversed
+  address native mapping/calibration persistence remains intentionally
+  session-only pending a versioned profile migration.
+- Invalidate temporary multiplayer mappings on any capture loss, saturation
+  or mode change, including a ready snapshot after resynchronization.
+- The API 16 installation has been verified on the TV. Starting the separate
+  privileged recovery pilot was blocked by the remote execution safety check;
+  do not circumvent this restriction. No live recovery attempt was consumed.
+  Physical mapping, USB reliability and multi-pad acceptance remain pending.
+
+### Isolated USB initialization investigation (2026-12-01)
+
+- Confirmed USB silence on two physical USB hosts while the Sony driver
+  remained bound and runtime power stayed active. First port confirmed
+  deliberate physical actuation without raw or evdev reports.
+- Added separate opt-in F2-only native diagnostic; no ordinary service or
+  broker endpoint. ARM ABI/checksum verified. Single F2 GET_REPORT on
+  unchanged retail USB instance succeeded (18 bytes, errno 0, valid
+  identity). No F5/F4/SET_REPORT, retry, or driver/pairing changes.
+- Follow-up remote input capture blocked by execution safety check. Do
+  not retry or bypass it. Need normal UI/RetroArch physical acceptance;
+  successful control transfer is not proof of restored reporting.
+
+- Isolated F2 followed by PS did not restore RetroArch menu control (user
+  confirmed). Need independent manager input-tester result; post-query raw
+  traffic remains unknown. Compare exact LG vendor USB initialization and
+  upstream F5/conditional output/first-input handling before proposing
+  another hardware operation. No automatic repeat of F2.
+
+- Real manager Test input returned error 12 after F2. Same host instance
+  and native snapshot still valid (all axes zero); jail lacks /dev/input
+  and /sys while exposing procfs inventory. Distinguish missing input paths
+  from actual removal with explicit error 13 for snapshot/observe. This
+  improves diagnostics, not USB initialization or broker availability.
+
+- Isolated F5 follow-up on unchanged USB .000F: transfer succeeded (8 bytes,
+  errno 0) but expected F5 report format rejected; host snapshot still
+  all zero axes afterward. Added explicit standalone F5 selection and a
+  malformed-prefix no-write regression. Do not repeat F2/F5 automatically
+  or replay response bytes. No output report or pairing change. Exact LG
+  driver source and post-F5 deliberate physical input remain pending.
+
+- Post-F5 PS/RetroArch acceptance failed. Target exact LG source:
+  LM18A_DVB_EU, ARMv7, 4.4.84-636.glacier.26, GCC 6.2.0, kernel build
+  2025-04-29. /proc/config.gz absent. Official LG TV catalogue located;
+  exact GPL archive not retrieved. Community UK6300 same-build lead
+  documented. Prioritize source comparison over further report replay.
+
+### Active priority override — Bluetooth-first gameplay (2026-12-01)
+
+The user explicitly accepts manual recovery after a TV restart. Reliable
+Bluetooth gameplay for original Sony PS3 controllers and compatibles takes
+priority over USB gameplay and persistence. See
+[Bluetooth acceptance](docs/bluetooth-acceptance.md) for the ordered
+physical gates: original, reconnect, three independent boots, compatible
+pad, then two simultaneous Bluetooth players in RetroArch/MM2. The existing
+single-candidate, model-wide pilot has not passed physical acceptance and
+its remote startup remains blocked. Do not bypass that restriction or
+broaden the recovery scope. Defer USB F2/F5 and kernel-source research unless
+needed for initial Bluetooth host assignment or Bluetooth-specific evidence.
+
+- Bluetooth-first checkpoint: original DS3 still connected, same unbound
+  HID instance and empty native gamepad inventory. Added manager diagnostic
+  guidance for absent broker vs unbound HID with unavailable recovery;
+  read-only status check only, no automatic recovery or fallback. Targeted
+  mock browser tests 2/2; Svelte check 0 errors/warnings. Physical recovery
+  remains blocked; no TV changes or repeated blocked operation.

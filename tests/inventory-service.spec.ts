@@ -15,8 +15,8 @@ function setup(run: Parameters<typeof registerInventoryService>[1],
 
 test("service exposes only inventory and explicitly gated XInput recovery", async () => {
   const { handlers, request } = setup(done => done(null, '{"returnValue":true,"devices":[]}'));
-  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "ds3/recoveryStatus", "feedback/pilotSimulation", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/motion", "input/observe", "input/snapshot", "input/touch", "xinput/initialize", "xinput/inspect"]);
-  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 15, readOnly: false, xinputInitialization: true });
+  expect(Object.keys(handlers).sort()).toEqual(["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "ds3/recovery", "ds3/recoveryStatus", "feedback/pilotSimulation", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/motion", "input/observe", "input/snapshot", "input/touch", "xinput/initialize", "xinput/inspect"]);
+  expect(await request("health")).toEqual({ returnValue: true, apiVersion: 16, readOnly: false, xinputInitialization: true });
   expect(Object.keys(handlers).every(name=>/^(?:[A-Za-z0-9_]+\/)*[A-Za-z0-9_]+$/.test(name))).toBe(true);
   expect(await request("input/list", { subscribe: false })).toEqual({ returnValue: true, devices: [] });
 });
@@ -130,6 +130,15 @@ test("snapshot reports native disconnect instead of a successful neutral state",
   expect(await request("input/snapshot", payload, false, "com.fjtrujy.webosgamepad")).toEqual({
     returnValue: false, errorCode: 12, errorText: "Controller changed or disconnected"
   });
+});
+
+test("missing kernel input paths are distinct from a disconnected controller", async () => {
+  const payload = {event:"event7",bus:3,vendor:0x054c,product:0x0268,version:273,
+    name:"Controller",unique:"",physical:"usb-fixture",sysfs:"/devices/fixture/input/input7"};
+  const failure={returnValue:false,errorCode:13,errorText:"Native input paths unavailable in service environment; check read-only broker status"};
+  const {request}=setup(()=>{},(_args,done)=>done(null,JSON.stringify(failure)));
+  expect(await request("input/snapshot",payload)).toEqual(failure);
+  expect(await request("input/observe",payload)).toEqual(failure);
 });
 
 test("DS3 inspection accepts only the manager's selected USB DS3 and never enables writes", async () => {
@@ -607,4 +616,33 @@ test("auxiliary observation is explicit, selected, bounded and redacted",async()
     const before=response;response={...response,state:{...response.state,contacts}};
     expect(await request("input/touch",selected)).toMatchObject({errorCode:4});response=before;
   }
+});
+
+test("DS3 recovery is manager-only, scoped, token-bound and distinguishes physical proof",async()=>{
+  const token="0123456789abcdef0123456789abcdef";
+  const prepare={action:"prepare",address:"02:11:22:33:44:55",instance:"0005:054C:0268.0002"};
+  const confirm={action:"confirm",token,confirmed:true,scopeAcknowledged:true};
+  const verify={action:"verify",token};
+  const calls:string[][]=[];
+  let response:Record<string,unknown>={returnValue:true,phase:"prepared",token,bindAttempted:false,activationAttempted:false,physicalVerified:false};
+  const {request}=setup(done=>done(null,'{"returnValue":true,"devices":[]}'),(args,done)=>{calls.push(args);done(null,JSON.stringify(response));});
+  expect(await request("ds3/recovery",prepare,false,"other.app")).toMatchObject({errorCode:6});
+  expect(await request("ds3/recovery",prepare,true)).toMatchObject({errorCode:1});
+  for(const payload of [{...prepare,path:"/sys"},{...prepare,address:"00:00:00:00:00:00"},{...prepare,instance:"0003:054C:0268.0002"},{...confirm,confirmed:false},{...confirm,scopeAcknowledged:false},{...verify,token:"bad"},{...verify,report:[244]}])
+    expect(await request("ds3/recovery",payload)).toMatchObject({errorCode:1});
+  expect(calls).toHaveLength(0);
+  expect(await request("ds3/recovery",prepare)).toEqual(response);
+  expect(calls[0]).toEqual(["--ds3-bt-prepare",prepare.address,prepare.instance]);
+  response={...response,phase:"await-input",bindAttempted:true,activationAttempted:true};
+  expect(await request("ds3/recovery",confirm)).toEqual(response);
+  expect(calls[1]).toEqual(["--ds3-bt-confirm",token,"confirmed","scope-acknowledged"]);
+  response={...response,phase:"ready",physicalVerified:true};
+  expect(await request("ds3/recovery",confirm)).toMatchObject({errorCode:4});
+  expect(await request("ds3/recovery",verify)).toEqual(response);
+  expect(calls[3]).toEqual(["--ds3-bt-verify",token]);
+  for(const bad of [{...response,physicalVerified:false},{...response,token:"f".repeat(32)},{...response,activationAttempted:false}]){
+    const saved=response;response=bad;expect(await request("ds3/recovery",verify)).toMatchObject({errorCode:4});response=saved;
+  }
+  response={...response,phase:"cancelled",physicalVerified:false};
+  expect(await request("ds3/recovery",{action:"cancel",token})).toEqual(response);
 });
