@@ -253,3 +253,21 @@ recipient cannot prevent delivery to the others. The service validates
 and normalizes all inventory rows and button/axis snapshot fields at
 the boundary (including fixed observations) using the same ordered
 code/range rules as capture. Unsolicited helper fields are discarded.
+
+Persistent capture service history: validate monotonic counters and deltas,
+unchanged capability schema (including after loss), terminal disconnection,
+and state changes accounted for by changed frames or a new loss baseline.
+Keep previous validated state only for verification, never replay it as a
+new response. Transport failure or malformed history disables further
+reads/lease renewals; retain token only for explicit stop. A native GONE
+response clears the token. No retry or implicit session start.
+
+The capture-endurance regression uses real nonblocking pipes with the
+portable event pump, multiplayer manager, readiness scheduler and lease
+implementation. Fixed seed, 1,500 sessions of 2/3/4 readers, 96,000 steps,
+235,175 delivered frames, 17,345 injected losses, 3,506 disconnections,
+12,000 valid renewals, 88 intentionally failed starts and 4,587 reader
+opens matched by closes. Checks descriptor closure, independent reference
+counts/state after every step, old tokens, HUP, inventory removal, explicit
+stop, expiry and clock regression. Host-only synthetic stress, not real
+controller or whole LS2/broker lifetime performance.

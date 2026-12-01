@@ -501,3 +501,10 @@ Native identity uses gp_inventory_unique_match and pinned sysfs/input
 node inode/rdev. Faster stat/fstat checks replace repeated realpath/dev
 attribute reads on the capture hot path. Synthetic Linux identity benchmark
 roughly 50% lower cost; no TV access. Next stress capture session lifecycle.
+
+Persistent capture stress: test-capture-endurance, 1500 sessions, 235175
+frames, 17345 loss injections, 3506 disconnects and 4587 matched opens/
+closes; real nonblocking pipes and production capture/session code.
+LS2 history checks schema/counters/terminal status; invalid read retains
+cleanup-only token (no renewal); native gone clears token.
+Next portable motion/touch decoder, no auxiliary device access yet.

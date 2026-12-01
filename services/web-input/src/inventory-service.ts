@@ -70,7 +70,10 @@ function cleanInventory(value:unknown):Record<string,unknown>[]|undefined{
   }
   return clean;
 }
-function cleanState(value:unknown,compact=false):Record<string,unknown>|undefined{
+type CleanState={returnValue:true;buttons:{code:number;pressed:boolean}[];axes:{code:number;value:number;minimum:number;maximum:number;flat:number}[]};
+type CapturePlayer={slot:number;status:string;frames:number;changedFrames:number;buttonTransitions:number;lost:number;saturated:boolean;state:CleanState|null};
+type CaptureHistory={last:CapturePlayer;baseline:CleanState|null};
+function cleanState(value:unknown,compact=false):CleanState|undefined{
   if(!value||typeof value!=="object"||Array.isArray(value))return;
   const s=value as Record<string,unknown>;
   if((!compact&&s.returnValue!==true)||!Array.isArray(s.buttons)||s.buttons.length>36||!Array.isArray(s.axes)||s.axes.length>64)return;
@@ -91,19 +94,48 @@ function cleanState(value:unknown,compact=false):Record<string,unknown>|undefine
   }
   return {returnValue:true,buttons,axes};
 }
-function capturePlayers(value:unknown,slots:number[],compact=false):Record<string,unknown>[]|undefined{
+function capturePlayers(value:unknown,slots:number[],compact=false):CapturePlayer[]|undefined{
   if(!Array.isArray(value)||value.length!==slots.length)return;
   const seen:number[]=[];
-  const clean:Record<string,unknown>[]=[];
+  const clean:CapturePlayer[]=[];
   for(const p of value){
     if(!p||typeof p!=="object"||slots.indexOf(p.slot)<0||seen.indexOf(p.slot)>=0||
       ["ready","lost","disconnected"].indexOf(p.status)<0||!u32(p.frames)||!u32(p.changedFrames)||
-      !u32(p.buttonTransitions)||!u32(p.lost)||p.changedFrames>p.frames||p.buttonTransitions>p.changedFrames*36||typeof p.saturated!=="boolean")return;
+      !u32(p.buttonTransitions)||!u32(p.lost)||p.changedFrames>p.frames||p.buttonTransitions>p.changedFrames*36||typeof p.saturated!=="boolean"||(p.status==="lost"&&!p.lost))return;
     const state=p.status==="ready"?cleanState(p.state,compact):null;
     if(p.status==="ready"?!state:p.state!==null)return;
-    seen.push(p.slot);clean.push({slot:p.slot,status:p.status,frames:p.frames,changedFrames:p.changedFrames,buttonTransitions:p.buttonTransitions,lost:p.lost,saturated:p.saturated,state});
+    seen.push(p.slot);clean.push({slot:p.slot,status:p.status,frames:p.frames,changedFrames:p.changedFrames,buttonTransitions:p.buttonTransitions,lost:p.lost,saturated:p.saturated,state:state||null});
   }
   return clean;
+}
+
+// Keep only the last validated counters and last ready schema for this
+// session. Never reconstruct or return a cached native response.
+function nextCaptureHistory(previous:CaptureHistory[],players:CapturePlayer[]):CaptureHistory[]{
+  return players.map(row=>{
+    const old=previous.filter(h=>h.last.slot===row.slot)[0];
+    if(old){
+      const p=old.last;
+      if(row.frames<p.frames||row.changedFrames<p.changedFrames||row.buttonTransitions<p.buttonTransitions||row.lost<p.lost||
+         (p.saturated&&!row.saturated)||(p.status==="disconnected"&&(row.status!=="disconnected"||row.frames!==p.frames||
+          row.changedFrames!==p.changedFrames||row.buttonTransitions!==p.buttonTransitions||row.lost!==p.lost||row.saturated!==p.saturated)))
+        throw Error("Invalid capture history");
+      if(!row.saturated&&(row.changedFrames-p.changedFrames>row.frames-p.frames||
+         row.buttonTransitions-p.buttonTransitions>(row.changedFrames-p.changedFrames)*36||
+         (p.status==="ready"&&row.status==="lost"&&row.lost===p.lost)))throw Error("Invalid capture counter deltas");
+      if(old.baseline&&row.state){
+        const a=old.baseline,b=row.state;
+        if(a.buttons.length!==b.buttons.length||a.axes.length!==b.axes.length||
+           a.buttons.some((v,i)=>v.code!==b.buttons[i].code)||
+           a.axes.some((v,i)=>{const n=b.axes[i];return v.code!==n.code||v.minimum!==n.minimum||v.maximum!==n.maximum||v.flat!==n.flat;}))
+          throw Error("Capture capabilities changed");
+        if(p.status==="ready"&&!row.saturated&&row.changedFrames===p.changedFrames&&row.lost===p.lost&&
+           (a.buttons.some((v,i)=>v.pressed!==b.buttons[i].pressed)||a.axes.some((v,i)=>v.value!==b.axes[i].value)))
+          throw Error("Unaccounted capture state change");
+      }
+    }
+    return {last:row,baseline:row.state||(old?old.baseline:null)};
+  });
 }
 
 function snapshotArgs(payload: Record<string, unknown> | undefined): string[] | undefined {
@@ -125,7 +157,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
   // Only one pending selection. A service restart invalidates consent;
   // the native tmpfs ledger independently prevents duplicate transfers.
   let pending: { selection:string; instance:string; issued:number; baselineAt:number|undefined } | undefined;
-  let captureSession:{token:string;slots:number[];compact:boolean}|undefined;
+  let captureSession:{token:string;slots:number[];compact:boolean;readable:boolean;history:CaptureHistory[]}|undefined;
   let feedbackToken:string|undefined;
   let pilot:{token:string;phase:string}|undefined;
   service.register("health", message => {
@@ -148,6 +180,13 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       return;
     }
     busy = true;
+    const current=(mode==="capture"||mode==="capture-stop")&&message.payload?.session===captureSession?.token?captureSession:undefined;
+    function invalidateCapture(gone=false){
+      if(current&&captureSession===current){
+        if(gone)captureSession=undefined;
+        else{current.readable=false;current.history=[];}
+      }
+    }
     const waiters=[message];
     if(mode==="inventory")sharedInventory=waiters;
     // Each caller has passed authorization and exact payload validation.
@@ -165,6 +204,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       busy = false;
       sharedInventory=undefined;
       if (error) {
+        invalidateCapture();
         respond({ returnValue: false, errorCode: 3, errorText: "Native inventory unavailable" });
         return;
       }
@@ -174,6 +214,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
         if (mode !== "inventory" && result && result.returnValue === false &&
             isU16(result.errorCode) && result.errorCode >= 11 && result.errorCode <= 15 &&
             typeof result.errorText === "string" && result.errorText.length <= 128) {
+          invalidateCapture(result.errorCode===12);
           respond({ returnValue: false, errorCode: result.errorCode, errorText: result.errorText });
           return;
         }
@@ -236,12 +277,13 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
           if(compact?result.encoding!=="compact-v1":result.encoding!==undefined)throw Error("Invalid capture encoding");
           const players=capturePlayers(result.players,slots,compact);
           if(!players)throw new Error("Invalid capture result");
+          if(current)current.history=nextCaptureHistory(current.history,players);
           respond({returnValue:true,players});return;
         }
         if(mode==="capture-start"){
           if(typeof result.session!=="string"||!/^[0-9a-f]{32}$/.test(result.session))throw Error("Invalid capture session");
           if(result.encoding!==undefined&&result.encoding!=="compact-v1")throw Error("Invalid capture encoding");
-          captureSession={token:result.session,slots:slots.slice(),compact:result.encoding==="compact-v1"};
+          captureSession={token:result.session,slots:slots.slice(),compact:result.encoding==="compact-v1",readable:true,history:[]};
           respond({returnValue:true,session:result.session});return;
         }
         if(mode==="capture-stop"){
@@ -275,6 +317,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
             true)
           throw new Error("Invalid native result");
       } catch (_) {
+        invalidateCapture();
         respond({ returnValue: false, errorCode: 4, errorText: "Invalid native inventory response" });
         return;
       }
@@ -376,6 +419,7 @@ export function registerInventoryService(service: InventoryRegistrar, run: RunIn
       message.respond({returnValue:false,errorCode:1,errorText:"Invalid capture session"});return;
     }
     const current=captureSession;
+    if(!stop&&!current.readable){message.respond({returnValue:false,errorCode:12,errorText:"Capture session invalid; stop or allow lease expiry"});return;}
     invoke(message,done=>sample([stop?"--capture-stop":current.compact?"--capture-read-compact":"--capture-read",current.token],done),stop?"capture-stop":"capture",undefined,current.slots);
   }
   service.register("capture/read",message=>accessCapture(message,false));

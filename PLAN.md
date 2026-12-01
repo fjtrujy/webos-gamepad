@@ -1202,3 +1202,10 @@ Record progress here after each milestone, including failures and their causes, 
   event/sysfs alias, pinned sysfs and device-node inode/rdev checks in
   readers and direct snapshots. Synthetic Linux identity benchmark
   about half CPU cost; 41 Linux sanitizer tests. Real TV validation pending.
+
+- [x] Persistent session endurance: 1500 real-pipe synthetic sessions,
+  235175 frames, 17345 injected losses, 3506 disconnects, 4587 readers
+  all closed; checked per-slot independent state and lease model.
+  LS2 monotonic counter/schema/history validation; failed reads cannot
+  renew a quarantined token, cleanup still allowed. Next portable
+  motion and multitouch input decoding; no TV access.

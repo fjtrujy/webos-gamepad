@@ -406,12 +406,16 @@ test("persistent capture negotiates compact snapshots and rejects malformed tupl
   for(const state of [{buttons:[[304,true]],axes:[]},{buttons:[[304,2]],axes:[]},{buttons:[[304,1,0]],axes:[]},{buttons:[[304,1],[304,0]],axes:[]},{buttons:[[1,1]],axes:[]},{buttons:[],axes:[[0,0,1,1,0]]},{buttons:[],axes:[[0,0,-1,1,-1]]},{buttons:[],axes:[[64,0,-1,1,0]]},{buttons:[],axes:[[0,0,-1,1]]},{buttons:[],axes:[[0,2147483648,-1,1,0]]}]){
     response={returnValue:true,encoding:"compact-v1",players:[{...row,state}]};
     expect(await request("capture/read",{session})).toMatchObject({errorCode:4});
+    expect(await request("capture/read",{session})).toMatchObject({errorCode:12});
+    expect(await request("capture/stop",{session})).toEqual({returnValue:true});
+    expect(await request("capture/start",{players:[{slot:1,input}]})).toEqual({returnValue:true,session});
   }
   response={returnValue:true,players:[row]};expect(await request("capture/read",{session})).toMatchObject({errorCode:4});
+  await request("capture/stop",{session});await request("capture/start",{players:[{slot:1,input}]});
   response={returnValue:true,encoding:"compact-v1",players:[{...row,status:"lost",state:null,lost:1}]};
   expect(await request("capture/read",{session})).toEqual({returnValue:true,players:[{...row,status:"lost",state:null,lost:1}]});
   expect(await request("capture/stop",{session})).toEqual({returnValue:true});
-  expect(calls.slice(1,-1).every(a=>a[0]==="--capture-read-compact"&&a[1]===session)).toBe(true);
+  expect(calls.filter(a=>a[0].indexOf("--capture-read")===0).every(a=>a[0]==="--capture-read-compact"&&a[1]===session)).toBe(true);
 });
 
 test("DualSense LED metadata separates RGB intensity, brightness and five white LEDs",async()=>{
@@ -490,4 +494,42 @@ test("inventory and snapshot normalize records and never forward unsolicited fie
   }
   reply={returnValue:true,frames:1,changedFrames:1,buttonTransitions:1,lost:0,state:{...state,path:"/private"},privatePath:"/private"};
   expect(await request("input/observe",selection)).toEqual({returnValue:true,frames:1,changedFrames:1,buttonTransitions:1,lost:0,state});
+});
+
+test("capture history rejects regressions, invalid state changes and terminal resurrection",async()=>{
+  const input={event:"event6",bus:3,vendor:1118,product:654,version:272,name:"Controller",unique:"",physical:"usb",sysfs:"/devices/test/input/input6"};
+  const session="0123456789abcdef0123456789abcdef",players=[{slot:1,input}];
+  const state={returnValue:true,buttons:[{code:304,pressed:false}],axes:[{code:0,value:0,minimum:-1,maximum:1,flat:0}]};
+  const row={slot:1,status:"ready",frames:20,changedFrames:2,buttonTransitions:2,lost:0,saturated:false,state};
+  let reply:unknown={returnValue:true,players:[row]},reads=0;
+  let failure:Error|null=null;
+  const {request}=setup(()=>{},(args,done)=>{
+    if(args[0]==="--capture-start")done(null,JSON.stringify({returnValue:true,session}));
+    else if(args[0]==="--capture-read"){reads++;done(failure,JSON.stringify(reply));}
+    else done(null,JSON.stringify({returnValue:true}));
+  });
+  const start=async()=>{expect(await request("capture/start",{players})).toEqual({returnValue:true,session});reply={returnValue:true,players:[row]};expect(await request("capture/read",{session})).toMatchObject({returnValue:true});};
+  for(const changed of [{frames:19},{changedFrames:4,frames:21},{buttonTransitions:3},{status:"lost",state:null},{state:{...state,buttons:[{code:304,pressed:true}]}},{state:{...state,axes:[{...state.axes[0],maximum:2}]}}]){
+    await start();reply={returnValue:true,players:[{...row,...changed}]};
+    expect(await request("capture/read",{session})).toMatchObject({errorCode:4});
+    const before=reads;expect(await request("capture/read",{session})).toMatchObject({errorCode:12});expect(reads).toBe(before);
+    expect(await request("capture/stop",{session})).toMatchObject({returnValue:true});
+  }
+  await start();
+  reply={returnValue:true,players:[{...row,status:"lost",state:null,lost:1}]};
+  expect(await request("capture/read",{session})).toMatchObject({returnValue:true});
+  reply={returnValue:true,players:[{...row,lost:1,state:{...state,buttons:[{code:304,pressed:true}]}}]};
+  expect(await request("capture/read",{session})).toMatchObject({returnValue:true});
+  reply={returnValue:true,players:[{...row,lost:1,status:"disconnected",state:null}]};
+  expect(await request("capture/read",{session})).toMatchObject({returnValue:true});
+  reply={returnValue:true,players:[{...row,lost:1}]};
+  expect(await request("capture/read",{session})).toMatchObject({errorCode:4});
+  await request("capture/stop",{session});
+  await start();failure=Error("transport failed");
+  expect(await request("capture/read",{session})).toMatchObject({errorCode:3});
+  expect(await request("capture/read",{session})).toMatchObject({errorCode:12});
+  failure=null;await request("capture/stop",{session});
+  await start();reply={returnValue:false,errorCode:12,errorText:"Controller changed or disconnected"};
+  expect(await request("capture/read",{session})).toMatchObject({errorCode:12});
+  expect(await request("capture/stop",{session})).toMatchObject({errorCode:1});
 });
