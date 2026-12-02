@@ -74,7 +74,8 @@ is a reason by itself to re-pair the controller. The existing recovery
 authorization and transport are unchanged. Targeted mock browser tests
 cover both diagnostic messages and the existing confirmed recovery flow;
 Svelte check has zero errors and warnings. This UI improvement is not a
-physical recovery and has not been installed on the TV.
+physical recovery. The UI was not installed at that checkpoint; see the
+later 87e6520 deployment below for the superseding installation state.
 
 Offline comparison with the successful RetroArch session confirmed that the
 pilot writes the same Bluetooth-only generic HID ID, checks that the pinned
@@ -131,3 +132,13 @@ status in bluetooth.query and the internal setReport method in bluetooth.manage.
 Those entries identify service operations. They supply no owner-facing grant
 to bind hid-generic or arm PadMan's broker. We found no documented LG
 authorization flow covering both steps on this TV.
+
+## Verification classification follow-up
+
+The read-only post-activation verifier distinguishes a successful inventory
+scan showing a missing, different or ambiguous candidate from a scan
+failure or unconfirmed Bluetooth status. The former invalidates the
+identity; the latter ends verification as input unverified. Neither can
+produce READY, permit an additional mutation, or release the boot ledger.
+The existing preparation, binding, activation and authorization conditions
+are unchanged. Hardware acceptance remains pending.

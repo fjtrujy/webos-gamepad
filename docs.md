@@ -5,6 +5,8 @@ The original service debugging notes are superseded by:
 - [Architecture and privilege boundaries](docs/architecture.md)
 - [Local development and test matrix](docs/test-matrix.md)
 - [Hardware compatibility evidence](docs/compatibility.md)
+- [Bluetooth-first acceptance and recovery authorization](docs/bluetooth-acceptance.md)
+- [LM18A Bluetooth Sony probe failure analysis](docs/ds3-bluetooth-probe.md)
 - [Unrooted webOS 22 and Developer Mode validation](docs/webos22-devmode.md)
 - [Optional macOS controller diagnostics](docs/mac-diagnostics.md)
 - [Roadmap and acceptance gates](PLAN.md)

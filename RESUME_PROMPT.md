@@ -666,10 +666,10 @@ USB F5-only follow-up: optional standalone diagnostic supports explicit
 --confirmed-f5. Actual unchanged .000F returned eight bytes, errno0,
 validHostFormat=false, sameInstance=true. Immediate normal host snapshot
 all zero axes, LED1, temporary files absent. No output or SET_REPORT;
-unknown response byte must not be replayed. User should test RA with same
-USB connection after pressing PS. Exact LG vendor driver source still
-needed; app jail error fix committed but not installed. No retry of blocked
-capture or privileged Bluetooth broker.
+unknown response byte must not be replayed. The user confirmed RetroArch
+still failed after F5 and PS. USB investigation is deferred. Subsequent
+deployment superseded the old installation state; see below. No retry of
+blocked capture or privileged Bluetooth broker.
 
 Latest user priority (2026-12-01): reliable Sony DS3 and compatible Bluetooth
 gameplay, manual recovery each TV boot acceptable. Follow
@@ -679,3 +679,15 @@ RetroArch/MM2. USB gameplay and permanent recovery deferred. Existing
 API 16 pilot is offline-tested but remote startup blocked; do not bypass.
 Begin with current Bluetooth connection/driver state, not further USB
 feature-report experiments. Do not assume same VID/PID means same quirks.
+
+Latest Bluetooth evidence (2026-12-02): read `docs/ds3-bluetooth-probe.md`.
+Static shipping-kernel and MediaTek userspace analysis identifies an
+apparent UHID SET_REPORT dispatch mismatch; two independent probe failures
+occurred after about five seconds. The logs do not trace the F4 transaction.
+The recorded installed 87e6520 IPK includes API 16 recovery UI/client but
+not either host broker. The latest recorded Bluetooth inventory is one
+unbound DS3 (.0002), no native input and broker absent. The current pilot
+is single-candidate and does not provide reconnect or multiplayer recovery.
+Use the latest acceptance document rather than older USB next steps.
+Host authorization and physical verification remain unresolved; do not
+retry or circumvent the previously blocked privileged startup.

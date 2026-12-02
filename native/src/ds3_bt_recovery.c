@@ -156,14 +156,31 @@ static bool io_valid(const gp_ds3_bt_io *io)
 {return io&&io->scan&&io->connected&&io->active&&io->clock_ms&&io->reserve_attempt&&io->bind_generic&&io->activate&&io->verify_press;}
 static gp_ds3_bt_stage stage(gp_ds3_bt_recovery *r,gp_ds3_bt_stage s)
 {if(r)r->stage=s;return s;}
-static bool fresh(const gp_ds3_bt_io *io,const gp_bt_address *selected,gp_ds3_bt_candidate *out)
+typedef enum { CHECK_MATCH, CHECK_CHANGED, CHECK_UNAVAILABLE } identity_check;
+static identity_check fresh_identity(const gp_ds3_bt_io *io,const gp_bt_address *selected,gp_ds3_bt_candidate *out)
 {
     gp_ds3_bt_candidate candidates[GP_DS3_BT_MAX];size_t n=0;
     /* Global dynamic ID scope: no other matching HID instance is permitted
      * during this initial, conservative recovery pilot. */
-    if(io->scan(io->context,candidates,GP_DS3_BT_MAX,&n)!=GP_OK||n!=1||!valid(candidates)||
-       !equal_address(&candidates[0].physical,selected)||!io->connected(io->context,selected))return false;
-    *out=candidates[0];return true;
+    if(io->scan(io->context,candidates,GP_DS3_BT_MAX,&n)!=GP_OK||n>GP_DS3_BT_MAX)return CHECK_UNAVAILABLE;
+    if(n!=1)return CHECK_CHANGED;
+    if(!valid(candidates))return CHECK_UNAVAILABLE;
+    if(!equal_address(&candidates[0].physical,selected))return CHECK_CHANGED;
+    *out=candidates[0];return CHECK_MATCH;
+}
+static bool fresh(const gp_ds3_bt_io *io,const gp_bt_address *selected,gp_ds3_bt_candidate *out)
+{
+    return fresh_identity(io,selected,out)==CHECK_MATCH&&io->connected(io->context,selected);
+}
+static identity_check check_current(const gp_ds3_bt_recovery *r,const gp_ds3_bt_io *io,gp_ds3_bt_driver driver)
+{
+    gp_ds3_bt_candidate c;
+    identity_check checked=fresh_identity(io,&r->selected.physical,&c);
+    if(checked!=CHECK_MATCH)return checked;
+    if(!gp_ds3_bt_same(&r->selected,&c)||c.driver!=driver)return CHECK_CHANGED;
+    /* A false connection query conflates an unavailable service with a
+     * disconnected profile. Neither is sufficient for input verification. */
+    return io->connected(io->context,&r->selected.physical)?CHECK_MATCH:CHECK_UNAVAILABLE;
 }
 static bool current(const gp_ds3_bt_recovery *r,const gp_ds3_bt_io *io,gp_ds3_bt_driver driver)
 {
@@ -225,16 +242,21 @@ gp_ds3_bt_stage gp_ds3_bt_confirm(gp_ds3_bt_recovery *r,const gp_ds3_bt_io *io,b
 gp_ds3_bt_stage gp_ds3_bt_verify(gp_ds3_bt_recovery *r,const gp_ds3_bt_io *io)
 {
     bool pressed=false, captured;
+    identity_check checked;
     if(!r)return GP_DS3_BT_CHANGED;
     if(r->stage!=GP_DS3_BT_AWAIT_INPUT)return r->stage;
     if(!io_valid(io))return stage(r,GP_DS3_BT_CHANGED);
     if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
     if(!within(r->activated_ms,io->clock_ms(io->context)))return stage(r,GP_DS3_BT_INPUT_UNVERIFIED);
-    if(!current(r,io,GP_DS3_BT_GENERIC))return stage(r,GP_DS3_BT_CHANGED);
+    checked=check_current(r,io,GP_DS3_BT_GENERIC);
+    if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
+    if(checked!=CHECK_MATCH)return stage(r,checked==CHECK_CHANGED?GP_DS3_BT_CHANGED:GP_DS3_BT_INPUT_UNVERIFIED);
+    if(!within(r->activated_ms,io->clock_ms(io->context)))return stage(r,GP_DS3_BT_INPUT_UNVERIFIED);
     captured=io->verify_press(io->context,&r->selected,&pressed);
     if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
-    if(!current(r,io,GP_DS3_BT_GENERIC))return stage(r,GP_DS3_BT_CHANGED);
+    checked=check_current(r,io,GP_DS3_BT_GENERIC);
     if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
+    if(checked!=CHECK_MATCH)return stage(r,checked==CHECK_CHANGED?GP_DS3_BT_CHANGED:GP_DS3_BT_INPUT_UNVERIFIED);
     if(!captured||!within(r->activated_ms,io->clock_ms(io->context)))return stage(r,GP_DS3_BT_INPUT_UNVERIFIED);
     return pressed?stage(r,GP_DS3_BT_READY):r->stage;
 }

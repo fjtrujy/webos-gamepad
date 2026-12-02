@@ -1,6 +1,6 @@
 # Bluetooth DS3 probe on LM18A firmware 05.50.70
 
-On firmware 05.50.70 the Sony driver requests F4 activation through UHID, but LG’s MediaTek Bluetooth event reader drops that request type. The kernel waits for a reply and can fail probe with -EIO. A later probe avoids the creation-time lock dependency but still encounters the same userspace dispatch limit.
+Static analysis of firmware 05.50.70 indicates that the Sony driver requests F4 activation through UHID, while the identified MediaTek Bluetooth event reader does not dispatch that request type. The kernel waits for a reply and can fail probe with -EIO. A later probe would avoid the creation-time lock dependency but is expected to encounter the same userspace dispatch limit. The two observed probe failures are consistent with this mechanism; neither captures the F4 request/reply itself.
 
 ## Shipping kernel evidence
 
@@ -68,3 +68,62 @@ over five seconds after the same Sony registration message. They are distinct
 events despite the reused instance suffix. The timing supports the UHID
 report-timeout diagnosis. Neither log records the F4 transaction itself.
 The TV was inspected read-only.
+
+## Independent static check and artifact provenance (2026-12-02)
+
+The earlier analysis artifacts were retained locally under
+`.git/padman-research/fw-055070` (not tracked by Git). The original ZIP
+contains `starfish-dvb-secured-lm18a-gorongosa-22-05.50.70_prodkey_usb_V3_SECURED.epk`.
+An independent SHA-256 check of the saved artifacts produced:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `update.zip` | `3bd867fc7306b65280777edd0b8fd65d965add5260ce5c4e06de8d92a3a7fc69` |
+| EPK | `6a9e60d3bbd53134f3e9d95355d581c50a57754f919ae56a863fe9952057e82d` |
+| `kernel.pak` | `e109623c5a8f10ccd4c2e18adac91abedb6d430d142a5ae5f94a489333e79718` |
+| `kernel.pak.unpaked` | `251eed433df16d99a6a34c4914ed7f9af364a346a7b614e75f684a980922057a` |
+| `vmlinux.elf` (reconstruction) | `935e97f697318382bdd184fd38b98f6590eaa650c4ae1de779d1dac6d4fec473` |
+| `bt-rootfs.pak/usr/lib/libbluetooth.default.so` | `25c40a918b413192eb545d34cff991bd070f1d0ab27448811e535096f8ef77aa` |
+
+The saved extraction log identifies epk2extract 4.8; the local extractor
+checkout is [a0ccd8a4](https://github.com/openlgtv/epk2extract/commit/a0ccd8a4b4f48d05675a4cddd233f8780ee36767).
+The saved reconstruction environment has vmlinux-to-elf 1.4.0, Capstone
+5.0.9 and pyelftools 0.32. Its kernel log identifies ARM little-endian,
+65,452 kallsyms entries and a guessed base of `0x80008000` using the
+first-symbol virtual-address heuristic. The reconstructed ELF has its
+`.kernel` section at that VMA and file offset 292 (0x124). These are
+reconstruction properties, not original ELF metadata from LG.
+
+Apple LLVM 17.0.0 independently reproduced the critical instruction ranges
+using the saved ELF and shared object. For example, from the research
+directory on macOS, with those files already available:
+
+```sh
+xcrun llvm-objdump -d --triple=armv7-linux-gnueabi \
+  --start-address=0x804fcbd0 --stop-address=0x804fcc60 vmlinux.elf
+xcrun llvm-objdump -d --triple=armv7-linux-gnueabi \
+  --start-address=0x804f8730 --stop-address=0x804f87b0 vmlinux.elf
+xcrun llvm-objdump -d --triple=thumbv7-linux-gnueabi \
+  --start-address=0xa2478 --stop-address=0xa2490 \
+  bt-rootfs.pak/usr/lib/libbluetooth.default.so
+xcrun llvm-objdump -d --triple=thumbv7-linux-gnueabi \
+  --start-address=0xa2692 --stop-address=0xa26cc \
+  bt-rootfs.pak/usr/lib/libbluetooth.default.so
+```
+
+In particular, `0xa247e` subtracts 2, `0xa2480` compares against 8,
+and `0xa2482` branches unsigned-higher to `0xa2692`. The latter path
+returns zero at `0xa26be`–`0xa26ca` after optional logging. This confirms
+the event-range interpretation independently of the original Capstone
+output. The reconstructed kernel's literal at `0x804fd528` points to
+`0x8085a1bc`, which contains the recorded five activation bytes;
+the callback table entry also resolves to `uhid_hid_raw_request`.
+
+The extraction and reconstruction themselves were not rerun. Neither
+the proprietary firmware payload nor any extracted binaries are included
+in the repository. The exact original extraction invocation was not
+preserved in the tracked documentation. The saved firmware build matches
+the recorded TV kernel version, but the currently loaded MediaTek library
+has not been independently hash-verified on the TV in this review. These
+checks strengthen the static diagnosis; they do not prove a live F4 trace
+or a working recovery.

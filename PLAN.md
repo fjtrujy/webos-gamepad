@@ -1565,3 +1565,19 @@ needed for initial Bluetooth host assignment or Bluetooth-specific evidence.
   read-only status check only, no automatic recovery or fallback. Targeted
   mock browser tests 2/2; Svelte check 0 errors/warnings. Physical recovery
   remains blocked; no TV changes or repeated blocked operation.
+
+### Bluetooth verification and firmware evidence review (2026-12-02)
+
+- Start from alpha 7e0931c, which documents the shipping Sony/UHID/MediaTek
+  mismatch and a second approximately five-second probe failure.
+- Distinguish an unavailable post-activation identity/status query from an
+  actual identity mismatch. Recheck cancellation and expiration before
+  beginning verification capture. Terminal uncertainty cannot release the
+  attempt ledger, permit another mutation or assert physical input.
+- Independently verify the retained firmware archive/component hashes and
+  narrow ARM/Thumb disassembly ranges; record tool versions, reconstruction
+  base and reproducibility limits in `docs/ds3-bluetooth-probe.md`. No
+  firmware images or extracted proprietary binaries added to Git.
+- Update the documentation index, latest recorded deployment and handoff.
+  Host authorization, genuine on-TV recovery, reconnect and multiplayer
+  acceptance remain unresolved. No additional TV operation was attempted.

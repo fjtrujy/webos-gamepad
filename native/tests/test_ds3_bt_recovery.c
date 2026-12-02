@@ -23,11 +23,14 @@ typedef struct {
     unsigned scans,reservations,binds,activations,verifications;
     bool connected,active,scan_error,bind_error,activate_error,verify_error,pressed;
     bool replace_on_bind,disconnect_on_bind,cancel_on_bind,replace_on_verify,expire_on_verify;
+    bool scan_error_on_verify,disconnect_on_verify,cancel_on_scan,expire_on_scan;
     bool reserved,deny_reservation,replace_on_reserve,cancel_on_reserve;
 } fixture;
 static gp_result scan(void *ctx,gp_ds3_bt_candidate *out,size_t cap,size_t *count)
 {
     fixture *f=ctx;++f->scans;
+    if(f->cancel_on_scan)f->active=false;
+    if(f->expire_on_scan)f->now+=GP_DS3_BT_CONSENT_MS+1;
     if(f->scan_error)return GP_IO_ERROR;
     CHECK(f->count<=cap);*count=f->count;
     for(size_t i=0;i<f->count;i++)out[i]=f->c;
@@ -70,6 +73,8 @@ static bool verify(void *ctx,const gp_ds3_bt_candidate *c,bool *pressed)
     fixture *f=ctx;CHECK(gp_ds3_bt_same(c,&f->c));++f->verifications;
     if(f->replace_on_verify)++f->c.inode;
     if(f->expire_on_verify)f->now+=GP_DS3_BT_CONSENT_MS+1;
+    if(f->scan_error_on_verify)f->scan_error=true;
+    if(f->disconnect_on_verify)f->connected=false;
     *pressed=f->pressed;return !f->verify_error;
 }
 static void reset(fixture *f,gp_ds3_bt_recovery *r)
@@ -237,6 +242,26 @@ int main(void)
         CHECK(gp_ds3_bt_verify(&r,&io)==(i==0?GP_DS3_BT_READY:(i==2||i==6)?GP_DS3_BT_CHANGED:i==4?GP_DS3_BT_CANCELLED:GP_DS3_BT_INPUT_UNVERIFIED));
         CHECK(gp_ds3_bt_confirm(&r,&io,true,true)==r.stage&&f.binds==1&&f.activations==1);
         CHECK(gp_ds3_bt_prepare(&r,&io,&selected)==r.stage);
+    }
+    /* A failed inventory/status query is not evidence of replacement.
+     * Uncertainty is terminal and cannot authorize a second mutation. */
+    for(unsigned i=0;i<9;i++){
+        prepared(&f,&r,&io);
+        CHECK(gp_ds3_bt_confirm(&r,&io,true,true)==GP_DS3_BT_AWAIT_INPUT);
+        f.pressed=true;
+        if(i==0)f.scan_error=true;
+        if(i==1)f.connected=false;
+        if(i==2)f.scan_error_on_verify=true;
+        if(i==3)f.disconnect_on_verify=true;
+        if(i==4)f.c.inode++;
+        if(i==5)f.count=0;
+        if(i==6)f.count=2;
+        if(i==7)f.cancel_on_scan=true;
+        if(i==8)f.expire_on_scan=true;
+        CHECK(gp_ds3_bt_verify(&r,&io)==(i<4||i==8?GP_DS3_BT_INPUT_UNVERIFIED:i==7?GP_DS3_BT_CANCELLED:GP_DS3_BT_CHANGED));
+        CHECK(f.verifications==(i==2||i==3?1u:0u));
+        CHECK(gp_ds3_bt_confirm(&r,&io,true,true)==r.stage);
+        CHECK(f.reservations==1&&f.binds==1&&f.activations==1);
     }
     puts("DS3 Bluetooth recovery: exact MTK identity, explicit scope, single attempt and fresh press verified");
     return 0;
