@@ -81,7 +81,24 @@ bool gp_ds3_bt_same(const gp_ds3_bt_candidate *a,const gp_ds3_bt_candidate *b)
         !strcmp(a->instance,b->instance)&&equal_address(&a->physical,&b->physical)&&equal_address(&a->unique,&b->unique);
 }
 
-bool gp_ds3_bt_status_json_ex(FILE *out,const gp_ds3_bt_candidate *c,size_t count,bool recovery_available)
+bool gp_ds3_bt_select(const gp_ds3_bt_candidate *c,size_t count,const gp_bt_address *address,
+    bool exclusive,gp_ds3_bt_candidate *out)
+{
+    size_t i,j;const gp_ds3_bt_candidate *found=NULL;
+    if(!out||!c||!gp_bt_address_valid(address)||!count||count>GP_DS3_BT_MAX||
+       (exclusive&&count!=1))return false;
+    for(i=0;i<count;i++){
+        if(!valid(&c[i]))return false;
+        for(j=0;j<i;j++)if(!strcmp(c[i].instance,c[j].instance)||
+            (c[i].filesystem==c[j].filesystem&&c[i].inode==c[j].inode)||
+            equal_address(&c[i].physical,&c[j].physical)||equal_address(&c[i].unique,&c[j].unique))return false;
+        if(equal_address(&c[i].physical,address))found=&c[i];
+    }
+    if(!found||(found->driver==GP_DS3_BT_UNBOUND&&count!=1))return false;
+    *out=*found;return true;
+}
+
+bool gp_ds3_bt_status_json_ex(FILE *out,const gp_ds3_bt_candidate *c,size_t count,const gp_ds3_bt_candidate *target)
 {
     static const char *const drivers[]={"unbound","generic","sony","other"};size_t i,j;
     if(!out||count>GP_DS3_BT_MAX||(count&&!c))return false;
@@ -89,9 +106,17 @@ bool gp_ds3_bt_status_json_ex(FILE *out,const gp_ds3_bt_candidate *c,size_t coun
         if(!valid(&c[i]))return false;
         for(j=0;j<i;j++)if(!strcmp(c[i].instance,c[j].instance))return false;
     }
-    if(recovery_available&&(count!=1||c[0].driver!=GP_DS3_BT_UNBOUND))return false;
+    if(target){
+        gp_ds3_bt_candidate selected;
+        if(!gp_ds3_bt_select(c,count,&target->physical,false,&selected)||
+           !gp_ds3_bt_same(target,&selected)||target->driver!=selected.driver||
+           (selected.driver!=GP_DS3_BT_UNBOUND&&selected.driver!=GP_DS3_BT_GENERIC))return false;
+    }
     fputs("{\"returnValue\":true,\"writeEnabled\":false,",out);
-    if(recovery_available)fputs("\"recoveryAvailable\":true,",out);
+    if(target){
+        fputs("\"recoveryAvailable\":true,",out);
+        if(target->driver==GP_DS3_BT_GENERIC)fprintf(out,"\"activationTarget\":\"%s\",",target->instance);
+    }
     fputs("\"candidates\":[",out);
     for(i=0;i<count;i++){
         fprintf(out,"%s{\"instance\":\"%s\",\"address\":\"",i?",":"",c[i].instance);
@@ -101,7 +126,7 @@ bool gp_ds3_bt_status_json_ex(FILE *out,const gp_ds3_bt_candidate *c,size_t coun
     fputs("]}\n",out);return !ferror(out);
 }
 bool gp_ds3_bt_status_json(FILE *out,const gp_ds3_bt_candidate *c,size_t count)
-{return gp_ds3_bt_status_json_ex(out,c,count,false);}
+{return gp_ds3_bt_status_json_ex(out,c,count,NULL);}
 
 static bool numbered(const char *value,const char *prefix)
 {
@@ -157,25 +182,21 @@ static bool io_valid(const gp_ds3_bt_io *io)
 static gp_ds3_bt_stage stage(gp_ds3_bt_recovery *r,gp_ds3_bt_stage s)
 {if(r)r->stage=s;return s;}
 typedef enum { CHECK_MATCH, CHECK_CHANGED, CHECK_UNAVAILABLE } identity_check;
-static identity_check fresh_identity(const gp_ds3_bt_io *io,const gp_bt_address *selected,gp_ds3_bt_candidate *out)
+static identity_check fresh_identity(const gp_ds3_bt_io *io,const gp_bt_address *selected,bool exclusive,gp_ds3_bt_candidate *out)
 {
     gp_ds3_bt_candidate candidates[GP_DS3_BT_MAX];size_t n=0;
-    /* Global dynamic ID scope: no other matching HID instance is permitted
-     * during this initial, conservative recovery pilot. */
     if(io->scan(io->context,candidates,GP_DS3_BT_MAX,&n)!=GP_OK||n>GP_DS3_BT_MAX)return CHECK_UNAVAILABLE;
-    if(n!=1)return CHECK_CHANGED;
-    if(!valid(candidates))return CHECK_UNAVAILABLE;
-    if(!equal_address(&candidates[0].physical,selected))return CHECK_CHANGED;
-    *out=candidates[0];return CHECK_MATCH;
+    for(size_t i=0;i<n;i++)if(!valid(&candidates[i]))return CHECK_UNAVAILABLE;
+    return gp_ds3_bt_select(candidates,n,selected,exclusive,out)?CHECK_MATCH:CHECK_CHANGED;
 }
-static bool fresh(const gp_ds3_bt_io *io,const gp_bt_address *selected,gp_ds3_bt_candidate *out)
+static bool fresh(const gp_ds3_bt_io *io,const gp_bt_address *selected,bool exclusive,gp_ds3_bt_candidate *out)
 {
-    return fresh_identity(io,selected,out)==CHECK_MATCH&&io->connected(io->context,selected);
+    return fresh_identity(io,selected,exclusive,out)==CHECK_MATCH&&io->connected(io->context,selected);
 }
 static identity_check check_current(const gp_ds3_bt_recovery *r,const gp_ds3_bt_io *io,gp_ds3_bt_driver driver)
 {
     gp_ds3_bt_candidate c;
-    identity_check checked=fresh_identity(io,&r->selected.physical,&c);
+    identity_check checked=fresh_identity(io,&r->selected.physical,!r->activation_only,&c);
     if(checked!=CHECK_MATCH)return checked;
     if(!gp_ds3_bt_same(&r->selected,&c)||c.driver!=driver)return CHECK_CHANGED;
     /* A false connection query conflates an unavailable service with a
@@ -185,7 +206,7 @@ static identity_check check_current(const gp_ds3_bt_recovery *r,const gp_ds3_bt_
 static bool current(const gp_ds3_bt_recovery *r,const gp_ds3_bt_io *io,gp_ds3_bt_driver driver)
 {
     gp_ds3_bt_candidate c;
-    return fresh(io,&r->selected.physical,&c)&&gp_ds3_bt_same(&r->selected,&c)&&c.driver==driver;
+    return fresh(io,&r->selected.physical,!r->activation_only,&c)&&gp_ds3_bt_same(&r->selected,&c)&&c.driver==driver;
 }
 static bool within(int64_t start,int64_t now)
 {return start>=0&&now>=start&&now-start<=GP_DS3_BT_CONSENT_MS;}
@@ -197,37 +218,42 @@ gp_ds3_bt_stage gp_ds3_bt_prepare(gp_ds3_bt_recovery *r,const gp_ds3_bt_io *io,c
     if(r->stage!=GP_DS3_BT_IDLE)return r->stage;
     if(!io_valid(io)||!gp_bt_address_valid(selected))return stage(r,GP_DS3_BT_CHANGED);
     if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
-    if(!fresh(io,selected,&c)||c.driver!=GP_DS3_BT_UNBOUND)return stage(r,GP_DS3_BT_CHANGED);
+    if(!fresh(io,selected,false,&c)||(c.driver!=GP_DS3_BT_UNBOUND&&c.driver!=GP_DS3_BT_GENERIC))return stage(r,GP_DS3_BT_CHANGED);
     r->prepared_ms=io->clock_ms(io->context);
     if(r->prepared_ms<0)return stage(r,GP_DS3_BT_CHANGED);
+    r->activation_only=c.driver==GP_DS3_BT_GENERIC;
     r->selected=c;return stage(r,GP_DS3_BT_PREPARED);
 }
 
 gp_ds3_bt_stage gp_ds3_bt_confirm(gp_ds3_bt_recovery *r,const gp_ds3_bt_io *io,bool confirmed,bool scope_acknowledged)
 {
     uint8_t report[GP_DS3_ACTIVATION_LENGTH];
+    gp_ds3_bt_driver initial;
     if(!r)return GP_DS3_BT_CHANGED;
     if(r->stage!=GP_DS3_BT_PREPARED)return r->stage;
     if(!io_valid(io))return stage(r,GP_DS3_BT_CHANGED);
     if(!confirmed||!scope_acknowledged||!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
-    if(!within(r->prepared_ms,io->clock_ms(io->context))||!current(r,io,GP_DS3_BT_UNBOUND))return stage(r,GP_DS3_BT_CHANGED);
+    initial=r->activation_only?GP_DS3_BT_GENERIC:GP_DS3_BT_UNBOUND;
+    if(!within(r->prepared_ms,io->clock_ms(io->context))||!current(r,io,initial))return stage(r,GP_DS3_BT_CHANGED);
     if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
     if(!within(r->prepared_ms,io->clock_ms(io->context)))return stage(r,GP_DS3_BT_CHANGED);
     if(!io->reserve_attempt(io->context,&r->selected))return stage(r,GP_DS3_BT_ATTEMPT_DENIED);
     /* Reservation can block or observe a device transition. Recheck before
      * proceeding; a consumed reservation is intentionally never refunded. */
     if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
-    if(!within(r->prepared_ms,io->clock_ms(io->context))||!current(r,io,GP_DS3_BT_UNBOUND))return stage(r,GP_DS3_BT_CHANGED);
+    if(!within(r->prepared_ms,io->clock_ms(io->context))||!current(r,io,initial))return stage(r,GP_DS3_BT_CHANGED);
     if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
     if(!within(r->prepared_ms,io->clock_ms(io->context)))return stage(r,GP_DS3_BT_CHANGED);
-    r->bind_attempted=true;
-    /* Mark uncertain before entering external I/O, never retry on failure. */
-    stage(r,GP_DS3_BT_BIND_UNCERTAIN);
-    if(!io->bind_generic(io->context,&r->selected))return r->stage;
-    if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
-    if(!within(r->prepared_ms,io->clock_ms(io->context))||!current(r,io,GP_DS3_BT_GENERIC))return stage(r,GP_DS3_BT_CHANGED);
-    if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
-    if(!within(r->prepared_ms,io->clock_ms(io->context)))return stage(r,GP_DS3_BT_CHANGED);
+    if(!r->activation_only){
+        r->bind_attempted=true;
+        /* Mark uncertain before entering external I/O, never retry on failure. */
+        stage(r,GP_DS3_BT_BIND_UNCERTAIN);
+        if(!io->bind_generic(io->context,&r->selected))return r->stage;
+        if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
+        if(!within(r->prepared_ms,io->clock_ms(io->context))||!current(r,io,GP_DS3_BT_GENERIC))return stage(r,GP_DS3_BT_CHANGED);
+        if(!io->active(io->context))return stage(r,GP_DS3_BT_CANCELLED);
+        if(!within(r->prepared_ms,io->clock_ms(io->context)))return stage(r,GP_DS3_BT_CHANGED);
+    }
     r->selected.driver=GP_DS3_BT_GENERIC;
     gp_ds3_activation(report);r->activation_attempted=true;
     stage(r,GP_DS3_BT_ACTIVATION_UNCERTAIN);

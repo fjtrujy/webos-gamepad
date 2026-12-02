@@ -242,23 +242,29 @@ done:
 }
 static gp_result scan(void *context,gp_ds3_bt_candidate *out,size_t cap,size_t *count)
 {return active(context)?gp_linux_ds3_bt_scan(out,cap,count):GP_IO_ERROR;}
-static bool selected_current(gp_ds3_bt_webos *c,const gp_ds3_bt_candidate *selected,gp_ds3_bt_driver driver)
+static bool selected_current(gp_ds3_bt_webos *c,const gp_ds3_bt_candidate *selected,gp_ds3_bt_driver driver,bool exclusive)
 {
-    gp_ds3_bt_candidate candidates[GP_DS3_BT_MAX];size_t n=0;
-    return active(c)&&gp_linux_ds3_bt_scan(candidates,GP_DS3_BT_MAX,&n)==GP_OK&&n==1&&
-        candidates[0].driver==driver&&gp_ds3_bt_same(selected,candidates);
+    gp_ds3_bt_candidate candidates[GP_DS3_BT_MAX],found;size_t n=0;
+    return active(c)&&selected&&gp_linux_ds3_bt_scan(candidates,GP_DS3_BT_MAX,&n)==GP_OK&&
+        gp_ds3_bt_select(candidates,n,&selected->physical,exclusive,&found)&&
+        found.driver==driver&&gp_ds3_bt_same(selected,&found);
 }
 static bool reserve(void *context,const gp_ds3_bt_candidate *selected)
 {
     gp_ds3_bt_webos *c=context;
-    if(!selected_current(c,selected,GP_DS3_BT_UNBOUND)||c->reserved||!gp_linux_ds3_bt_reserve_attempt())return false;
+    bool binding;
+    if(!c||!selected||c->reserved||(selected->driver!=GP_DS3_BT_UNBOUND&&selected->driver!=GP_DS3_BT_GENERIC))return false;
+    binding=selected->driver==GP_DS3_BT_UNBOUND;
+    if(!selected_current(c,selected,selected->driver,binding)||
+       (binding&&!gp_linux_ds3_bt_reserve_attempt())||
+       !gp_linux_ds3_bt_reserve_activation(selected))return false;
     c->reserved=true;c->reserved_for=*selected;return true;
 }
 static bool bind_generic(void *context,const gp_ds3_bt_candidate *selected)
 {
     gp_ds3_bt_webos *c=context;
     if(!c||!c->reserved||c->bind_attempted||!gp_ds3_bt_same(&c->reserved_for,selected)||
-       !selected_current(c,selected,GP_DS3_BT_UNBOUND))return false;
+       c->reserved_for.driver!=GP_DS3_BT_UNBOUND||!selected_current(c,selected,GP_DS3_BT_UNBOUND,true))return false;
     c->bind_attempted=true;
     return gp_linux_ds3_bt_bind_generic(selected);
 }
@@ -266,8 +272,9 @@ static bool activate(void *context,const gp_ds3_bt_candidate *selected,const uin
 {
     gp_ds3_bt_webos *c=context;uint8_t expected[GP_DS3_ACTIVATION_LENGTH];jvalue_ref result;bool ok;
     gp_ds3_activation(expected);
-    if(!c||!c->reserved||!c->bind_attempted||c->activation_attempted||!gp_ds3_bt_same(&c->reserved_for,selected)||!report||size!=sizeof expected||memcmp(report,expected,size)||
-       !selected_current(c,selected,GP_DS3_BT_GENERIC))return false;
+    if(!c||!c->reserved||c->activation_attempted||!gp_ds3_bt_same(&c->reserved_for,selected)||!report||size!=sizeof expected||memcmp(report,expected,size)||
+       (c->reserved_for.driver==GP_DS3_BT_UNBOUND&&!c->bind_attempted)||
+       !selected_current(c,selected,GP_DS3_BT_GENERIC,c->reserved_for.driver==GP_DS3_BT_UNBOUND))return false;
     c->activation_attempted=true;
     result=call(c,ACTIVATE,&selected->physical);
     ok=result&&flag(result,"returnValue",true);

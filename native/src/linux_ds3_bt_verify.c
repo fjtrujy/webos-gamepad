@@ -14,14 +14,15 @@ static int64_t monotonic_ms(void)
 }
 static bool resolve(const gp_ds3_bt_candidate *selected,gp_device *out)
 {
-    gp_ds3_bt_candidate candidates[GP_DS3_BT_MAX];gp_device devices[GP_MAX_DEVICES];
+    gp_ds3_bt_candidate candidates[GP_DS3_BT_MAX],found;gp_device devices[GP_MAX_DEVICES];
     size_t n=0,count=0;FILE *f;gp_result rc;
-    if(gp_linux_ds3_bt_scan(candidates,GP_DS3_BT_MAX,&n)!=GP_OK||n!=1||
-       candidates[0].driver!=GP_DS3_BT_GENERIC||!gp_ds3_bt_same(selected,&candidates[0]))return false;
+    if(!selected||gp_linux_ds3_bt_scan(candidates,GP_DS3_BT_MAX,&n)!=GP_OK||
+       !gp_ds3_bt_select(candidates,n,&selected->physical,false,&found)||
+       found.driver!=GP_DS3_BT_GENERIC||!gp_ds3_bt_same(selected,&found))return false;
     f=fopen("/proc/bus/input/devices","r");if(!f)return false;
     rc=gp_inventory_read(f,sizeof(unsigned long)*CHAR_BIT,devices,GP_MAX_DEVICES,&count);
     fclose(f);
-    return rc==GP_OK&&gp_ds3_bt_match_input(&candidates[0],devices,count,out);
+    return rc==GP_OK&&gp_ds3_bt_match_input(&found,devices,count,out);
 }
 bool gp_linux_ds3_bt_verify_press(void *context,const gp_ds3_bt_candidate *selected,bool *pressed)
 {

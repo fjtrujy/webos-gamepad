@@ -41,6 +41,17 @@ test("Bluetooth DS3 binding status is manager-only, passive and normalized",asyn
   expect(await request("ds3/recoveryStatus")).toMatchObject({errorCode:4});
   output={returnValue:true,writeEnabled:false,candidates:[candidate,{...candidate,instance:"0005:054C:0268.0003"}]};
   expect(await request("ds3/recoveryStatus")).toEqual(output);
+  const second={...candidate,instance:"0005:054C:0268.0003",address:"02:11:22:33:44:66",driver:"generic"};
+  output={returnValue:true,writeEnabled:false,candidates:[candidate,second],recoveryAvailable:true,activationTarget:second.instance};
+  expect(await request("ds3/recoveryStatus")).toEqual(output);
+  for(const malformed of [
+    {...output as object,activationTarget:candidate.instance},
+    {...output as object,activationTarget:"0005:054C:0268.0004"},
+    {...output as object,recoveryAvailable:false},
+    {...output as object,candidates:[candidate,{...second,address:candidate.address}]}
+  ]){
+    const saved=output;output=malformed;expect(await request("ds3/recoveryStatus")).toMatchObject({errorCode:4});output=saved;
+  }
 });
 
 test("rejects caller-supplied paths, arguments and subscriptions", async () => {
@@ -645,4 +656,13 @@ test("DS3 recovery is manager-only, scoped, token-bound and distinguishes physic
   }
   response={...response,phase:"cancelled",physicalVerified:false};
   expect(await request("ds3/recovery",{action:"cancel",token})).toEqual(response);
+  response={returnValue:true,phase:"prepared",token,bindAttempted:false,activationAttempted:false,physicalVerified:false,activationOnly:true};
+  expect(await request("ds3/recovery",prepare)).toEqual(response);
+  response={...response,phase:"await-input",activationAttempted:true};
+  expect(await request("ds3/recovery",confirm)).toEqual(response);
+  response={...response,phase:"ready",physicalVerified:true};
+  expect(await request("ds3/recovery",verify)).toEqual(response);
+  for(const bad of [{...response,bindAttempted:true},{...response,activationOnly:false},{...response,activationOnly:undefined},{...response,activationAttempted:false}]){
+    const saved=response;response=bad;expect(await request("ds3/recovery",verify)).toMatchObject({errorCode:4});response=saved;
+  }
 });

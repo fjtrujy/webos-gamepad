@@ -17,6 +17,7 @@
   let ds3Candidates:Ds3RecoveryCandidate[]|undefined;
   let generation=0;
   let recoveryAvailable=false,recoveryBusy=false,recoveryError="";
+  let activationTarget:string|undefined;
   let recovery:Ds3RecoveryResult|undefined;
   const recoveryLabels={
     prepared:"Recovery prepared. Confirm within 30 seconds.",cancelled:"Recovery cancelled. Changes already made are not undone.",
@@ -32,7 +33,7 @@
     const token=++generation;
     try{
       const status=await manager.ds3RecoveryStatus();
-      if(alive&&token===generation&&!document.hidden){ds3Candidates=status.candidates;recoveryAvailable=status.recoveryAvailable===true;}
+      if(alive&&token===generation&&!document.hidden){ds3Candidates=status.candidates;recoveryAvailable=status.recoveryAvailable===true;activationTarget=status.activationTarget;}
     }catch(failure){
       if(alive&&token===generation&&!document.hidden){
         ds3Error=errorMessage(failure);
@@ -48,7 +49,7 @@
   }
   function cancellable(result:Ds3RecoveryResult|undefined){return result&&(result.phase==="prepared"||result.phase==="await-input");}
   function discard(result:Ds3RecoveryResult|undefined){if(cancellable(result))void manager.recoverDs3({action:"cancel",token:result!.token}).catch(()=>{});}
-  function clearDs3(){generation++;if(!recoveryBusy)discard(recovery);recoveryBusy=false;recoveryAvailable=false;recovery=undefined;recoveryError="";ds3Busy=false;ds3Error="";ds3BrokerAbsent=false;ds3Candidates=undefined;}
+  function clearDs3(){generation++;if(!recoveryBusy)discard(recovery);recoveryBusy=false;recoveryAvailable=false;activationTarget=undefined;recovery=undefined;recoveryError="";ds3Busy=false;ds3Error="";ds3BrokerAbsent=false;ds3Candidates=undefined;}
   function visibility(){if(document.hidden)clearDs3();}
 
   async function runRecovery(request:Ds3RecoveryRequest){
@@ -65,6 +66,8 @@
         if(!current()){discard(result||previous);return;}
         result=await manager.recoverDs3(request);
         if(!current()){discard(result);return;}
+        if(!!result.activationOnly!==(request.action==="prepare"?!!activationTarget:!!previous?.activationOnly))
+          throw new Error("DS3 recovery mode changed");
         recovery=result;
         if(request.action!=="verify"||result.phase!=="await-input")break;
       }
@@ -79,7 +82,7 @@
       discard(result||previous);
     }finally{if(current())recoveryBusy=false;}
   }
-  function prepareRecovery(){const c=ds3Candidates?.[0];if(recoveryAvailable&&!recovery&&c?.driver==="unbound")void runRecovery({action:"prepare",address:c.address,instance:c.instance});}
+  function prepareRecovery(){const c=activationTarget?ds3Candidates?.find(row=>row.instance===activationTarget&&row.driver==="generic"):ds3Candidates?.[0];if(recoveryAvailable&&!recovery&&c&&(activationTarget?c.driver==="generic":c.driver==="unbound"))void runRecovery({action:"prepare",address:c.address,instance:c.instance});}
   function confirmRecovery(){if(recovery?.phase==="prepared")void runRecovery({action:"confirm",token:recovery.token,confirmed:true,scopeAcknowledged:true});}
   function verifyRecovery(){if(recovery?.phase==="await-input")void runRecovery({action:"verify",token:recovery.token});}
   function cancelRecovery(){if(cancellable(recovery))void runRecovery({action:"cancel",token:recovery!.token});}
@@ -130,21 +133,26 @@
       {#if ds3Candidates.length===0}
         <p>{$t("No matching Bluetooth DS3 HID instances found.")}</p>
       {:else}
-        {#if ds3Candidates.length>1}<p>{$t("Multiple matching instances; recovery scope would be ambiguous.")}</p>{/if}
+        {#if ds3Candidates.length>1&&!activationTarget}<p>{$t("Multiple matching instances; recovery scope would be ambiguous.")}</p>{/if}
         <ul>
           {#each ds3Candidates as candidate}
-            <li><strong>{candidate.address}</strong><span>{candidate.instance}</span><span>{$t(driverLabels[candidate.driver])}</span></li>
+            <li><strong>{candidate.address}</strong><span>{candidate.instance}</span><span>{$t(driverLabels[candidate.driver])}</span>{#if candidate.instance===activationTarget}<span>{$t("Selected for activation")}</span>{/if}</li>
           {/each}
         </ul>
       {/if}
       {#if recoveryAvailable&&!recovery&&!recoveryError}
-        <button class="focusable" aria-disabled={recoveryBusy} on:click={prepareRecovery}>{$t("Prepare controller recovery")}</button>
+        <button class="focusable" aria-disabled={recoveryBusy} on:click={prepareRecovery}>{$t(activationTarget?"Prepare controller activation":"Prepare controller recovery")}</button>
       {:else if !recovery&&!recoveryError&&ds3Candidates.length===1&&ds3Candidates[0].driver==="unbound"}
         <p>{$t("The Bluetooth HID instance exists, but no driver is bound. Recovery is not currently available. Re-pairing is not indicated by this finding alone.")}</p>
       {/if}
       {#if recovery?.phase==="prepared"}
-        <p>{$t("This changes driver matching for Bluetooth DualShock 3 controllers until the TV restarts. It is not a per-controller change. Only one attempt is allowed per boot.")}</p>
-        <button class="focusable" aria-disabled={recoveryBusy} on:click={confirmRecovery}>{$t("Confirm recovery until TV restart")}</button>
+        {#if recovery.activationOnly}
+          <p>{$t("The generic driver is already bound. Activation applies only to the selected controller connection and does not change driver matching.")}</p>
+          <button class="focusable" aria-disabled={recoveryBusy} on:click={confirmRecovery}>{$t("Confirm controller activation")}</button>
+        {:else}
+          <p>{$t("This changes driver matching for Bluetooth DualShock 3 controllers until the TV restarts. It is not a per-controller change. Only one attempt is allowed per boot.")}</p>
+          <button class="focusable" aria-disabled={recoveryBusy} on:click={confirmRecovery}>{$t("Confirm recovery until TV restart")}</button>
+        {/if}
       {:else if recovery?.phase==="await-input"}
         <p>{$t("Press and release buttons repeatedly during input verification.")}</p>
         <button class="focusable" aria-disabled={recoveryBusy} on:click={verifyRecovery}>{$t("Verify controller input")}</button>

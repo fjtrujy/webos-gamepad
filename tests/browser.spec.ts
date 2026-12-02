@@ -1112,3 +1112,22 @@ test("DS3 recovery pilot requires confirmation and independently verifies input 
   await mapping.getByRole("button",{name:"Export session mapping"}).click();
   await expect(mapping.getByRole("textbox",{name:"Session mapping",exact:true})).toHaveValue(/^WGP-SESSION-1\n5\/1356\/616\/256\n/);
 });
+
+test("DS3 activation-only selects the pinned second controller without changing the generic driver",async({page})=>{
+  await page.goto("/?scenario=ds3-activation-pilot");
+  await page.getByRole("button",{name:"Native input inventory"}).click();
+  const inventory=page.getByRole("region",{name:"Native input inventory"});
+  await inventory.getByRole("button",{name:"Inspect Bluetooth DS3"}).click();
+  const diagnostic=inventory.getByRole("region",{name:"Bluetooth DS3 diagnostic"});
+  await expect(diagnostic.getByText("Selected for activation")).toBeVisible();
+  await expect(diagnostic.getByRole("listitem").filter({hasText:"Selected for activation"})).toContainText("02:00:00:00:00:08");
+  await diagnostic.getByRole("button",{name:"Prepare controller activation"}).click();
+  await expect(diagnostic.getByText("does not change driver matching",{exact:false})).toBeVisible();
+  await expect(diagnostic.getByRole("button",{name:"Confirm recovery until TV restart"})).toHaveCount(0);
+  await diagnostic.getByRole("button",{name:"Confirm controller activation"}).click();
+  await expect(diagnostic.getByRole("status")).toContainText("Activation completed");
+  await diagnostic.getByRole("button",{name:"Verify controller input"}).click();
+  await expect(diagnostic.getByRole("status")).toContainText("Recovery verified by physical button input");
+  await expect(inventory.getByText("MTK HID",{exact:true})).toHaveCount(2);
+  await expect(diagnostic.getByRole("button",{name:"Prepare controller activation"})).toHaveCount(0);
+});

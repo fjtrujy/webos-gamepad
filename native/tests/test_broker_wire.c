@@ -60,6 +60,24 @@ static void exchange(const char *binary,int scenario,int expected)
     CHECK(wait_code(pid)==expected);
 }
 
+/* A valid confirmation can take over the normal client's 2.5 seconds.
+ * Exercise the longer deadline against an isolated synthetic peer. */
+static void delayed_confirmation(const char *binary)
+{
+    static const char payload[]="--ds3-bt-confirm\0" "0123456789abcdef0123456789abcdef\0" "confirmed\0" "scope-acknowledged";
+    unsigned char header[4];char request[sizeof payload];
+    int fd=listener(),conn;pid_t pid=fork();
+    CHECK(pid>=0);
+    if(!pid){execl(binary,binary,"--ds3-bt-confirm","0123456789abcdef0123456789abcdef","confirmed","scope-acknowledged",(char *)NULL);_exit(127);}
+    conn=accept(fd,NULL,NULL);CHECK(conn>=0);
+    CHECK(recv(conn,header,4,MSG_WAITALL)==4);
+    CHECK(!header[0]&&!header[1]&&!header[2]&&header[3]==sizeof payload);
+    CHECK(recv(conn,request,sizeof request,MSG_WAITALL)==(ssize_t)sizeof request&&!memcmp(request,payload,sizeof payload));
+    sleep(3);
+    CHECK(send(conn,"\0\0\0\2{}",6,MSG_NOSIGNAL)==6);
+    close(conn);close(fd);CHECK(wait_code(pid)==0);
+}
+
 int main(int argc,char **argv)
 {
     pid_t peer,client;int syncfd[2];char ready;
@@ -69,6 +87,7 @@ int main(int argc,char **argv)
     alarm(20);
     CHECK(wait_code(start_client(argv[1]))==3);
     for(int i=0;i<6;i++)exchange(argv[1],i,i==0?0:1);
+    delayed_confirmation(argv[1]);
     /* An unprivileged listener using the same public name is rejected. */
     CHECK(pipe(syncfd)==0);
     peer=fork();CHECK(peer>=0);

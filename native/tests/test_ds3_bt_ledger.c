@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -40,8 +41,20 @@ int main(void)
     CHECK(successes==1);close(parent);
     parent=open(ram,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);CHECK(parent>=0);
     CHECK(!gp_ds3_bt_reserve_at(parent));
+    {
+        gp_ds3_bt_candidate c={.instance="0005:054C:0268.0002",.physical={{2,0,0,0,0,7}},
+            .unique={{7,0,0,0,0,2}},.filesystem=1,.inode=7,.driver=GP_DS3_BT_UNBOUND};
+        CHECK(gp_ds3_bt_reserve_activation_at(parent,&c));
+        c.driver=GP_DS3_BT_GENERIC;CHECK(!gp_ds3_bt_reserve_activation_at(parent,&c));
+        strcpy(c.instance,"0005:054C:0268.0003");c.inode=8;
+        CHECK(gp_ds3_bt_reserve_activation_at(parent,&c));
+        CHECK(!gp_ds3_bt_reserve_activation_at(parent,&c));
+        c.driver=GP_DS3_BT_SONY;CHECK(!gp_ds3_bt_reserve_activation_at(parent,&c));
+    }
     fd=openat(parent,dir,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);CHECK(fd>=0);
     /* Test-only cleanup, never part of production ledger operations. */
+    CHECK(!unlinkat(fd,"activation-0005:054C:0268.0002-0000000000000001-0000000000000007-020000000007",0));
+    CHECK(!unlinkat(fd,"activation-0005:054C:0268.0003-0000000000000001-0000000000000008-020000000007",0));
     CHECK(!unlinkat(fd,marker,0));close(fd);
     CHECK(!unlinkat(parent,dir,AT_REMOVEDIR));close(parent);CHECK(!rmdir(ram));
     puts("DS3 model-wide boot ledger: exclusive reservation, reopen, permissions and symlink rejection verified");

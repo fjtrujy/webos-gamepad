@@ -28,11 +28,16 @@ bool gp_ds3_bt_instance(const char *name);
 bool gp_ds3_bt_parse(FILE *uevent, const char *instance, gp_ds3_bt_driver driver,
     uint64_t filesystem, uint64_t inode, gp_ds3_bt_candidate *out);
 bool gp_ds3_bt_same(const gp_ds3_bt_candidate *a, const gp_ds3_bt_candidate *b);
+/* Select a unique physical identity. Unbound selection always requires a
+ * sole candidate; activation of an already generic-bound device need not. */
+bool gp_ds3_bt_select(const gp_ds3_bt_candidate *, size_t, const gp_bt_address *,
+    bool exclusive, gp_ds3_bt_candidate *);
 gp_result gp_linux_ds3_bt_scan(gp_ds3_bt_candidate *out, size_t capacity, size_t *count);
 /* Minimal manager diagnostic: no inode, paths, raw unique address or
  * command data crosses the boundary. Never advertises write support. */
 bool gp_ds3_bt_status_json(FILE *, const gp_ds3_bt_candidate *, size_t count);
-bool gp_ds3_bt_status_json_ex(FILE *, const gp_ds3_bt_candidate *, size_t count, bool recovery_available);
+bool gp_ds3_bt_status_json_ex(FILE *, const gp_ds3_bt_candidate *, size_t count,
+    const gp_ds3_bt_candidate *recovery_target);
 bool gp_ds3_bt_address_parse(const char *, gp_bt_address *);
 /* Private fixture seam. The live wrapper always uses /sys; never expose
  * the root argument to clients or IPC. */
@@ -64,11 +69,11 @@ typedef struct {
     gp_ds3_bt_candidate selected;
     gp_ds3_bt_stage stage;
     int64_t prepared_ms, activated_ms;
-    bool bind_attempted, activation_attempted;
+    bool activation_only, bind_attempted, activation_attempted;
 } gp_ds3_bt_recovery;
 
-/* Injected, trusted operations only. The production privileged adapter is
- * deliberately not wired. scan must return every matching Bluetooth HID
+/* Injected, trusted operations only; live use belongs to the separately
+ * authorized DS3 broker. scan must return every matching Bluetooth HID
  * instance, or fail closed; connected must match the sole connected HID
  * profile for this physical address. Each mutation adapter must recheck
  * the pinned instance itself immediately before the operation. The dynamic
@@ -79,9 +84,8 @@ typedef struct {
     bool (*connected)(void *, const gp_bt_address *);
     bool (*active)(void *);
     int64_t (*clock_ms)(void *);
-    /* Atomically consume the boot-wide binding attempt before any mutation.
-     * The dynamic ID affects the entire model, not just this instance.
-     * Failure, cancellation or uncertain I/O must never release it. */
+    /* Reserve the exact instance before activation, plus the boot-wide
+     * registration attempt if unbound. Never release either on failure. */
     bool (*reserve_attempt)(void *, const gp_ds3_bt_candidate *);
     bool (*bind_generic)(void *, const gp_ds3_bt_candidate *);
     bool (*activate)(void *, const gp_ds3_bt_candidate *, const uint8_t *, size_t);
@@ -92,7 +96,8 @@ typedef struct {
 } gp_ds3_bt_io;
 
 /* Zero-initialize one transaction. Terminal states are not reusable.
- * The trusted reserve_attempt adapter must survive broker restarts. */
+ * The trusted reserve_attempt adapter must survive broker restarts. A
+ * generic-bound instance can receive only the scoped activation report. */
 gp_ds3_bt_stage gp_ds3_bt_prepare(gp_ds3_bt_recovery *, const gp_ds3_bt_io *,
     const gp_bt_address *selected);
 gp_ds3_bt_stage gp_ds3_bt_confirm(gp_ds3_bt_recovery *, const gp_ds3_bt_io *,

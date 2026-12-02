@@ -7,7 +7,9 @@ import {runNative,type NativeDone} from "./native-transport";
 const service = new Service("com.fjtrujy.webosgamepad.service");
 function execute(name:string,args: string[], done:NativeDone) {
   execFile(join(__dirname, name), args, {
-    timeout: 3000,
+    // The DS3 confirmation has multiple bounded Bluetooth status checks.
+    // Leave time for the native client's 5-second deadline, not a retry.
+    timeout: name==="gamepad-broker-client"&&args.length===4&&args[0]==="--ds3-bt-confirm"?5500:3000,
     maxBuffer: 256 * 1024,
     encoding: "utf8",
   }, (error, stdout) => done(error, stdout));

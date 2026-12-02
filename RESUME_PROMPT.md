@@ -689,3 +689,19 @@ Host authorization and physical verification remain unresolved. The
 execution limitation is recorded in `docs/bluetooth-acceptance.md`; the
 earlier blocked privileged startup and remote capture must not be retried
 or circumvented. Preserve the existing authorization requirements.
+
+Offline extension, 2026-12-02: the activation-only path now supports one
+independently operator-armed generic-bound controller among distinct connected
+DS3 instances, without additional driver registration. The per-connection
+activation ledger and boot-wide binding ledger are separate; confirmation
+deadlines account for the full bounded service sequence. Initial registration
+still requires one unbound candidate. Read-only SSH currently refuses the
+connection. No physical acceptance, host provisioning or USB pairing write.
+See the latest section of docs/bluetooth-acceptance.md.
+
+Live follow-up, 2026-12-02: TV reachable at its new DHCP address with
+verified SSH host key. Original Sony DS3 connected after PS without USB
+on a fresh boot; Sony probe failed after 5.03 s and the instance remained
+unbound. The updated ordinary IPK is now installed and API 16 health and
+installed artifact hashes are verified. No host broker was started and no
+physical recovery was performed. Re-pairing is not needed for this pad.

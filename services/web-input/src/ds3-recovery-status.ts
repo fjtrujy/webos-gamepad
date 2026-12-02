@@ -2,7 +2,7 @@
 // operator-armed recovery schemas; no raw unique address, path or report bytes.
 export type Ds3RecoveryDriver = "unbound" | "generic" | "sony" | "other";
 export interface Ds3RecoveryCandidate {instance:string;address:string;driver:Ds3RecoveryDriver;}
-export interface Ds3RecoveryStatus {writeEnabled:false;candidates:Ds3RecoveryCandidate[];recoveryAvailable?:true;}
+export interface Ds3RecoveryStatus {writeEnabled:false;candidates:Ds3RecoveryCandidate[];recoveryAvailable?:true;activationTarget?:string;}
 const validAddress=(value:unknown):value is string=>typeof value==="string"&&/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(value)&&value!=="00:00:00:00:00:00"&&value!=="FF:FF:FF:FF:FF:FF";
 const validInstance=(value:unknown):value is string=>typeof value==="string"&&/^0005:054C:0268\.[0-9A-Fa-f]{4,8}$/.test(value);
 const validToken=(value:unknown):value is string=>typeof value==="string"&&/^[0-9a-f]{32}$/.test(value);
@@ -20,6 +20,12 @@ export function parseDs3RecoveryStatus(value:unknown):Ds3RecoveryStatus|undefine
     candidates.push({instance:candidate.instance,address:candidate.address,driver:candidate.driver});
   }
   if(raw.recoveryAvailable!==undefined&&raw.recoveryAvailable!==false&&raw.recoveryAvailable!==true)return;
+  if(raw.activationTarget!==undefined){
+    if(raw.recoveryAvailable!==true||!validInstance(raw.activationTarget)||
+      !candidates.some(c=>c.instance===raw.activationTarget&&c.driver==="generic")||
+      candidates.some((c,i)=>candidates.some((d,j)=>i!==j&&c.address===d.address)))return;
+    return {writeEnabled:false,candidates,recoveryAvailable:true,activationTarget:raw.activationTarget};
+  }
   if(raw.recoveryAvailable===true){
     if(candidates.length!==1||candidates[0].driver!=="unbound")return;
     return {writeEnabled:false,candidates,recoveryAvailable:true};
@@ -30,7 +36,7 @@ export function parseDs3RecoveryStatus(value:unknown):Ds3RecoveryStatus|undefine
 export type Ds3RecoveryRequest={action:"prepare";address:string;instance:string}|
   {action:"confirm";token:string;confirmed:true;scopeAcknowledged:true}|{action:"verify"|"cancel";token:string};
 export type Ds3RecoveryPhase="prepared"|"cancelled"|"changed"|"attempt-denied"|"bind-uncertain"|"activation-uncertain"|"await-input"|"input-unverified"|"ready";
-export interface Ds3RecoveryResult {phase:Ds3RecoveryPhase;token:string;bindAttempted:boolean;activationAttempted:boolean;physicalVerified:boolean;}
+export interface Ds3RecoveryResult {phase:Ds3RecoveryPhase;token:string;bindAttempted:boolean;activationAttempted:boolean;physicalVerified:boolean;activationOnly?:true;}
 
 export function parseDs3RecoveryRequest(value:unknown):Ds3RecoveryRequest|undefined {
   if(!value||typeof value!=="object"||Array.isArray(value))return;
@@ -50,17 +56,20 @@ export function ds3RecoveryArguments(request:Ds3RecoveryRequest):string[] {
 export function parseDs3RecoveryResult(value:unknown,request:Ds3RecoveryRequest):Ds3RecoveryResult|undefined {
   if(!value||typeof value!=="object"||Array.isArray(value))return;
   const raw=value as Record<string,unknown>,phase=raw.phase;
+  const activationOnly=raw.activationOnly===true;
   const phases=request.action==="prepare"?["prepared"]:request.action==="confirm"?
     ["await-input","cancelled","changed","attempt-denied","bind-uncertain","activation-uncertain"]:
     request.action==="verify"?["await-input","ready","input-unverified","cancelled","changed"]:["cancelled"];
   if(raw.returnValue!==true||typeof phase!=="string"||phases.indexOf(phase)<0||!validToken(raw.token)||
      (request.action!=="prepare"&&request.token!==raw.token)||typeof raw.bindAttempted!=="boolean"||
      typeof raw.activationAttempted!=="boolean"||raw.physicalVerified!==(phase==="ready")||
-     (raw.activationAttempted&&!raw.bindAttempted))return;
+     (raw.activationOnly!==undefined&&!activationOnly)||
+     (activationOnly?raw.bindAttempted:(raw.activationAttempted&&!raw.bindAttempted)))return;
   if((phase==="prepared"||phase==="attempt-denied")&&(raw.bindAttempted||raw.activationAttempted))return;
   if(phase==="bind-uncertain"&&(!raw.bindAttempted||raw.activationAttempted))return;
   if((request.action==="verify"||["await-input","ready","input-unverified","activation-uncertain"].indexOf(phase)>=0)&&
-     (!raw.bindAttempted||!raw.activationAttempted))return;
+     ((!activationOnly&&!raw.bindAttempted)||!raw.activationAttempted))return;
   return {phase:phase as Ds3RecoveryPhase,token:raw.token,bindAttempted:raw.bindAttempted,
-    activationAttempted:raw.activationAttempted,physicalVerified:raw.physicalVerified as boolean};
+    activationAttempted:raw.activationAttempted,physicalVerified:raw.physicalVerified as boolean,
+    ...(activationOnly?{activationOnly:true as const}:{})};
 }

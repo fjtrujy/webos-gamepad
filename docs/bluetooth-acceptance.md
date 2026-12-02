@@ -18,10 +18,10 @@ are not release prerequisites for this milestone.
   and tested offline, but starting it on the TV was blocked by the remote
   execution safety check. Do not retry or bypass that blocked operation.
   This is a hardware acceptance blocker, not proof of an implementation bug.
-- The current pilot permits a single exact unbound candidate, with a
-  model-wide binding attempt per boot. It is not a two-pad recovery tool.
-  Additional instances and already-bound-but-inactive devices need separate
-  evidence and design; do not broaden mutation scope or reset the ledger.
+- The initial pilot permits a single exact unbound candidate, with a
+  model-wide binding attempt per boot. The offline activation-only extension
+  below addresses already-generic-bound candidates without another binding.
+  Neither path has passed physical repeatability acceptance.
 - Compatible controllers may differ from Sony even with identical IDs.
   No blanket compatibility claim or automatic reuse of Sony quirks.
 
@@ -151,3 +151,51 @@ both paths are mapped in the same running process. The DS3 remains unbound
 with empty native inventory. See [probe analysis](ds3-bluetooth-probe.md)
 for exact hashes and limitations. This is stronger diagnostic evidence,
 not recovery acceptance. The host authorization blocker remains unchanged.
+
+## Activation-only and reconnect extension (2026-12-02)
+
+The confirmation deadline now accounts for the bounded sequence of Bluetooth
+service calls: 4.5 seconds in the broker, 5 seconds in the client and 5.5 seconds
+in the service. Other commands keep their previous deadlines. No additional
+mutation retries are introduced.
+
+An independently operator-armed, already-generic-bound controller can now
+use a controller-specific activation-only transaction even when other distinct
+DS3 candidates are connected. The UI identifies the authorized target and
+distinguishes activation from model-wide registration. Both transactions
+retain confirmation, exact identity and fresh button-press verification.
+The one-model binding reservation per boot is unchanged. An additional
+per-connection reservation is consumed before activation; restarting the
+broker cannot refund it. A genuinely new HID instance can have its own
+reservation. Duplicate identities, target replacement and unexpected binding
+changes are rejected. Multiple unbound candidates are still not eligible
+for model-wide registration. Whether reconnects actually bind to generic
+automatically must be verified on the TV.
+
+This is an offline extension, not a physical compatibility result. The host
+authorization requirement remains unchanged, and the current SSH endpoint
+refused a read-only connection attempt. No TV mutation, firmware change,
+pairing write or deployment was performed. USB initial pairing and clone
+compatibility are still pending independent hardware validation.
+
+## Fresh-boot reproduction and application deployment (2026-12-02)
+
+The TV returned online at a different DHCP address; its SSH ED25519 host
+key matched the previously recorded identity. Before pressing PS there
+were no HID devices. Pressing PS on the original Sony controller without
+a USB cable created `0005:054C:0268.0001`. The kernel logged a joystick
+and hidraw registration at uptime 147.33 s, then Sony probe error -5 at
+152.36 s. The instance remained connected but unbound, with no controller
+in `/proc/bus/input/devices`. Bluetooth bonding survived the restart;
+USB re-pairing was unnecessary for this controller.
+
+Installed the updated ordinary IPK via the existing appInstallService
+development endpoint (status 30). The transferred package SHA-256 was
+`cf50bc5752f3c77110fc60de6509a23e0a98292388821289006b9254640cd9af`.
+Installed DS3 status parser and broker client hashes matched the local
+build; service health returned API 16. The uploaded installer was removed.
+The older ares-cli failed under Node 24 (util.isDate) and Node 22 (remote
+exec); the native app installer completed successfully. The controller
+remained unbound after the update. No driver, pairing, privilege, or
+firmware change was made. Host recovery authorization and physical input
+verification remain outstanding.

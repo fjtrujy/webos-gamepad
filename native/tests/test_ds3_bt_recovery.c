@@ -17,14 +17,14 @@ static bool parse(const char *text,const char *name,gp_ds3_bt_driver driver,gp_d
     ok=gp_ds3_bt_parse(f,name,driver,1,7,c);fclose(f);return ok;
 }
 typedef struct {
-    gp_ds3_bt_candidate c;
+    gp_ds3_bt_candidate c,second;
     int64_t now;
     size_t count;
     unsigned scans,reservations,binds,activations,verifications;
     bool connected,active,scan_error,bind_error,activate_error,verify_error,pressed;
     bool replace_on_bind,disconnect_on_bind,cancel_on_bind,replace_on_verify,expire_on_verify;
     bool scan_error_on_verify,disconnect_on_verify,cancel_on_scan,expire_on_scan;
-    bool reserved,deny_reservation,replace_on_reserve,cancel_on_reserve;
+    bool reserved,deny_reservation,replace_on_reserve,cancel_on_reserve,distinct_second;
 } fixture;
 static gp_result scan(void *ctx,gp_ds3_bt_candidate *out,size_t cap,size_t *count)
 {
@@ -33,7 +33,7 @@ static gp_result scan(void *ctx,gp_ds3_bt_candidate *out,size_t cap,size_t *coun
     if(f->expire_on_scan)f->now+=GP_DS3_BT_CONSENT_MS+1;
     if(f->scan_error)return GP_IO_ERROR;
     CHECK(f->count<=cap);*count=f->count;
-    for(size_t i=0;i<f->count;i++)out[i]=f->c;
+    for(size_t i=0;i<f->count;i++)out[i]=i&&f->distinct_second?f->second:f->c;
     return GP_OK;
 }
 static bool connected(void *ctx,const gp_bt_address *a)
@@ -85,6 +85,14 @@ static void reset(fixture *f,gp_ds3_bt_recovery *r)
 }
 static void prepared(fixture *f,gp_ds3_bt_recovery *r,const gp_ds3_bt_io *io)
 {reset(f,r);CHECK(gp_ds3_bt_prepare(r,io,&selected)==GP_DS3_BT_PREPARED);CHECK(!f->binds&&!f->activations);}
+
+static void two_controllers(fixture *f,gp_ds3_bt_recovery *r)
+{
+    reset(f,r);f->c.driver=GP_DS3_BT_GENERIC;f->second=f->c;
+    strcpy(f->second.instance,"0005:054C:0268.0003");
+    f->second.physical.bytes[5]=0x66;f->second.unique.bytes[0]=0x66;
+    f->second.inode++;f->count=2;f->distinct_second=true;
+}
 
 static void input_evidence(void)
 {
@@ -184,17 +192,52 @@ int main(void)
     CHECK(!parse("HID_ID=0005:0000054C:00000268\nHID_NAME=MTK HID\nHID_PHYS=02:11:22:33:44:55\nHID_UNIQ=02:11:22:33:44:55",instance,GP_DS3_BT_UNBOUND,&d));
 
     reset(&f,&r);CHECK(gp_ds3_bt_confirm(&r,&io,true,true)==GP_DS3_BT_IDLE);
-    for(unsigned i=0;i<6;i++){
+    for(unsigned i=0;i<5;i++){
         reset(&f,&r);
         if(i==0)f.count=0;
         if(i==1)f.count=2;
         if(i==2)f.connected=false;
         if(i==3)f.c.driver=GP_DS3_BT_SONY;
-        if(i==4)f.c.driver=GP_DS3_BT_GENERIC;
-        if(i==5)f.scan_error=true;
+        if(i==4)f.scan_error=true;
         CHECK(gp_ds3_bt_prepare(&r,&io,&selected)==GP_DS3_BT_CHANGED);
         CHECK(!f.binds&&!f.activations);
     }
+    /* A generic-bound controller needs its own F4, not another global ID.
+     * Another controller may remain connected; the selected identity is pinned. */
+    {
+        gp_ds3_bt_session session={0};gp_ds3_bt_candidate rows[2];
+        const char *token="0123456789abcdef0123456789abcdef";
+        two_controllers(&f,&r);rows[0]=f.second;rows[1]=f.c;
+        CHECK(gp_ds3_bt_session_arm(&session,&f.c));
+        CHECK(gp_ds3_bt_session_available(&session,rows,2));
+        {FILE *out=tmpfile();char json[1024];CHECK(out);
+         CHECK(gp_ds3_bt_status_json_ex(out,rows,2,&f.c));rewind(out);
+         CHECK(fgets(json,sizeof json,out)&&strstr(json,"\"activationTarget\":\"0005:054C:0268.0002\""));fclose(out);}
+        CHECK(!gp_ds3_bt_session_prepare(&session,&io,"02:11:22:33:44:66",f.second.instance,token));
+        CHECK(gp_ds3_bt_session_prepare(&session,&io,"02:11:22:33:44:55",instance,token));
+        CHECK(session.recovery.activation_only&&!f.reservations);
+        CHECK(gp_ds3_bt_session_confirm(&session,&io,token,true,true));
+        CHECK(session.recovery.stage==GP_DS3_BT_AWAIT_INPUT&&f.reservations==1&&!f.binds&&f.activations==1);
+        f.pressed=true;
+        CHECK(gp_ds3_bt_session_verify(&session,&io,token)&&session.recovery.stage==GP_DS3_BT_READY);
+        {FILE *out=tmpfile();char json[512];CHECK(out);
+         CHECK(gp_ds3_bt_session_json(&session,out));rewind(out);
+         CHECK(fgets(json,sizeof json,out)&&strstr(json,"\"activationOnly\":true")&&strstr(json,"\"bindAttempted\":false"));fclose(out);}
+        CHECK(!gp_ds3_bt_session_confirm(&session,&io,token,true,true));
+    }
+    for(unsigned i=0;i<5;i++){
+        two_controllers(&f,&r);
+        CHECK(gp_ds3_bt_prepare(&r,&io,&selected)==GP_DS3_BT_PREPARED&&r.activation_only);
+        if(i==0)f.deny_reservation=true;
+        if(i==1)f.c.inode++;
+        if(i==2)f.second.physical=f.c.physical,f.second.unique=f.c.unique;
+        if(i==3)f.c.driver=GP_DS3_BT_UNBOUND;
+        if(i==4)f.replace_on_reserve=true;
+        CHECK(gp_ds3_bt_confirm(&r,&io,true,true)==(i==0?GP_DS3_BT_ATTEMPT_DENIED:GP_DS3_BT_CHANGED));
+        CHECK(!f.binds&&!f.activations);
+    }
+    two_controllers(&f,&r);f.c.driver=GP_DS3_BT_UNBOUND;
+    CHECK(gp_ds3_bt_prepare(&r,&io,&selected)==GP_DS3_BT_CHANGED&&!f.reservations);
     for(unsigned i=0;i<9;i++){
         prepared(&f,&r,&io);
         if(i==0)f.now+=GP_DS3_BT_CONSENT_MS+1;

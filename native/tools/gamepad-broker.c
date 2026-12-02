@@ -35,6 +35,11 @@
 #define JAIL "/var/palm/jail/com.fjtrujy.webosgamepad.service"
 #endif
 #define IO_MS 2500
+/* Confirmation checks the connected profile before and after each of the
+ * two mutations. Nine bounded 350 ms Luna calls can exceed IO_MS even
+ * when every reply succeeds. Keep the extra budget specific to DS3. */
+#define DS3_CONFIRM_WORK_MS 4500
+#define DS3_CONFIRM_IO_MS 5000
 static volatile sig_atomic_t stopped;
 #ifndef GP_BROKER_CLIENT_ONLY
 static gp_capture_session stream;
@@ -230,12 +235,13 @@ static int ds3_dispatch(FILE *out,int argc,char **args,int64_t lifetime)
 {
     int64_t now=now_ms();gp_ds3_bt_io io;bool accepted=false;
     if(now<0||now>=lifetime)return 1;
-    ds3_adapter.deadline_ms=now+2100;if(ds3_adapter.deadline_ms>lifetime)ds3_adapter.deadline_ms=lifetime;
+    ds3_adapter.deadline_ms=now+((argc==5&&!strcmp(args[1],"--ds3-bt-confirm"))?DS3_CONFIRM_WORK_MS:2100);
+    if(ds3_adapter.deadline_ms>lifetime)ds3_adapter.deadline_ms=lifetime;
     io=gp_ds3_bt_webos_io(&ds3_adapter);
     if(argc==2&&!strcmp(args[1],"--ds3-bt-scan")){
         gp_ds3_bt_candidate rows[GP_DS3_BT_MAX];size_t n=0;
         if(io.scan(io.context,rows,GP_DS3_BT_MAX,&n)!=GP_OK)goto rejected;
-        return gp_ds3_bt_status_json_ex(out,rows,n,gp_ds3_bt_session_available(&ds3_session,rows,n))?0:1;
+        return gp_ds3_bt_status_json_ex(out,rows,n,gp_ds3_bt_session_available(&ds3_session,rows,n)?&ds3_session.pinned:NULL)?0:1;
     }
     if(argc==4&&!strcmp(args[1],"--ds3-bt-prepare")){
         char nonce[33];
@@ -511,7 +517,7 @@ static int client(const char *name,int argc,char **argv)
     char data[GP_BROKER_MAX_REQUEST],*response=NULL;
     unsigned char header[4];size_t size;uint32_t count;
     int fd,result=1,error=0;socklen_t elen=sizeof error;
-    int64_t deadline=now_ms()+IO_MS;
+    int64_t deadline=now_ms()+((argc==5&&!strcmp(argv[1],"--ds3-bt-confirm"))?DS3_CONFIRM_IO_MS:IO_MS);
     if(!address(name,&a,&len)||!gp_broker_encode(argc,argv,data,&size))return 2;
     fd=socket(AF_UNIX,SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK,0);
     if(fd<0)return 1;
