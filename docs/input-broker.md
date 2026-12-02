@@ -51,7 +51,12 @@ rate limiting and production lifecycle; keep all arbitrary USB and shell
 operations out. Current host/jail /dev/shm is nonsticky, so activation ledger
 storage must be revalidated rather than weakening checks.
 
-No persistent startup or privileged policy change is included. On the TV,
+On rooted TVs the Bluetooth DS3 helper can now supervise the passive
+`--serve` mode at boot (see [DS3 Bluetooth autofix](ds3-bluetooth-autofix.md)).
+The broker itself is unchanged: same 180 s lifetime, same jail and peer
+checks. The helper only restarts it.
+
+The pilot itself includes no persistent startup or privileged policy change. On the TV,
 use a root-private temporary directory and a checksum-verified ARM build;
 run only for a bounded diagnostic and remove the binary afterward. No broad
 mounts, chmod of input nodes, driver changes or USB initialization in this

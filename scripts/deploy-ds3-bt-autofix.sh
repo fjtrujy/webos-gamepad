@@ -20,6 +20,15 @@ if [ "$action" = install ] && [ -f "$pair/gamepad-ds3-usb-pair" ]; then
 elif [ "$action" = install ]; then
     echo "note: USB pairing tool not built; run sh scripts/build-webos-ds3-usb-pair.sh to include it" >&2
 fi
+# Include the ARM input broker when built (sh scripts/build-webos-native.sh);
+# the helper keeps it running so the manager's Test input can read pads.
+broker=$root/../../build/webos/gamepad-broker
+if [ "$action" = install ] && [ -f "$broker" ]; then
+    cp "$broker" "$stage/"
+    (cd "$stage" && shasum -a 256 gamepad-broker >SHA256SUMS)
+elif [ "$action" = install ]; then
+    echo "note: input broker not built; run sh scripts/build-webos-native.sh to include it" >&2
+fi
 # Stream the files as a tar archive into a private temporary directory.
 COPYFILE_DISABLE=1 tar --no-xattrs -C "$stage" -cf - . | ssh "$@" \
     "set -e; t=\$(mktemp -d /tmp/gp-ds3-install.XXXXXX); trap 'rm -rf \"\$t\"' EXIT;

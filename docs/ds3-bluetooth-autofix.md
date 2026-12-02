@@ -34,6 +34,16 @@ root. It is started at boot from the Homebrew Channel hook
    Players get the lowest free number (1–4 use one LED; 5–7 use LED4 plus
    LEDs 1–3), and a slot is freed on disconnect.
 
+5. When `gamepad-broker` is installed next to it, it keeps the passive
+   [input broker](input-broker.md) (`--serve`, never recovery) available to
+   the manager's service jail. The broker exits after its 180 s maximum
+   lifetime, and the helper starts a new one on the next pass. It reads the
+   jail's UID/GID at every start, because a reinstall can change them. A
+   broker that exits within 10 s is logged and retried after 60 s. The
+   helper stops the broker when it stops. Without the broker, the manager's
+   Test input reports "Native input paths unavailable in service
+   environment", because the retail jail hides `/dev/input`.
+
 Scope: only `0005:054C:0268.*` instances under
 `/sys/devices/virtual/misc/uhid`. Sony-bound or other-driver instances,
 USB pads, the Magic Remote and other devices are never touched. There are
@@ -54,7 +64,12 @@ sh scripts/deploy-ds3-bt-autofix.sh status    -i ~/.ssh/id_lgtv root@TV_IP
 sh scripts/deploy-ds3-bt-autofix.sh uninstall -i ~/.ssh/id_lgtv root@TV_IP
 ```
 
-On the TV, `gamepad-ds3-bt status` lists the players and the recent log.
+Install includes the ARM input broker when it has been built
+(`sh scripts/build-webos-native.sh`). The deploy script ships it with a
+SHA-256 that the installer checks before copying.
+
+On the TV, `gamepad-ds3-bt status` lists the players, whether the input
+broker is running and the recent log.
 Uninstalling removes the hook and the helper; the `hid-generic`
 registration clears at the next reboot.
 
@@ -133,6 +148,7 @@ the TV over USB, removes it from the list.
 | On-TV USB pairing, three official DS3s | One already paired (no write). Two previously paired to `00:19:c1:c0:0e:1d` were written and verified, then connected over Bluetooth as players 2 and 3 |
 | Three simultaneous pads | User confirmed three official pads, each with a different LED and working |
 | Gamepad Manager PS3 controllers screen | Players and LEDs shown for three pads; user confirmed Unlink and Link again on the TV |
+| Supervised input broker | Started for jail uid 5904 gid 5000 and restarted after 181 s with no errors; user confirmed Test input works for an official Bluetooth DS3 |
 
 LED caveat: if a pad connects before the helper starts (about 50–60 s after
 boot), the Sony driver probes it first. That leaves
@@ -153,7 +169,7 @@ and behaviour across TV standby (Quick Start+).
 `sh tests/webos/test-ds3-bt-autofix.sh` uses a fake sysfs tree and a fake
 luna-send (scope, grace period, binding, payload, player allocation and
 reuse, retry limit, USB pairing, status publishing, unlink/relink requests,
-upgrade backfill, private state). The app side is covered by
+upgrade backfill, input broker start/restart/backoff, private state). The app side is covered by
 `tests/ds3-helper.spec.ts` and the `ds3-helper` browser scenario
 (`/?scenario=ds3-helper`). Run as root, for example
 on the TV under busybox, it also covers the hidraw LED write.

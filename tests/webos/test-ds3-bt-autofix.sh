@@ -164,6 +164,30 @@ req e.req "unlink 00:19:c1:00:00:01"; pass; rm -f "$GP_TEST_CALLS.paired"
 usb 0003:054C:0268.000C sony; pass
 check "pairing the pad over USB links it again" '! grep -qx 00:19:c1:00:00:01 "$T/unlinked" 2>/dev/null && log | grep -q "00:19:c1:00:00:01 relinked"'
 
+# Input broker supervision (fake broker records its arguments and stays up).
+cat >"$T/broker" <<'EOF'
+#!/bin/sh
+echo "$*" >>"$GP_TEST_CALLS.broker"
+[ -f "$GP_TEST_FAIL.broker" ] && { echo "jail identity rejected"; exit 1; }
+while :; do sleep 1; done
+EOF
+chmod +x "$T/broker"; export GP_BROKER=$T/broker
+trap '[ -f "$T/state/broker.pid" ] && kill "$(cat "$T/state/broker.pid")" 2>/dev/null; rm -rf "$T"' EXIT
+bcount() { wc -l <"$GP_TEST_CALLS.broker" | tr -d ' '; }
+want_broker="--serve wgp-pilot-7767700000000001 $(ls -ldn "$T/jail" | awk '{print $3, $4}') 180"
+pass
+check "broker started passive for the jail's own uid and gid" 'grep -qxF -- "$want_broker" "$GP_TEST_CALLS.broker"'
+pass
+check "running broker is not started twice" '[ "$(bcount)" -eq 1 ]'
+kill "$(cat "$T/state/broker.pid")"; sleep 1
+echo 0 >"$T/state/broker.started"; pass
+check "broker restarted after its bounded lifetime" '[ "$(bcount)" -eq 2 ] && ! log | grep -q "broker exited"'
+: >"$GP_TEST_FAIL.broker"; kill "$(cat "$T/state/broker.pid")"; sleep 1
+echo 0 >"$T/state/broker.started"; pass; sleep 1; pass; pass
+check "broker that exits at once is backed off and logged" \
+    '[ "$(bcount)" -eq 3 ] && log | grep -q "input broker exited after [0-9]s: jail identity rejected"'
+rm -f "$GP_TEST_FAIL.broker"
+
 check "state directory is private" '[ "$(ls -ld "$T/state" | cut -c1-10)" = drwx------ ]'
 
 [ "$fails" -eq 0 ] && echo "all checks passed" || { echo "$fails check(s) failed"; exit 1; }

@@ -16,6 +16,9 @@
 # It also pairs official pads plugged in by USB (sony driver): the TV's
 # Bluetooth address is stored in the pad once, with backup and readback,
 # via the separate gamepad-ds3-usb-pair tool.
+# When installed next to it, it also keeps the passive read-only input
+# broker (gamepad-broker --serve) available to the manager's service jail,
+# restarting it after each bounded lifetime, so Test input works.
 # Status for Gamepad Manager is published read-only in $PUB/status.json.
 # The manager's service (and only its jail user) may drop "unlink ADDR" or
 # "relink ADDR" requests in $REQ. Unlinked pads are kept unbound (no input
@@ -41,6 +44,10 @@ PREFIX=0005:054C:0268.
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 USB_PAIR=${GP_USB_PAIR:-$HERE/gamepad-ds3-usb-pair}
 BACKUPS=${GP_BACKUP_DIR:-$HERE/ds3-backups}
+BROKER=${GP_BROKER:-$HERE/gamepad-broker}
+BROKER_NAME=wgp-pilot-7767700000000001  # fixed name the packaged client uses
+BROKER_SECONDS=${GP_BROKER_SECONDS:-180}  # the broker's own maximum lifetime
+BROKER_BACKOFF=${GP_BROKER_BACKOFF:-60}   # wait after a broker that exits early
 UNLINKED=${GP_UNLINKED:-$HERE/unlinked}
 PUB=${GP_PUB_DIR:-/tmp/gamepad-ds3-bt-pub}
 REQ=${GP_REQ_DIR:-/tmp/gamepad-ds3-bt-req}
@@ -384,23 +391,64 @@ usb_pass() { # pair newly plugged USB Sony-driver DS3s with this TV, once each
     done
 }
 
+broker_running() { # pid file names a live broker serving our socket name
+    [ -f "$STATE/broker.pid" ] || return 1
+    p=$(cat "$STATE/broker.pid"); case "$p" in ''|*[!0-9]*) return 1 ;; esac
+    kill -0 "$p" 2>/dev/null || return 1
+    [ -r "/proc/$p/cmdline" ] || return 0
+    tr '\000' ' ' <"/proc/$p/cmdline" | grep -q -- "--serve $BROKER_NAME "
+}
+
+broker_pass() { # keep the passive input broker available to the manager
+    [ -x "$BROKER" ] || return 0
+    broker_running && return 0
+    t=$(now)
+    if [ -f "$STATE/broker.pid" ]; then
+        rm -f "$STATE/broker.pid"
+        lived=$((t - $(cat "$STATE/broker.started" 2>/dev/null || echo "$t")))
+        if [ "$lived" -lt 10 ]; then
+            echo $((t + BROKER_BACKOFF)) >"$STATE/broker.next"
+            log "input broker exited after ${lived}s: $(tail -n 1 "$STATE/broker.out" 2>/dev/null | cut -c1-120)"
+        fi
+    fi
+    [ "$t" -ge "$(cat "$STATE/broker.next" 2>/dev/null || echo 0)" ] || return 0
+    # The service identity can change on reinstall: read it at every start.
+    [ -d "$JAIL" ] && [ ! -L "$JAIL" ] || return 0
+    set -- $(ls -ldn "$JAIL" 2>/dev/null)
+    uid=${3:-}; gid=${4:-}
+    case "$uid:$gid" in *[!0-9:]*|:*|*:) return 0 ;; esac
+    [ "$uid" != 0 ] || return 0
+    # Detach through a subshell so init reaps it: a zombie must not look live.
+    ( "$BROKER" --serve "$BROKER_NAME" "$uid" "$gid" "$BROKER_SECONDS" \
+        </dev/null >"$STATE/broker.out" 2>&1 &
+      echo $! >"$STATE/broker.pid" )
+    echo "$t" >"$STATE/broker.started"
+    [ -f "$STATE/broker.logged" ] || { log "input broker started for uid $uid gid $gid"; : >"$STATE/broker.logged"; }
+}
+
+stop_broker() {
+    broker_running && kill "$(cat "$STATE/broker.pid")" 2>/dev/null
+    rm -f "$STATE/broker.pid"
+}
+
 pid_running() { [ -f "$STATE/pid" ] && kill -0 "$(cat "$STATE/pid")" 2>/dev/null; }
 
 case "${1:-}" in
     once)
-        prepare_state; process_requests; pass; usb_pass; publish_status ;;
+        prepare_state; process_requests; pass; usb_pass; broker_pass; publish_status ;;
     run)
         prepare_state
         exec 9>"$STATE/lock"
         flock -n 9 || { echo "gamepad-ds3-bt: already running" >&2; exit 1; }
         echo $$ >"$STATE/pid"
-        trap 'rm -f "$STATE/pid" "$PUB/status.json"; exit 0' TERM INT
+        trap 'stop_broker; rm -f "$STATE/pid" "$PUB/status.json"; exit 0' TERM INT
+        rm -f "$STATE/broker.next" "$STATE/broker.logged"
         log "started"
         # Sony's Bluetooth probe cannot succeed on this platform; registering
         # up front lets the first connection bind without the ~5 s failure.
         register_generic
         tv_address >/dev/null || true
-        while :; do process_requests; pass; usb_pass; publish_status; sleep "$INTERVAL"; done ;;
+        while :; do process_requests; pass; usb_pass; broker_pass; publish_status; sleep "$INTERVAL"; done ;;
     start)
         prepare_state
         if pid_running; then echo "gamepad-ds3-bt: already running"; exit 0; fi
@@ -416,6 +464,9 @@ case "${1:-}" in
     status)
         prepare_state
         if pid_running; then echo "running (pid $(cat "$STATE/pid"))"; else echo "not running"; fi
+        if [ ! -x "$BROKER" ]; then echo "input broker: not installed"
+        elif broker_running; then echo "input broker: running (pid $(cat "$STATE/broker.pid"))"
+        else echo "input broker: not running"; fi
         for f in "$STATE"/player.*; do
             [ -f "$f" ] && echo "player $(cat "$f"): ${f##*/player.}"
         done
