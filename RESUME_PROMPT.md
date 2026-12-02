@@ -719,3 +719,10 @@ boot, reconnect, user-confirmed input. The F5 decoder now accepts the real
 opens a Bluetooth HID channel. TV SSH: `ssh -i ~/.ssh/id_lgtv root@192.168.1.129`.
 Next: a second Bluetooth-capable pad for multi-pad, RetroArch/MM2 gameplay,
 standby, and app UI status for the helper.
+
+On-TV USB pairing, 2026-12-02: the helper pairs a plugged-in sony-driver
+USB DS3 through the standalone gamepad-ds3-usb-pair tool, with backup,
+readback and a toast. Three official pads were then confirmed by the user
+with distinct LEDs, all working; RetroArch and MM2 work with the official
+pad. Known gap: a pad connecting before the helper starts keeps the Sony
+quirk and has no LED until it reconnects. Focus is official Sony pads.

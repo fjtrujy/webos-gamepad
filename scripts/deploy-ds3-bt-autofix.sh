@@ -10,7 +10,17 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/webos
 action=$1; shift
 case "$action" in install|uninstall|status) ;; *) echo "unknown action $action" >&2; exit 2 ;; esac
 sh -n "$root/gamepad-ds3-bt"; sh -n "$root/install-ds3-bt-autofix.sh"
-# Stream both files as a tar archive into a private temporary directory.
-COPYFILE_DISABLE=1 tar --no-xattrs -C "$root" -cf - gamepad-ds3-bt install-ds3-bt-autofix.sh | ssh "$@" \
+# Include the ARM USB pairing tool when built (sh scripts/build-webos-ds3-usb-pair.sh).
+stage=$(mktemp -d "${TMPDIR:-/tmp}/gp-ds3-deploy.XXXXXX"); trap 'rm -rf "$stage"' EXIT
+cp "$root/gamepad-ds3-bt" "$root/install-ds3-bt-autofix.sh" "$stage/"
+pair=$root/../../build/ds3-usb-pair
+if [ "$action" = install ] && [ -f "$pair/gamepad-ds3-usb-pair" ]; then
+    (cd "$pair" && shasum -a 256 -c SHA256SUMS >/dev/null) || { echo "pairing tool checksum mismatch" >&2; exit 1; }
+    cp "$pair/gamepad-ds3-usb-pair" "$stage/"
+elif [ "$action" = install ]; then
+    echo "note: USB pairing tool not built; run sh scripts/build-webos-ds3-usb-pair.sh to include it" >&2
+fi
+# Stream the files as a tar archive into a private temporary directory.
+COPYFILE_DISABLE=1 tar --no-xattrs -C "$stage" -cf - . | ssh "$@" \
     "set -e; t=\$(mktemp -d /tmp/gp-ds3-install.XXXXXX); trap 'rm -rf \"\$t\"' EXIT;
-     tar -C \"\$t\" -xf -; sh \"\$t/install-ds3-bt-autofix.sh\" $action"
+     tar -C \"\$t\" -mxf -; sh \"\$t/install-ds3-bt-autofix.sh\" $action"

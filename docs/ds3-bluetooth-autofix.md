@@ -60,9 +60,22 @@ registration clears at the next reboot.
 
 ## Pairing a new pad (once per controller)
 
-A DS3 only connects over Bluetooth to the host address stored in it. Store
-the TV's adapter address (`bluetooth2/adapter/getStatus` → `adapterAddress`)
-over USB. On macOS:
+A DS3 only connects over Bluetooth to the host address stored in it, and
+that address can only be written over USB.
+
+**On the TV (official pads):** plug the pad into a TV USB port. The helper
+detects a USB `0003:054C:0268` instance bound to the `sony` driver. It
+reads the TV's adapter address from `bluetooth2/adapter/getStatus` and runs
+`gamepad-ds3-usb-pair`. That tool is a standalone ARM binary, libc only,
+and is not in the IPK. It uses the shared transaction over hidraw
+`HIDIOCGFEATURE`/`HIDIOCSFEATURE`: a backup in
+`/var/lib/webosbrew/gamepad-manager/ds3-backups` (0700), one F5 write and a
+readback. A toast tells the user to unplug the pad and press PS, or says
+it is already paired (in which case nothing is written). This runs once
+per plug-in. Build it with `sh scripts/build-webos-ds3-usb-pair.sh` before
+`deploy-ds3-bt-autofix.sh install`.
+
+**On macOS (also for clones that are not Sony-driver pads on the TV):**
 
 ```sh
 cmake -S . -B build/mac-pair -DGAMEPAD_BUILD_MAC_DS3_PAIR=ON -DBUILD_TESTING=OFF
@@ -91,7 +104,20 @@ rejected that real form (the earlier TV result `validHostFormat=false`).
 | Cold reboot | Hook started the helper at uptime 59 s; PS press bound and activated in under 2 s, player 1 |
 | Clone 054c:0268 rev 0100 (on the TV over USB it is xpad 045e:028e) | F5 pairing to the TV verified by readback. Over Bluetooth it never opens a HID channel (pad-initiated, pairable-mode or TV-initiated `hid/connect`). Not a working Bluetooth pad on this TV; it works over USB via [XInput recovery](xinput-initialization.md) |
 
-Still pending: two simultaneous Bluetooth pads (needs a second pad that
+| On-TV USB pairing, three official DS3s | One already paired (no write). Two previously paired to `00:19:c1:c0:0e:1d` were written and verified, then connected over Bluetooth as players 2 and 3 |
+| Three simultaneous pads | User confirmed three official pads, each with a different LED and working |
+
+LED caveat: if a pad connects before the helper starts (about 50–60 s after
+boot), the Sony driver probes it first. That leaves
+`HID_QUIRK_NO_OUTPUT_REPORTS_ON_INTR_EP` set on the instance, so hidraw LED
+writes become UHID SET_REPORTs that fail with EIO after 5 s. Input still
+works. Turning the pad off and on again gives a clean instance with its
+LED. Bluetooth2 `setReport` (output or feature) and `hid/internal/sendData`
+did not light LEDs, and `hid/disconnect` through luna-send had no effect.
+
+Still pending: per-game player-number mapping, standby (Quick Start+).
+
+Superseded pending note: (needs a second pad that
 works over Bluetooth), RetroArch/MM2 gameplay confirmation with this helper,
 and behaviour across TV standby (Quick Start+).
 

@@ -12,6 +12,8 @@ HELPER=$DIR/gamepad-ds3-bt
 HOOKS=/var/lib/webosbrew/init.d
 HOOK=$HOOKS/gamepad-ds3-bt   # run-parts ignores names containing dots
 SRC=$(dirname "$0")/gamepad-ds3-bt
+PAIR_SRC=$(dirname "$0")/gamepad-ds3-usb-pair
+PAIR=$DIR/gamepad-ds3-usb-pair
 
 fail() { echo "error: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || fail "must run as root"
@@ -24,6 +26,13 @@ case "${1:-}" in
         mkdir -p "$DIR"; chown 0:0 "$DIR"; chmod 755 "$DIR"
         cp "$SRC" "$HELPER.new"; chown 0:0 "$HELPER.new"; chmod 755 "$HELPER.new"
         mv "$HELPER.new" "$HELPER"
+        if [ -f "$PAIR_SRC" ]; then
+            cp "$PAIR_SRC" "$PAIR.new"; chown 0:0 "$PAIR.new"; chmod 755 "$PAIR.new"
+            rc=0; "$PAIR.new" >/dev/null 2>&1 || rc=$?   # usage exit 2 proves it runs
+            [ "$rc" -eq 2 ] || { rm -f "$PAIR.new"; fail "pairing tool does not run on this TV ($rc)"; }
+            mv "$PAIR.new" "$PAIR"
+            mkdir -p "$DIR/ds3-backups"; chown 0:0 "$DIR/ds3-backups"; chmod 700 "$DIR/ds3-backups"
+        fi
         cat >"$HOOK.new" <<EOF
 #!/bin/sh
 # webOS Gamepad Manager: Bluetooth DualShock 3 auto-activation at boot.
@@ -40,11 +49,13 @@ EOF
         echo "installed: $HELPER (boot hook $HOOK)" ;;
     uninstall)
         [ -x "$HELPER" ] && "$HELPER" stop || true
-        rm -f "$HOOK" "$HELPER"
-        rmdir "$DIR" 2>/dev/null || true
+        rm -f "$HOOK" "$HELPER" "$PAIR"
+        rmdir "$DIR/ds3-backups" "$DIR" 2>/dev/null || true
+        [ -d "$DIR/ds3-backups" ] && echo "kept controller pairing backups in $DIR/ds3-backups"
         echo "uninstalled; the volatile hid-generic registration clears at the next reboot" ;;
     status)
         [ -f "$HOOK" ] && echo "boot hook: $HOOK" || echo "boot hook: not installed"
+        [ -x "$PAIR" ] && echo "USB pairing tool: $PAIR" || echo "USB pairing tool: not installed"
         [ -x "$HELPER" ] && "$HELPER" status || echo "helper: not installed" ;;
     *)
         echo "Usage: $0 install|uninstall|status" >&2; exit 2 ;;

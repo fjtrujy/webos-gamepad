@@ -13,11 +13,15 @@
 #      through the TV's own Bluetooth2 service,
 #   4. light the player LED (1..7) through hidraw (UHID_OUTPUT, which the
 #      MediaTek stack does forward).
+# It also pairs official pads plugged in by USB (sony driver): the TV's
+# Bluetooth address is stored in the pad once, with backup and readback,
+# via the separate gamepad-ds3-usb-pair tool. A toast reports the result.
 #
 # Scope: only Bluetooth HID instances 0005:054C:0268.* under the MediaTek
 # UHID virtual device tree. Sony-bound or other-driver instances, USB
 # controllers, the Magic Remote and all other devices are left alone.
-# No pairing, firmware, permission or persistent driver changes.
+# No firmware, permission or persistent driver changes; the only pairing
+# write is the USB host-address store for a plugged-in Sony-driver pad.
 #
 # Usage: gamepad-ds3-bt run|start|stop|status|once
 set -u
@@ -30,6 +34,9 @@ GRACE=${GP_GRACE:-7}        # seconds an unbound instance may still be probing
 INTERVAL=${GP_INTERVAL:-2}  # poll period in seconds
 ATTEMPTS=${GP_ATTEMPTS:-5}  # activation attempts per instance (F4 is idempotent)
 PREFIX=0005:054C:0268.
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+USB_PAIR=${GP_USB_PAIR:-$HERE/gamepad-ds3-usb-pair}
+BACKUPS=${GP_BACKUP_DIR:-$HERE/ds3-backups}
 DEVICES=$SYSFS/bus/hid/devices
 GENERIC=$SYSFS/bus/hid/drivers/hid-generic
 
@@ -87,12 +94,10 @@ register_generic() {
 }
 
 activate() { # $1 instance name, $2 address
-    # The retail luna-send loses its reply when stdout is a pipe, so never
-    # use $(...) directly; capture through a private file instead.
-    "$LUNA_SEND" -n 1 -w 6000 luna://com.webos.service.bluetooth2/hid/internal/setReport \
-        "{\"address\":\"$2\",\"reportType\":\"feature\",\"reportData\":[244,66,3,0,0]}" \
-        >"$STATE/reply" 2>&1 </dev/null
-    out=$(cat "$STATE/reply" 2>/dev/null); rm -f "$STATE/reply"
+    # luna() captures through a private file: the retail luna-send loses
+    # its reply when its own stdout is a pipe.
+    out=$(luna luna://com.webos.service.bluetooth2/hid/internal/setReport \
+        "{\"address\":\"$2\",\"reportType\":\"feature\",\"reportData\":[244,66,3,0,0]}")
     case "$out" in
         *'"returnValue":true'*|*'"returnValue": true'*) return 0 ;;
     esac
@@ -188,11 +193,74 @@ pass() {
     done
 }
 
+luna() { # $1 uri, $2 payload -> reply in $STATE/reply (pipes lose replies)
+    "$LUNA_SEND" -n 1 -w 6000 "$1" "$2" >"$STATE/reply" 2>&1 </dev/null
+    cat "$STATE/reply" 2>/dev/null; rm -f "$STATE/reply"
+}
+
+toast() {
+    luna luna://com.webos.notification/createToast \
+        "{\"sourceId\":\"com.fjtrujy.webosgamepad\",\"message\":\"$1\"}" >/dev/null
+}
+
+tv_address() { # this TV's Bluetooth adapter address, cached per boot
+    if [ ! -s "$STATE/adapter" ]; then
+        luna luna://com.webos.service.bluetooth2/adapter/getStatus '{}' |
+            sed -n 's/.*"adapterAddress":"\([0-9a-fA-F:]\{17\}\)".*/\1/p' | head -n 1 |
+            tr 'A-F' 'a-f' >"$STATE/adapter.tmp"
+        mv "$STATE/adapter.tmp" "$STATE/adapter"
+    fi
+    a=$(cat "$STATE/adapter")
+    case "$a" in
+        ''|00:00:00:00:00:00) rm -f "$STATE/adapter"; return 1 ;;
+    esac
+    echo "$a"
+}
+
+usb_pass() { # pair newly plugged USB Sony-driver DS3s with this TV, once each
+    for dir in "$DEVICES"/0003:054C:0268.*; do
+        [ -d "$dir" ] || continue
+        name=${dir##*/}
+        [ -f "$STATE/usb.$name" ] && continue
+        case "$(readlink -f "$dir" 2>/dev/null)" in
+            */virtual/*) continue ;;
+            */usb*) ;;
+            *) continue ;;
+        esac
+        [ "$(uevent_value "$dir" HID_ID)" = 0003:0000054C:00000268 ] || continue
+        drv=$(driver_of "$dir")
+        [ "$drv" = unbound ] && continue        # still probing; retry next pass
+        if [ "$drv" != sony ]; then
+            log "$name USB uses $drv; not pairing"; : >"$STATE/usb.$name"; continue
+        fi
+        if [ ! -x "$USB_PAIR" ]; then
+            log "$name USB connected; pairing tool not installed"; : >"$STATE/usb.$name"; continue
+        fi
+        host=$(tv_address) || { log "$name USB: TV Bluetooth address unavailable, retrying"; continue; }
+        mkdir -p "$BACKUPS" && chmod 700 "$BACKUPS"
+        out=$("$USB_PAIR" --pair "$name" "$host" "$BACKUPS" 2>&1 </dev/null)
+        : >"$STATE/usb.$name"
+        log "$name USB pairing: $out"
+        case "$out" in
+            *'"result":"ok"'*'"written":true'*)
+                toast "PS3 controller paired with this TV. Unplug it and press PS." ;;
+            *'"result":"ok"'*)
+                toast "PS3 controller is already paired with this TV." ;;
+            *)
+                toast "PS3 controller pairing failed. Reconnect the USB cable to retry." ;;
+        esac
+    done
+    for f in "$STATE"/usb.*; do
+        [ -f "$f" ] || continue
+        [ -d "$DEVICES/${f##*/usb.}" ] || rm -f "$f"
+    done
+}
+
 pid_running() { [ -f "$STATE/pid" ] && kill -0 "$(cat "$STATE/pid")" 2>/dev/null; }
 
 case "${1:-}" in
     once)
-        prepare_state; pass ;;
+        prepare_state; pass; usb_pass ;;
     run)
         prepare_state
         exec 9>"$STATE/lock"
@@ -203,7 +271,7 @@ case "${1:-}" in
         # Sony's Bluetooth probe cannot succeed on this platform; registering
         # up front lets the first connection bind without the ~5 s failure.
         register_generic
-        while :; do pass; sleep "$INTERVAL"; done ;;
+        while :; do pass; usb_pass; sleep "$INTERVAL"; done ;;
     start)
         prepare_state
         if pid_running; then echo "gamepad-ds3-bt: already running"; exit 0; fi

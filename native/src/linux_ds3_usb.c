@@ -80,19 +80,13 @@ static int get_feature(void *context, uint8_t id, uint8_t *data, size_t size)
     return ioctl(ctx->fd, HIDIOCGFEATURE(size), data);
 }
 
-static gp_snapshot_result open_usb(const gp_device *device, usb_context *ctx)
+/* Exactly one hidraw node whose device link is ctx->parent; opens it. */
+static gp_snapshot_result open_node(usb_context *ctx, int flags)
 {
-    char parent[GP_SYSFS_SIZE], path[PATH_MAX], expected[PATH_MAX];
+    char path[PATH_MAX];
     DIR *dir;
     struct dirent *entry;
     unsigned visited = 0, matches = 0;
-    if (!gp_ds3_usb_parent(device, parent, sizeof(parent)))
-        return GP_SNAPSHOT_UNSUPPORTED;
-    snprintf(expected, sizeof(expected), "/sys%s", parent);
-    if (!realpath(expected, ctx->parent) || strcmp(expected, ctx->parent) != 0)
-        return GP_SNAPSHOT_GONE;
-    if (!sony_driver(ctx->parent))
-        return GP_SNAPSHOT_UNSUPPORTED;
     dir = opendir("/sys/class/hidraw");
     if (!dir)
         return errno == EACCES ? GP_SNAPSHOT_PERMISSION : GP_SNAPSHOT_UNSUPPORTED;
@@ -108,10 +102,23 @@ static gp_snapshot_result open_usb(const gp_device *device, usb_context *ctx)
     if (matches != 1)
         return GP_SNAPSHOT_UNSUPPORTED;
     snprintf(path, sizeof(path), "/dev/%s", ctx->node);
-    ctx->fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);
+    ctx->fd = open(path, flags | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);
     if (ctx->fd < 0)
         return errno == EACCES || errno == EPERM ? GP_SNAPSHOT_PERMISSION : GP_SNAPSHOT_GONE;
     return GP_SNAPSHOT_OK;
+}
+
+static gp_snapshot_result open_usb(const gp_device *device, usb_context *ctx)
+{
+    char parent[GP_SYSFS_SIZE], expected[PATH_MAX];
+    if (!gp_ds3_usb_parent(device, parent, sizeof(parent)))
+        return GP_SNAPSHOT_UNSUPPORTED;
+    snprintf(expected, sizeof(expected), "/sys%s", parent);
+    if (!realpath(expected, ctx->parent) || strcmp(expected, ctx->parent) != 0)
+        return GP_SNAPSHOT_GONE;
+    if (!sony_driver(ctx->parent))
+        return GP_SNAPSHOT_UNSUPPORTED;
+    return open_node(ctx, O_RDONLY);
 }
 
 gp_snapshot_result gp_linux_ds3_inspect(const gp_device *device, gp_ds3_usb_info *info)
@@ -167,6 +174,80 @@ gp_snapshot_result gp_linux_ds3_f2_probe(const gp_device *device,gp_ds3_f2_resul
 {return probe_feature(device,out,false);}
 gp_snapshot_result gp_linux_ds3_f5_probe(const gp_device *device,gp_ds3_f2_result *out)
 {return probe_feature(device,out,true);}
+#endif
+
+/* Compiled only into the standalone USB pairing tool; the normal core,
+ * IPK and broker have no controller host write. */
+#ifdef GP_DS3_USB_PAIR
+#include "ds3_usb_pair.h"
+#include "gamepad/ds3_backup.h"
+
+typedef struct {
+    usb_context usb; /* first: check_usb/get_feature take this context */
+    int backup_dir;
+} pair_context;
+
+static int set_feature(void *context, const uint8_t *data, size_t size)
+{
+    usb_context *ctx = context;
+    uint8_t report[GP_DS3_F5_LENGTH];
+    if (!data || size != GP_DS3_F5_LENGTH || data[0] != 0xf5 || !check_usb(ctx))
+        return -1;
+    memcpy(report, data, size);
+    return ioctl(ctx->fd, HIDIOCSFEATURE(size), report);
+}
+
+static bool save_backup(void *context, const gp_ds3_pair_plan *plan)
+{
+    return gp_ds3_backup_save(((pair_context *)context)->backup_dir, plan);
+}
+
+static bool usb_instance(const char *name)
+{
+    size_t i;
+    if (strlen(name) != 19 || strncmp(name, "0003:054C:0268.", 15) != 0)
+        return false;
+    for (i = 15; i < 19; i++)
+        if (!((name[i] >= '0' && name[i] <= '9') || (name[i] >= 'A' && name[i] <= 'F')))
+            return false;
+    return true;
+}
+
+gp_ds3_result gp_linux_ds3_usb_pair(const char *hid_name, const gp_bt_address *host,
+                                    int backup_dir, bool write, gp_ds3_usb_pair_info *info)
+{
+    pair_context ctx = {{-1, "", ""}, backup_dir};
+    gp_ds3_io io = {&ctx, check_usb, get_feature, set_feature, save_backup};
+    gp_ds3_pair_plan plan;
+    gp_ds3_result result;
+    char path[PATH_MAX];
+    if (!info)
+        return GP_DS3_INVALID;
+    memset(info, 0, sizeof(*info));
+    if (!hid_name || !usb_instance(hid_name) || (write && (!host || backup_dir < 0)))
+        return GP_DS3_INVALID;
+    /* The HID parent must live in the USB device tree, never UHID. */
+    snprintf(path, sizeof(path), "/sys/bus/hid/devices/%s", hid_name);
+    if (!realpath(path, ctx.usb.parent) || !strstr(ctx.usb.parent, "/usb") ||
+        strstr(ctx.usb.parent, "/virtual/") || !sony_driver(ctx.usb.parent))
+        return GP_DS3_UNSUPPORTED;
+    if (open_node(&ctx.usb, O_RDWR) != GP_SNAPSHOT_OK)
+        return GP_DS3_UNSUPPORTED;
+    if (!write) {
+        result = gp_ds3_inspect(&io, &info->controller, &info->previous_host);
+    } else {
+        result = gp_ds3_prepare(&io, host, &plan);
+        if (result == GP_DS3_OK) {
+            info->controller = plan.controller;
+            info->previous_host = plan.previous_host;
+            result = gp_ds3_commit(&io, &plan, true);
+            info->written = result == GP_DS3_OK &&
+                memcmp(info->previous_host.bytes, host->bytes, sizeof(host->bytes)) != 0;
+        }
+    }
+    close(ctx.usb.fd);
+    return result;
+}
 #endif
 #else
 gp_snapshot_result gp_linux_ds3_inspect(const gp_device *device, gp_ds3_usb_info *info)

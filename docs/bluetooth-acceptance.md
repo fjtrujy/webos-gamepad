@@ -35,7 +35,7 @@ are not release prerequisites for this milestone.
 | Same controller after normal disconnect/reconnect | No USB cable during play; recover from current observed state without unnecessary pairing changes | Accepted: new instance bound and activated in under 1 s, player LED set |
 | Three separate TV boots | Same documented manual workflow succeeds on each boot; no permanent driver changes required | 1 of 3: cold boot passed with the boot-hook helper (no manual step) |
 | Compatible PS3 controller | Independently identify model/transport, verify native input and RetroArch gameplay | Clone 054c:0268 rev 0100 paired (F5 verified) but never opens a Bluetooth HID channel; another compatible pad pending |
-| Two simultaneous Bluetooth controllers | Distinct physical identities and independent player input in RetroArch and MM2 | Pending |
+| Two simultaneous Bluetooth controllers | Distinct physical identities and independent player input in RetroArch and MM2 | User reported RetroArch and MM2 working with the official pad; three official pads at once, each with its own LED, confirmed working |
 
 For each test record boot/session, model and transport, initial HID state,
 result of the authorized operation if needed, observed button/axis input,

@@ -72,7 +72,8 @@ is not replaced by this ID.
 - DS3 Bluetooth on rooted LG TVs: automatic activation helper started at
   boot (Homebrew Channel). Press PS and play; player LEDs are set. Verified
   on the UK6950PLB. See [Bluetooth DS3 auto-activation](docs/ds3-bluetooth-autofix.md).
-  A macOS USB pairing tool stores the TV's address in new pads.
+  New official pads pair by plugging them into the TV once with USB; a
+  macOS tool covers other pads.
 - Remaining DS3 activation and USB host assignment UI: diagnostic/simulated
   workflows; production hardware-writing paths remain gated.
 
