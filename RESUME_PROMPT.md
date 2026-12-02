@@ -705,3 +705,17 @@ on a fresh boot; Sony probe failed after 5.03 s and the instance remained
 unbound. The updated ordinary IPK is now installed and API 16 health and
 installed artifact hashes are verified. No host broker was started and no
 physical recovery was performed. Re-pairing is not needed for this pad.
+
+Bluetooth fix, 2026-12-02: the root cause cannot be fixed inside the app,
+so the user chose boot-time root automation. `scripts/webos/gamepad-ds3-bt`
+is installed by `scripts/deploy-ds3-bt-autofix.sh` to
+/var/lib/webosbrew/gamepad-manager, with hook init.d/gamepad-ds3-bt. It
+registers hid-generic, binds, sends F4 via luna-send (whose reply is lost
+on a pipe, so it is captured through a file) and sets player LEDs via hidraw
+(Bluetooth2 output reports never reply). Accepted on the UK6950PLB: cold
+boot, reconnect, user-confirmed input. The F5 decoder now accepts the real
+`01 00 <host>` payload. The macOS gamepad-ds3-pair-mac tool paired clone
+41:42:f3:33:25:4c with the TV (20:3d:bd:95:ea:25), but the clone never
+opens a Bluetooth HID channel. TV SSH: `ssh -i ~/.ssh/id_lgtv root@192.168.1.129`.
+Next: a second Bluetooth-capable pad for multi-pad, RetroArch/MM2 gameplay,
+standby, and app UI status for the helper.

@@ -84,6 +84,15 @@ int main(void)
     CHECK(feature[0] == 0xf5 && feature[1] == 1);
     CHECK(gp_ds3_decode_host(feature, sizeof(feature), &decoded));
     CHECK(memcmp(decoded.bytes, new_host.bytes, 6) == 0);
+    {
+        /* Raw device payload as returned by hidraw/IOKit GET_REPORT F5. */
+        const uint8_t raw[GP_DS3_F5_LENGTH] = {0x01, 0x00, 0x1d, 0x0e, 0xc0, 0xc1, 0x19, 0x00};
+        const uint8_t expected[6] = {0x1d, 0x0e, 0xc0, 0xc1, 0x19, 0x00};
+        CHECK(gp_ds3_decode_host(raw, sizeof(raw), &decoded));
+        CHECK(memcmp(decoded.bytes, expected, 6) == 0);
+        CHECK(!gp_ds3_decode_host(raw, 7, &decoded));
+        CHECK(!gp_ds3_decode_host(raw, 9, &decoded));
+    }
     gp_ds3_activation(activation);
     CHECK(activation[0] == 0xf4 && activation[1] == 0x42 && activation[2] == 3 &&
           activation[3] == 0 && activation[4] == 0);
@@ -119,8 +128,10 @@ int main(void)
     CHECK(gp_ds3_prepare(&io, &new_host, &plan) == GP_DS3_CHANGED && f.reads == 1 && f.writes == 0);
     f = fresh(); f.malformed_f5 = true;
     CHECK(gp_ds3_prepare(&io, &new_host, &plan) == GP_DS3_READ_FAILED && !plan.prepared);
+    /* Real devices return the F5 payload without the report ID prefix
+     * (hidraw and IOKit); the host is still read from offset 2. */
     f = fresh(); f.wrong_f5_prefix = true;
-    CHECK(gp_ds3_prepare(&io, &new_host, &plan) == GP_DS3_READ_FAILED && !plan.prepared);
+    CHECK(gp_ds3_prepare(&io, &new_host, &plan) == GP_DS3_OK && plan.prepared);
     CHECK(f.reads == 2 && f.writes == 0 && f.backups == 0);
     f = fresh(); f.change_host_on_backup = true;
     CHECK(gp_ds3_prepare(&io, &new_host, &plan) == GP_DS3_OK);

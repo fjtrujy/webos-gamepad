@@ -1,0 +1,228 @@
+#!/bin/sh
+# gamepad-ds3-bt: automatic Bluetooth activation for Sony DualShock 3 and
+# compatible (054c:0268) controllers on rooted LG webOS TVs (MediaTek UHID).
+#
+# Why: on LM18A firmware the Sony driver's probe sends the F4 activation as
+# a UHID SET_REPORT that the MediaTek Bluetooth stack never answers, so the
+# probe fails with -EIO after ~5 s and the controller stays unbound (see
+# docs/ds3-bluetooth-probe.md). This helper applies the verified recovery
+# automatically (docs/ds3-bluetooth-autofix.md):
+#   1. register Bluetooth 054c:0268 with hid-generic (volatile until reboot),
+#   2. bind any still-unbound instance to hid-generic,
+#   3. send the DS3 F4 activation feature report once per HID instance
+#      through the TV's own Bluetooth2 service,
+#   4. light the player LED (1..7) through hidraw (UHID_OUTPUT, which the
+#      MediaTek stack does forward).
+#
+# Scope: only Bluetooth HID instances 0005:054C:0268.* under the MediaTek
+# UHID virtual device tree. Sony-bound or other-driver instances, USB
+# controllers, the Magic Remote and all other devices are left alone.
+# No pairing, firmware, permission or persistent driver changes.
+#
+# Usage: gamepad-ds3-bt run|start|stop|status|once
+set -u
+
+SYSFS=${GP_SYSFS:-/sys}
+DEV=${GP_DEV:-/dev}
+LUNA_SEND=${GP_LUNA_SEND:-/usr/bin/luna-send}
+STATE=${GP_STATE_DIR:-/tmp/gamepad-ds3-bt}
+GRACE=${GP_GRACE:-7}        # seconds an unbound instance may still be probing
+INTERVAL=${GP_INTERVAL:-2}  # poll period in seconds
+ATTEMPTS=${GP_ATTEMPTS:-5}  # activation attempts per instance (F4 is idempotent)
+PREFIX=0005:054C:0268.
+DEVICES=$SYSFS/bus/hid/devices
+GENERIC=$SYSFS/bus/hid/drivers/hid-generic
+
+log() {
+    printf '%s %s\n' "$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo 0)" "$*" >>"$STATE/log"
+    if [ "$(wc -c <"$STATE/log")" -gt 65536 ]; then
+        tail -n 200 "$STATE/log" >"$STATE/log.tmp" && mv "$STATE/log.tmp" "$STATE/log"
+    fi
+}
+
+now() { cut -d. -f1 /proc/uptime 2>/dev/null || date +%s; }
+
+prepare_state() {
+    umask 077
+    if [ -L "$STATE" ] || { [ -e "$STATE" ] && [ ! -d "$STATE" ]; }; then
+        echo "gamepad-ds3-bt: unsafe state path $STATE" >&2; exit 1
+    fi
+    mkdir -p "$STATE" || exit 1
+    chmod 700 "$STATE"
+}
+
+driver_of() { # $1 instance dir -> hid-generic|sony|<other>|unbound
+    if [ -L "$1/driver" ]; then basename "$(readlink "$1/driver")"; else echo unbound; fi
+}
+
+uevent_value() { # $1 instance dir, $2 key
+    sed -n "s/^$2=//p" "$1/uevent" 2>/dev/null | head -n 1
+}
+
+eligible() { # $1 instance dir: MTK UHID Bluetooth DS3-compatible only
+    case "$(readlink -f "$1" 2>/dev/null)" in
+        */devices/virtual/misc/uhid/*) ;;
+        *) return 1 ;;
+    esac
+    [ "$(uevent_value "$1" HID_ID)" = 0005:0000054C:00000268 ]
+}
+
+address_of() { # physical Bluetooth address, lowercase, validated
+    a=$(uevent_value "$1" HID_PHYS | tr 'A-F' 'a-f')
+    case "$a" in
+        [0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f])
+            [ "$a" != 00:00:00:00:00:00 ] && echo "$a" ;;
+    esac
+}
+
+register_generic() {
+    [ -f "$STATE/registered" ] && return 0
+    if printf '0005 054c 0268\n' >"$GENERIC/new_id" 2>/dev/null; then
+        log "registered Bluetooth 054c:0268 with hid-generic"
+    else
+        # EEXIST after a helper restart within the same boot is expected.
+        log "hid-generic new_id write refused (already registered?)"
+    fi
+    : >"$STATE/registered"
+}
+
+activate() { # $1 instance name, $2 address
+    # The retail luna-send loses its reply when stdout is a pipe, so never
+    # use $(...) directly; capture through a private file instead.
+    "$LUNA_SEND" -n 1 -w 6000 luna://com.webos.service.bluetooth2/hid/internal/setReport \
+        "{\"address\":\"$2\",\"reportType\":\"feature\",\"reportData\":[244,66,3,0,0]}" \
+        >"$STATE/reply" 2>&1 </dev/null
+    out=$(cat "$STATE/reply" 2>/dev/null); rm -f "$STATE/reply"
+    case "$out" in
+        *'"returnValue":true'*|*'"returnValue": true'*) return 0 ;;
+    esac
+    log "$1 activation reply: $(printf '%s' "$out" | tr -d '\n' | cut -c1-200)"
+    return 1
+}
+
+free_player() { # lowest player number not used by a present instance
+    p=1
+    while [ "$p" -le 7 ]; do
+        used=
+        for f in "$STATE"/player.*; do
+            [ -f "$f" ] && [ "$(cat "$f")" = "$p" ] && used=1
+        done
+        [ -z "$used" ] && { echo "$p"; return; }
+        p=$((p + 1))
+    done
+    echo 7
+}
+
+led_mask() { # PS3 convention: players 1-4 single LED, 5-7 LED4 plus 1-3
+    case "$1" in
+        1) echo 002 ;; 2) echo 004 ;; 3) echo 010 ;; 4) echo 020 ;;
+        5) echo 022 ;; 6) echo 024 ;; *) echo 030 ;;
+    esac
+}
+
+set_led() { # $1 instance dir, $2 player
+    node=
+    for h in "$1"/hidraw/hidraw*; do [ -d "$h" ] && node=${h##*/}; done
+    [ -n "$node" ] && [ -c "$DEV/$node" ] || return 1
+    # Only write if the device node really is this instance's hidraw.
+    want=$(cat "$1/hidraw/$node/dev" 2>/dev/null)
+    have=$(stat -c '%t %T' "$DEV/$node" 2>/dev/null) || return 1
+    set -- "$want" $have
+    [ "$1" = "$(printf '%d:%d' "0x$2" "0x$3")" ] || return 1
+    # DS3 output report 0x01: no rumble, LED bitmap, four default LED slots.
+    printf "\001\001\377\000\377\000\000\000\000\000\\$(led_mask "$player")\377\047\020\000\062\377\047\020\000\062\377\047\020\000\062\377\047\020\000\062\000\000\000\000\000" \
+        >"$DEV/$node" 2>/dev/null
+}
+
+pass() {
+    t=$(now)
+    # Forget instances that disappeared first, so a fast reconnect
+    # (always a new instance) can reuse the freed player slot.
+    for f in "$STATE"/seen.*; do
+        [ -f "$f" ] || continue
+        name=${f##*/seen.}
+        [ -d "$DEVICES/$name" ] && continue
+        rm -f "$f" "$STATE/done.$name" "$STATE/tries.$name" "$STATE/player.$name"
+        log "$name disconnected"
+    done
+    for dir in "$DEVICES/$PREFIX"*; do
+        [ -d "$dir" ] || continue
+        name=${dir##*/}
+        eligible "$dir" || continue
+        [ -f "$STATE/done.$name" ] && continue
+        [ -f "$STATE/seen.$name" ] || { echo "$t" >"$STATE/seen.$name"; log "$name connected ($(driver_of "$dir"))"; }
+        first=$(cat "$STATE/seen.$name")
+        drv=$(driver_of "$dir")
+        case "$drv" in
+            unbound)
+                # A probe may still be running; give it time to finish.
+                [ $((t - first)) -ge "$GRACE" ] || continue
+                register_generic
+                drv=$(driver_of "$dir")
+                if [ "$drv" = unbound ]; then
+                    printf '%s' "$name" >"$GENERIC/bind" 2>/dev/null
+                    drv=$(driver_of "$dir")
+                fi
+                [ "$drv" = hid-generic ] || { log "$name still $drv after binding"; continue; }
+                log "$name bound to hid-generic"
+                ;;
+            hid-generic) ;;
+            *)  # A working native driver (e.g. sony) or something else: hands off.
+                log "$name uses $drv; no action"; : >"$STATE/done.$name"; continue ;;
+        esac
+        addr=$(address_of "$dir") || addr=
+        [ -n "$addr" ] || { log "$name has no valid physical address"; : >"$STATE/done.$name"; continue; }
+        tries=$(cat "$STATE/tries.$name" 2>/dev/null || echo 0)
+        tries=$((tries + 1)); echo "$tries" >"$STATE/tries.$name"
+        if activate "$name" "$addr"; then
+            player=$(free_player); echo "$player" >"$STATE/player.$name"
+            if set_led "$dir" "$player"; then
+                log "$name activated ($addr), player $player"
+            else
+                log "$name activated ($addr), player $player (LED not set)"
+            fi
+            : >"$STATE/done.$name"
+        elif [ "$tries" -ge "$ATTEMPTS" ]; then
+            log "$name activation gave up after $tries attempts"; : >"$STATE/done.$name"
+        fi
+    done
+}
+
+pid_running() { [ -f "$STATE/pid" ] && kill -0 "$(cat "$STATE/pid")" 2>/dev/null; }
+
+case "${1:-}" in
+    once)
+        prepare_state; pass ;;
+    run)
+        prepare_state
+        exec 9>"$STATE/lock"
+        flock -n 9 || { echo "gamepad-ds3-bt: already running" >&2; exit 1; }
+        echo $$ >"$STATE/pid"
+        trap 'rm -f "$STATE/pid"; exit 0' TERM INT
+        log "started"
+        # Sony's Bluetooth probe cannot succeed on this platform; registering
+        # up front lets the first connection bind without the ~5 s failure.
+        register_generic
+        while :; do pass; sleep "$INTERVAL"; done ;;
+    start)
+        prepare_state
+        if pid_running; then echo "gamepad-ds3-bt: already running"; exit 0; fi
+        setsid "$0" run </dev/null >/dev/null 2>&1 &
+        exit 0 ;;
+    stop)
+        prepare_state
+        if pid_running; then
+            kill "$(cat "$STATE/pid")"
+            n=0; while pid_running && [ "$n" -lt 10 ]; do sleep 1; n=$((n + 1)); done
+            echo "stopped"
+        else echo "not running"; fi ;;
+    status)
+        prepare_state
+        if pid_running; then echo "running (pid $(cat "$STATE/pid"))"; else echo "not running"; fi
+        for f in "$STATE"/player.*; do
+            [ -f "$f" ] && echo "player $(cat "$f"): ${f##*/player.}"
+        done
+        tail -n 20 "$STATE/log" 2>/dev/null ;;
+    *)
+        echo "Usage: $0 run|start|stop|status|once" >&2; exit 2 ;;
+esac

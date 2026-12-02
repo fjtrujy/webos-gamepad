@@ -1,0 +1,103 @@
+# Automatic Bluetooth DS3 activation (rooted TVs)
+
+Status (2026-12-02): physically accepted on the LG 65UK6950PLB (webOS 4.4.3,
+LM18A 05.50.70) with an original Sony DS3: cold boot, reconnect, input and
+player LED. Requires root and the Homebrew Channel.
+
+## Why it is needed
+
+On this firmware the Sony driver cannot finish its Bluetooth probe: it
+sends the F4 activation as a UHID SET_REPORT, which the MediaTek Bluetooth
+stack never answers, so probe fails with -EIO after about 5 s and the pad
+stays unbound ([probe analysis](ds3-bluetooth-probe.md)). The app itself
+cannot fix this: binding a driver needs root, and the app service runs as
+an unprivileged jailed user.
+
+## What the helper does
+
+`scripts/webos/gamepad-ds3-bt` is a small busybox `sh` daemon that runs as
+root. It is started at boot from the Homebrew Channel hook
+`/var/lib/webosbrew/init.d/gamepad-ds3-bt` and polls every 2 s:
+
+1. At start, it registers Bluetooth `0005 054c 0268` with `hid-generic` (a
+   volatile dynamic ID that clears on reboot). New connections then bind
+   immediately, with no failed 5 s Sony probe.
+2. If an instance is still unbound 7 s after it appears, the helper binds
+   it to `hid-generic` by name.
+3. Once per HID instance it sends the DS3 F4 activation `[244,66,3,0,0]`
+   to the controller's physical address through
+   `bluetooth2/hid/internal/setReport`. It retries only if that call
+   reports failure (at most 5 attempts; F4 is idempotent).
+4. It lights the player LED. The DS3 output report 0x01 is written to the
+   instance's own hidraw node. That becomes UHID_OUTPUT, which the MediaTek
+   stack does forward; `setReport` with `reportType:"output"` never replies.
+   Players get the lowest free number (1–4 use one LED; 5–7 use LED4 plus
+   LEDs 1–3), and a slot is freed on disconnect.
+
+Scope: only `0005:054C:0268.*` instances under
+`/sys/devices/virtual/misc/uhid`. Sony-bound or other-driver instances,
+USB pads, the Magic Remote and other devices are never touched. There are
+no pairing, firmware, permission or persistent driver changes. State and
+log live in `/tmp/gamepad-ds3-bt` (mode 0700, cleared at boot).
+
+The helper is installed to root-owned `/var/lib/webosbrew/gamepad-manager/`.
+It never runs from the app's service directory, which is mode 0777 on
+the TV.
+
+## Install, inspect, remove
+
+From the Mac (the TV must be rooted and running the Homebrew Channel):
+
+```sh
+sh scripts/deploy-ds3-bt-autofix.sh install   -i ~/.ssh/id_lgtv root@TV_IP
+sh scripts/deploy-ds3-bt-autofix.sh status    -i ~/.ssh/id_lgtv root@TV_IP
+sh scripts/deploy-ds3-bt-autofix.sh uninstall -i ~/.ssh/id_lgtv root@TV_IP
+```
+
+On the TV, `gamepad-ds3-bt status` lists the players and the recent log.
+Uninstalling removes the hook and the helper; the `hid-generic`
+registration clears at the next reboot.
+
+## Pairing a new pad (once per controller)
+
+A DS3 only connects over Bluetooth to the host address stored in it. Store
+the TV's adapter address (`bluetooth2/adapter/getStatus` → `adapterAddress`)
+over USB. On macOS:
+
+```sh
+cmake -S . -B build/mac-pair -DGAMEPAD_BUILD_MAC_DS3_PAIR=ON -DBUILD_TESTING=OFF
+cmake --build build/mac-pair --target gamepad-ds3-pair-mac
+./build/mac-pair/gamepad-ds3-pair-mac                               # read-only
+./build/mac-pair/gamepad-ds3-pair-mac 20:3d:bd:95:ea:25 --confirm   # write
+```
+
+The write uses the shared `gp_ds3_commit` transaction: it re-reads identity
+and host, saves a durable private backup in
+`~/Library/Application Support/webos-gamepad/ds3-backups`, sends one F5
+write and verifies it by readback.
+
+The F5 GET reply is the raw 8-byte device payload `01 00 <host>` on both
+Linux hidraw and macOS IOKit, not `f5 ...`. The shared decoder previously
+rejected that real form (the earlier TV result `validHostFormat=false`).
+
+## Acceptance evidence (UK6950PLB, 2026-12-02)
+
+| Test | Result |
+| --- | --- |
+| Existing unbound original DS3 | Bound and activated; raw 49-byte reports stream |
+| Reconnect (PS off/on) | New instance bound immediately to hid-generic; activated within 0.1 s |
+| User-confirmed input | 25 s capture on the evdev node: 14 button codes, sticks ABS 0/1/2/5, pressure axes |
+| Player LED via hidraw | User confirmed LED 1 solid |
+| Cold reboot | Hook started the helper at uptime 59 s; PS press bound and activated in under 2 s, player 1 |
+| Clone 054c:0268 rev 0100 (on the TV over USB it is xpad 045e:028e) | F5 pairing to the TV verified by readback. Over Bluetooth it never opens a HID channel (pad-initiated, pairable-mode or TV-initiated `hid/connect`). Not a working Bluetooth pad on this TV; it works over USB via [XInput recovery](xinput-initialization.md) |
+
+Still pending: two simultaneous Bluetooth pads (needs a second pad that
+works over Bluetooth), RetroArch/MM2 gameplay confirmation with this helper,
+and behaviour across TV standby (Quick Start+).
+
+## Tests
+
+`sh tests/webos/test-ds3-bt-autofix.sh` uses a fake sysfs tree and a fake
+luna-send (16 checks: scope, grace period, binding, payload, player
+allocation and reuse, retry limit, private state). Run as root, for example
+on the TV under busybox, it also covers the hidraw LED write.

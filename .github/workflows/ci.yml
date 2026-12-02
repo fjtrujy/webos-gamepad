@@ -79,6 +79,8 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      - name: Bluetooth DS3 auto-activation helper (fake sysfs)
+        run: sh tests/webos/test-ds3-bt-autofix.sh
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
         env:

@@ -1,6 +1,8 @@
 # Bluetooth-first acceptance milestone
 
-Status: pending physical repeatability on the LG UK6950PLB.
+Status: single-pad Bluetooth workflow accepted on the LG UK6950PLB via the
+rooted [automatic activation helper](ds3-bluetooth-autofix.md) (2026-12-02);
+multi-pad and gameplay acceptance pending.
 User requirement, 2026-12-01: reliable Bluetooth gameplay with original
 Sony PS3 controllers and compatible controllers. A manual recovery after
 TV restart is acceptable. USB gameplay and persistent driver configuration
@@ -29,10 +31,10 @@ are not release prerequisites for this milestone.
 
 | Test | Pass criterion | Current status |
 | --- | --- | --- |
-| Original DS3, Bluetooth only | Physical new button presses and stick movement; RetroArch menu and gameplay respond | Previously worked once; repeatability pending |
-| Same controller after normal disconnect/reconnect | No USB cable during play; recover from current observed state without unnecessary pairing changes | Pending |
-| Three separate TV boots | Same documented manual workflow succeeds on each boot; no permanent driver changes required | Pending |
-| Compatible PS3 controller | Independently identify model/transport, verify native input and RetroArch gameplay | Pending |
+| Original DS3, Bluetooth only | Physical new button presses and stick movement; RetroArch menu and gameplay respond | Accepted with auto-activation helper: user-confirmed buttons and sticks on evdev; RetroArch recheck pending |
+| Same controller after normal disconnect/reconnect | No USB cable during play; recover from current observed state without unnecessary pairing changes | Accepted: new instance bound and activated in under 1 s, player LED set |
+| Three separate TV boots | Same documented manual workflow succeeds on each boot; no permanent driver changes required | 1 of 3: cold boot passed with the boot-hook helper (no manual step) |
+| Compatible PS3 controller | Independently identify model/transport, verify native input and RetroArch gameplay | Clone 054c:0268 rev 0100 paired (F5 verified) but never opens a Bluetooth HID channel; another compatible pad pending |
 | Two simultaneous Bluetooth controllers | Distinct physical identities and independent player input in RetroArch and MM2 | Pending |
 
 For each test record boot/session, model and transport, initial HID state,
@@ -199,3 +201,14 @@ exec); the native app installer completed successfully. The controller
 remained unbound after the update. No driver, pairing, privilege, or
 firmware change was made. Host recovery authorization and physical input
 verification remain outstanding.
+
+## Automatic activation helper (2026-12-02)
+
+The user chose boot-time root automation through the Homebrew Channel
+init.d hook. `scripts/webos/gamepad-ds3-bt` registers the Bluetooth model
+with hid-generic, binds unbound instances, sends F4 once per instance and
+sets the player LED through hidraw. It is scoped to MTK UHID 054c:0268
+instances. Cold boot, reconnect and user-confirmed input passed on the
+UK6950PLB; see [ds3-bluetooth-autofix.md](ds3-bluetooth-autofix.md). This
+supersedes the operator-armed pilot for everyday use. The API 16 pilot
+remains as a stricter consent-gated path and is not required here.

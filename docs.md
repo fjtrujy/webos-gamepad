@@ -7,6 +7,7 @@ The original service debugging notes are superseded by:
 - [Hardware compatibility evidence](docs/compatibility.md)
 - [Bluetooth-first acceptance and recovery authorization](docs/bluetooth-acceptance.md)
 - [LM18A Bluetooth Sony probe failure analysis](docs/ds3-bluetooth-probe.md)
+- [Automatic Bluetooth DS3 activation and pairing](docs/ds3-bluetooth-autofix.md)
 - [Unrooted webOS 22 and Developer Mode validation](docs/webos22-devmode.md)
 - [Optional macOS controller diagnostics](docs/mac-diagnostics.md)
 - [Roadmap and acceptance gates](PLAN.md)

@@ -29,7 +29,12 @@ bool gp_ds3_decode_identity(const uint8_t *data, size_t size, gp_bt_address *add
 
 bool gp_ds3_decode_host(const uint8_t *data, size_t size, gp_bt_address *address)
 {
-    if (!data || !address || size != GP_DS3_F5_LENGTH || data[0] != 0xf5)
+    /* Only call this on the reply to an F5 request. Linux usbhid (hidraw)
+     * and macOS IOKit both return the device's raw 8-byte payload, which
+     * starts 01 00 rather than with the report ID, while the encoded SET
+     * form starts f5 01. The host address is at offset 2 in every form.
+     * Observed on a retail DS3 (webOS hidraw) and a 054c:0268 clone (IOKit). */
+    if (!data || !address || size != GP_DS3_F5_LENGTH)
         return false;
     /* A blank or unusual previous host is still valuable backup evidence. */
     memcpy(address->bytes, data + 2, sizeof(address->bytes));
