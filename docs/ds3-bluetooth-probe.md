@@ -49,3 +49,22 @@ These are static findings from the firmware. The archived 5.032610-second
 interval is consistent with an unanswered request. It does not show
 whether the poll thread consumed that particular event or logged the
 default branch. No live reprobe or recovery was performed.
+
+## Second observed probe failure, 2026-12-02
+
+After the user pressed PS with USB disconnected, the TV kernel log recorded
+the following events for Bluetooth HID instance `0005:054C:0268.0002`.
+Times are monotonic seconds from each capture's kernel log.
+
+| Event | Earlier archived capture | Current capture |
+| --- | ---: | ---: |
+| MTK HID input6 registered | 744.146845 | 651.824121 |
+| Sony reported the Bluetooth joystick | 744.148431 | 651.827148 |
+| Sony probe failed with error -5 (EIO) | 749.181041 | 656.852225 |
+| Sony registration message to failure | 5.032610 s | 5.025077 s |
+
+The current interval was 7.533 ms shorter. Both captures show a failure just
+over five seconds after the same Sony registration message. They are distinct
+events despite the reused instance suffix. The timing supports the UHID
+report-timeout diagnosis. Neither log records the F4 transaction itself.
+The TV was inspected read-only.
