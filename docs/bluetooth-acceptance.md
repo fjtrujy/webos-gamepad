@@ -142,3 +142,12 @@ identity; the latter ends verification as input unverified. Neither can
 produce READY, permit an additional mutation, or release the boot ledger.
 The existing preparation, binding, activation and authorization conditions
 are unchanged. Hardware acceptance remains pending.
+
+### Installed-library confirmation
+
+Read-only TV inspection now confirms SHA-256 equality for both the installed
+MediaTek SIL and Bluetooth library against the saved 05.50.70 firmware;
+both paths are mapped in the same running process. The DS3 remains unbound
+with empty native inventory. See [probe analysis](ds3-bluetooth-probe.md)
+for exact hashes and limitations. This is stronger diagnostic evidence,
+not recovery acceptance. The host authorization blocker remains unchanged.

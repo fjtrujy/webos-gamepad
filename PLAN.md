@@ -1581,3 +1581,9 @@ needed for initial Bluetooth host assignment or Bluetooth-specific evidence.
 - Update the documentation index, latest recorded deployment and handoff.
   Host authorization, genuine on-TV recovery, reconnect and multiplayer
   acceptance remain unresolved. No additional TV operation was attempted.
+
+- Installed-library follow-up: both MediaTek Bluetooth files on the TV
+  match saved firmware SHA-256 hashes, and both paths appear in the same
+  process maps. DS3 .0002 remains unbound, native inventory empty. No new
+  probe timing, runtime F4 trace or hardware recovery. Read-only inspection
+  only; host authorization remains the physical acceptance gate.

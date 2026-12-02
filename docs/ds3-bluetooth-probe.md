@@ -127,3 +127,23 @@ the recorded TV kernel version, but the currently loaded MediaTek library
 has not been independently hash-verified on the TV in this review. These
 checks strengthen the static diagnosis; they do not prove a live F4 trace
 or a working recovery.
+
+## Installed library identity (2026-12-02)
+
+A read-only check on the running UK6950PLB confirmed the installed kernel
+version is `4.4.84-636.glacier.26` (ARMv7). Both installed Bluetooth
+libraries match the corresponding saved firmware files byte-for-byte:
+
+| Installed file | SHA-256 |
+| --- | --- |
+| `/usr/lib/libbluetooth.default.so` | `25c40a918b413192eb545d34cff991bd070f1d0ab27448811e535096f8ef77aa` |
+| `/usr/lib/bluetooth-sils/libmtk.so.1.0.0` | `924b39aca1f876d8cacdbecd80bf5e59e8efd9c79c2a9d7ec4bfcf452ea73b3d` |
+
+Both paths also appear in the same live process's `/proc/PID/maps`.
+This confirms the static analysis targets the installed, mapped library
+paths, rather than a different firmware revision. It does not hash process
+memory or establish the running kernel's binary identity. The DS3 instance
+`.0002` remained unbound and native inventory was empty. No additional
+matching probe failure appeared in the queried kernel log, so no third
+timing measurement is claimed. No live F4 trace, recovery, driver change,
+or Bluetooth mutation was performed.
