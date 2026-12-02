@@ -80,6 +80,9 @@ works. Treat UI visibility, native bond state, input readiness and persistence
 as separate results. Never claim that PADMAN registration automatically
 makes a controller appear in LG settings.
 
+For a step-by-step owner guide to playing MM2 with a DS4 and DS3s on this
+TV, see [Playing MM2 on webOS 22](webos22-mm2-guide.md).
+
 ## Physical acceptance sequence
 
 1. Record model, exact firmware, webOS version, kernel/ABI and available

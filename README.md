@@ -25,7 +25,8 @@ npm run test:e2e
 The mock mode does not contact a TV. See [test matrix](docs/test-matrix.md),
 [architecture](docs/architecture.md), and [compatibility](docs/compatibility.md).
 For the planned root-optional deployment on newer retail TVs, see
-[webOS 22 and Developer Mode](docs/webos22-devmode.md).
+[webOS 22 and Developer Mode](docs/webos22-devmode.md), and the
+[MM2 owner guide](docs/webos22-mm2-guide.md) for playing with mixed DS4/DS3 controllers.
 The development IPK has a separate app/service ID, and the original unsafe
 recovery endpoints have been removed. Actual TV installation, Luna access,
 Chromium 53 execution and controller acceptance tests are still pending.
