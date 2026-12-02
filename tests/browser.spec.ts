@@ -1131,3 +1131,40 @@ test("DS3 activation-only selects the pinned second controller without changing 
   await expect(inventory.getByText("MTK HID",{exact:true})).toHaveCount(2);
   await expect(diagnostic.getByRole("button",{name:"Prepare controller activation"})).toHaveCount(0);
 });
+
+test("rooted DS3 helper shows players and LEDs and unlinks and relinks pads",async({page})=>{
+  const errors:string[]=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.goto("/?scenario=ds3-helper");
+  const cards=page.getByRole("group",{name:/^Native /});
+  await expect(cards).toHaveCount(3);
+  await expect(cards.filter({hasText:"Player 1 · LED set"})).toHaveCount(1);
+  await expect(cards.filter({hasText:"Player 3 · LED not set"})).toHaveCount(1);
+  await page.getByRole("button",{name:"PS3 controllers"}).click();
+  const helper=page.getByRole("region",{name:"PS3 controllers"});
+  await expect(helper.getByRole("status").first()).toContainText("Helper running · TV Bluetooth address 20:3d:bd:95:ea:25");
+  const second=helper.getByRole("listitem",{name:"34:c7:31:1c:22:3a"});
+  await expect(second).toContainText("Player 2");
+  await expect(second).toContainText("USB: paired to this TV");
+  await second.getByRole("button",{name:"Unlink"}).click();
+  await expect(helper.getByText("Unlinked. Hold the PS button",{exact:false})).toBeVisible();
+  const unlinked=helper.getByRole("listitem",{name:"34:c7:31:1c:22:3a"});
+  await expect(unlinked.getByRole("button",{name:"Link again"})).toBeVisible();
+  await page.getByRole("button",{name:"Back to devices"}).click();
+  await expect(cards).toHaveCount(2);
+  // Unlink from a dashboard card.
+  await cards.filter({hasText:"Player 3"}).getByRole("button",{name:"Unlink"}).click();
+  await expect(cards).toHaveCount(1);
+  await page.getByRole("button",{name:"PS3 controllers"}).click();
+  await helper.getByRole("listitem",{name:"34:c7:31:1c:22:3a"}).getByRole("button",{name:"Link again"}).click();
+  await expect(helper.getByText("Linked again.",{exact:false})).toBeVisible();
+  await expect(helper.getByRole("listitem",{name:"34:c7:31:1c:22:3a"})).toContainText("Player 2");
+  await expect(helper.getByRole("listitem",{name:"00:1b:fb:f3:dc:39"}).getByRole("button",{name:"Link again"})).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("PS3 controllers screen is hidden without the rooted helper",async({page})=>{
+  await page.goto("/");
+  await expect(page.getByText("Simulation mode: default")).toBeVisible();
+  await expect(page.getByRole("button",{name:"PS3 controllers"})).toHaveCount(0);
+});

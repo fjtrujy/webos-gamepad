@@ -1,5 +1,6 @@
 import {parseAuxiliaryObservation,type AuxiliaryKind,type AuxiliaryObservation} from "../../../services/web-input/src/auxiliary-observation";
 import {parseDs3RecoveryStatus,parseDs3RecoveryRequest,parseDs3RecoveryResult,type Ds3RecoveryStatus,type Ds3RecoveryRequest,type Ds3RecoveryResult} from "../../../services/web-input/src/ds3-recovery-status";
+import {parseHelperStatus,parseHelperLinkRequest,type HelperStatus,type HelperLinkRequest} from "../../../services/web-input/src/ds3-helper";
 import {validCaptureCounts,type ButtonEdges} from "../../../services/web-input/src/capture-history";
 import {parsePilotResponse,type PilotRequest,type PilotResponse} from "./pilot-simulation";
 import { Observable, firstValueFrom, map, take, takeUntil, takeWhile, timer, timeout } from "rxjs";
@@ -106,6 +107,8 @@ export interface GamepadManager {
   captureInputs(players:CaptureSelection[]):Promise<CaptureReading[]>;
   brokerStatus():Promise<BrokerStatus>;
   ds3RecoveryStatus():Promise<Ds3RecoveryStatus>;
+  ds3HelperStatus():Promise<HelperStatus>;
+  ds3HelperLink(request:HelperLinkRequest):Promise<HelperLinkRequest>;
   recoverDs3(request:Ds3RecoveryRequest):Promise<Ds3RecoveryResult>;
   listAdapters(): Promise<AdapterStatus[]>;
   watchDevices(): Observable<Device[]>;
@@ -202,6 +205,21 @@ export class BluetoothGamepadManager implements GamepadManager {
     const result=parseDs3RecoveryStatus(checked(await this.nativeLuna.request<LunaResult>("ds3/recoveryStatus")));
     if(!result)throw Error("Invalid DS3 recovery status");
     return result;
+  }
+  async ds3HelperStatus():Promise<HelperStatus>{
+    const r=checked(await this.nativeLuna.request<LunaResult>("ds3/helperStatus"));
+    const {returnValue:_ignored,...rest}=r as LunaResult&Record<string,unknown>;
+    // The service already reports liveness; re-validate the shape only.
+    const parsed=rest.installed===false?parseHelperStatus(undefined,undefined):parseHelperStatus(JSON.stringify({version:1,updated:0,...rest}),0);
+    if(!parsed||typeof rest.running!=="boolean"||typeof rest.installed!=="boolean")throw Error("Invalid DS3 helper status");
+    return {...parsed,installed:rest.installed,running:rest.running};
+  }
+  async ds3HelperLink(request:HelperLinkRequest):Promise<HelperLinkRequest>{
+    const clean=parseHelperLinkRequest(request);
+    if(!clean)throw Error("Invalid DS3 helper request");
+    const r=checked(await this.nativeLuna.request<LunaResult&{queued?:unknown;action?:unknown;address?:unknown}>("ds3/helperLink",{...clean}));
+    if(r.queued!==true||r.action!==clean.action||r.address!==clean.address)throw Error("Invalid DS3 helper response");
+    return clean;
   }
   async recoverDs3(request:Ds3RecoveryRequest):Promise<Ds3RecoveryResult>{
     const clean=parseDs3RecoveryRequest(request);

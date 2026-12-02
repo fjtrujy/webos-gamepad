@@ -3,6 +3,7 @@ import { execFile } from "child_process";
 import { join } from "path";
 import { registerInventoryService } from "./inventory-service";
 import {runNative,type NativeDone} from "./native-transport";
+import {registerDs3Helper,nodeHelperIo} from "./ds3-helper";
 
 const service = new Service("com.fjtrujy.webosgamepad.service");
 function execute(name:string,args: string[], done:NativeDone) {
@@ -16,3 +17,4 @@ function execute(name:string,args: string[], done:NativeDone) {
 }
 function run(args:string[],done:NativeDone){runNative(execute,args,done);}
 registerInventoryService(service, done => run([], done), run);
+registerDs3Helper(service, nodeHelperIo());

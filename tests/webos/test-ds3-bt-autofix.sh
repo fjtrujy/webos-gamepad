@@ -27,7 +27,8 @@ EOF
 chmod +x "$T/luna-send"
 export GP_SYSFS=$S GP_DEV=$T/dev GP_LUNA_SEND=$T/luna-send GP_STATE_DIR=$T/state
 export GP_TEST_CALLS=$T/calls GP_TEST_FAIL=$T/fail GP_ATTEMPTS=2
-export GP_USB_PAIR=$T/usb-pair GP_BACKUP_DIR=$T/backups
+export GP_USB_PAIR=$T/usb-pair GP_BACKUP_DIR=$T/backups GP_UNLINKED=$T/unlinked
+export GP_PUB_DIR=$T/pub GP_REQ_DIR=$T/req GP_JAIL=$T/jail
 : >"$GP_TEST_CALLS"
 
 minor=0
@@ -114,15 +115,54 @@ ln -s "$S/bus/hid/drivers/sony" "$S/devices/platform/ehci/usb4/4-1/4-1:1.0/0003:
 pass
 check "USB Sony pad paired with this TV's lowercase address and private backups" \
     'grep -qx -- "--pair 0003:054C:0268.0008 20:3d:bd:95:ea:25 $T/backups" "$GP_TEST_CALLS.usb" && [ "$(ls -ld "$T/backups" | cut -c1-10)" = drwx------ ]'
-check "toast tells the user to unplug and press PS" 'grep -q "Unplug it and press PS" "$GP_TEST_CALLS.toast"'
+check "USB pairing result is published for the manager" 'grep -q "{\"controller\":\"00:19:c1:00:00:01\",\"result\":\"paired\"}" "$T/pub/status.json"'
 pass
 check "USB pairing runs once per plug-in" '[ "$(wc -l <"$GP_TEST_CALLS.usb")" -eq 1 ]'
 rm "$S/bus/hid/devices/0003:054C:0268.0008"; pass
 : >"$GP_TEST_CALLS.paired"; usb 0003:054C:0268.0009 sony; pass
-check "replug pairs again; already-paired pad gets its own toast" \
-    '[ "$(wc -l <"$GP_TEST_CALLS.usb")" -eq 2 ] && grep -q "already paired" "$GP_TEST_CALLS.toast"'
+check "replug pairs again and reports already-paired" \
+    '[ "$(wc -l <"$GP_TEST_CALLS.usb")" -eq 2 ] && grep -q "\"result\":\"already-paired\"" "$T/pub/status.json"'
 usb 0003:054C:0268.000A hid-generic; pass
 check "USB pad on another driver is not paired" '! grep -q 0268.000A "$GP_TEST_CALLS.usb" && log | grep -q "0268.000A USB uses hid-generic"'
+
+# Published status and manager unlink/relink requests.
+st() { cat "$T/pub/status.json"; }
+req() { printf '%s\n' "$2" >"$T/req/$1"; [ "$(id -u)" = 0 ] && chown 5904 "$T/req/$1"; true; }
+check "status is world-readable JSON with TV address and players" \
+    '[ "$(ls -l "$T/pub/status.json" | cut -c1-10)" = -rw-r--r-- ] && st | grep -q "\"tvAddress\":\"20:3d:bd:95:ea:25\"" &&
+     st | grep -q "{\"instance\":\"0005:054C:0268.0006\",\"address\":\"34:c7:31:17:34:65\",\"state\":\"ready\",\"player\":1"'
+check "abandoned activation is published as failed" 'st | grep -q "\"address\":\"aa:bb:cc:dd:ee:02\",\"state\":\"failed\""'
+rm -f "$GP_TEST_FAIL"
+check "no request box before the manager jail exists" '[ ! -e "$T/req" ]'
+mkdir "$T/jail"; [ "$(id -u)" = 0 ] && chown 5904 "$T/jail"; pass
+check "request box is created private for the jail user" '[ "$(ls -ld "$T/req" | cut -c1-10)" = drwx------ ]'
+req a.req "unlink 34:c7:31:17:34:65"; pass
+check "unlink unbinds the live pad and frees its player" \
+    '[ "$(cat "$S/bus/hid/drivers/hid-generic/unbind")" = 0005:054C:0268.0006 ] &&
+     st | grep -q "\"address\":\"34:c7:31:17:34:65\",\"state\":\"unlinked\",\"player\":null" &&
+     st | grep -q "\"unlinked\":\[\"34:c7:31:17:34:65\"\]" && [ ! -e "$T/req/a.req" ]'
+check "unlinked list is root-private and persistent" '[ "$(ls -l "$T/unlinked" | cut -c1-10)" = -rw------- ] && grep -qx 34:c7:31:17:34:65 "$T/unlinked"'
+rm "$S/bus/hid/devices/0005:054C:0268.0006"; pass
+add 0005:054C:0268.000B uhid "$DS3" 34:C7:31:17:34:65; bind 0005:054C:0268.000B hid-generic
+calls_before=$(wc -l <"$GP_TEST_CALLS"); pass
+check "reconnecting unlinked pad is unbound, not activated" \
+    '[ "$(cat "$S/bus/hid/drivers/hid-generic/unbind")" = 0005:054C:0268.000B ] && [ "$(wc -l <"$GP_TEST_CALLS")" -eq "$calls_before" ]'
+req b.req "unlink ;rm -rf /"; req c.req "relink 34:C7:31:17:34:65"; pass
+check "malformed and uppercase requests are rejected and removed" \
+    'grep -qx 34:c7:31:17:34:65 "$T/unlinked" && [ -z "$(ls "$T/req")" ] && log | grep -q "ignored invalid request"'
+rm "$S/devices/virtual/misc/uhid/0005:054C:0268.000B/driver"
+req d.req "relink 34:c7:31:17:34:65"; pass
+check "relink rebinds the connected pad by name" '[ ! -e "$T/unlinked" ] && [ "$(cat "$S/bus/hid/drivers/hid-generic/bind")" = 0005:054C:0268.000B ]'
+bind 0005:054C:0268.000B hid-generic; pass
+check "relinked pad is activated again" 'st | grep -q "\"instance\":\"0005:054C:0268.000B\",\"address\":\"34:c7:31:17:34:65\",\"state\":\"ready\""'
+had_led=no; [ -f "$T/state/led.0005:054C:0268.000B" ] && had_led=yes
+rm -f "$T/state/addr.0005:054C:0268.000B" "$T/state/led.0005:054C:0268.000B"; pass
+check "upgrade backfills a handled pad's address and LED state" \
+    'st | grep -q "\"instance\":\"0005:054C:0268.000B\",\"address\":\"34:c7:31:17:34:65\",\"state\":\"ready\"" &&
+     { [ -f "$T/state/led.0005:054C:0268.000B" ] && echo yes || echo no; } | grep -qx "$had_led"'
+req e.req "unlink 00:19:c1:00:00:01"; pass; rm -f "$GP_TEST_CALLS.paired"
+usb 0003:054C:0268.000C sony; pass
+check "pairing the pad over USB links it again" '! grep -qx 00:19:c1:00:00:01 "$T/unlinked" 2>/dev/null && log | grep -q "00:19:c1:00:00:01 relinked"'
 
 check "state directory is private" '[ "$(ls -ld "$T/state" | cut -c1-10)" = drwx------ ]'
 

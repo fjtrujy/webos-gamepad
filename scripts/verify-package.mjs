@@ -27,7 +27,7 @@ const service = JSON.parse(extract(serviceDir + "services.json"));
 const servicePackage = JSON.parse(extract(serviceDir + "package.json"));
 check(app.id === appId && service.id === serviceId && servicePackage.name === serviceId,
   "Package namespace mismatch");
-const commands=["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/inspect", "ds3/recovery", "ds3/recoveryStatus", "feedback/pilotSimulation", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/motion", "input/observe", "input/snapshot", "input/touch", "xinput/initialize", "xinput/inspect"];
+const commands=["broker/status", "capture/read", "capture/start", "capture/stop", "ds3/helperLink", "ds3/helperStatus", "ds3/inspect", "ds3/recovery", "ds3/recoveryStatus", "feedback/pilotSimulation", "feedback/simulation", "health", "input/capabilities", "input/capture", "input/list", "input/motion", "input/observe", "input/snapshot", "input/touch", "xinput/initialize", "xinput/inspect"];
 check(JSON.stringify(service.services[0].commands.map(command=>command.name).sort())===JSON.stringify(commands),"Unexpected LS2 command manifest");
 check(commands.every(name=>/^(?:[A-Za-z0-9_]+\/)*[A-Za-z0-9_]+$/.test(name)),"LS2 method name incompatible with retail webOS 4");
 check(!files.some(name => name.includes("com.superd22.bluetoothhid")), "Package would overwrite upstream");
@@ -42,7 +42,7 @@ for (const name of legacy) {
   check(!/Simulation mode|Pairing rejected or failed|02:00:00:00:00:0|Simulate unplug and PS|Simulated feature reports|ds3-reconnect|DS3 activation simulation|Simulated activation result uncertain|Simulate DS3 activation|ds3-inactive|ds3-recovery-pilot|Reconnect policy simulation|Simulate reconnect policy|Run reconnect simulation|Feedback simulation lab|Simulate controller feedback|Start simulated rumble|DS3 host transaction simulation|Simulate DS3 host transaction|Fixture XInput clone|xinput-inactive|Simulate XInput initialization/.test(code),
     "Mock data leaked into production");
 }
-const serviceFiles = ["index.js", "inventory-service.js", "native-transport.js", "auxiliary-observation.js", "capture-history.js", "ds3-recovery-status.js", "package.json", "services.json"];
+const serviceFiles = ["index.js", "inventory-service.js", "native-transport.js", "auxiliary-observation.js", "capture-history.js", "ds3-recovery-status.js", "ds3-helper.js", "package.json", "services.json"];
 const packagedServiceJs=files.filter(name=>name.startsWith(serviceDir)&&/^[^/]+\.js$/.test(name.slice(serviceDir.length))).map(name=>name.slice(serviceDir.length)).sort();
 check(JSON.stringify(packagedServiceJs)===JSON.stringify(serviceFiles.filter(name=>name.endsWith(".js")).sort()),
   "Unexpected top-level service JavaScript module set");

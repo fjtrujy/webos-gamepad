@@ -5,13 +5,30 @@
   import Gamepad from "svelte-material-icons/GoogleController.svelte";
   import Ds3Inspection from "./Ds3Inspection.svelte";
   import ControllerCapabilities from "./ControllerCapabilities.svelte";
-  import { isUsbDs3,isXInputCandidate } from "./management";
+  import { isUsbDs3,isXInputCandidate,errorMessage } from "./management";
+  import { manager } from "./backend";
+  import { toast } from "@zerodevx/svelte-toast";
+  import type { HelperStatus } from "../../../services/web-input/src/ds3-helper";
   import XInputRecovery from "./XInputRecovery.svelte";
   import { profileAddress } from "./profiles";
   import { isMock, scenario } from "./backend";
   import {t} from "./localization";
   export let controller: Controller;
   export let player: number | undefined = undefined;
+  export let helper: HelperStatus | undefined = undefined;
+  let unlinking = false;
+  // The rooted DS3 helper reports pads by Bluetooth address (uhid Phys).
+  $: helped = helper?.running ? helper.controllers.find(c => c.state !== "unlinked" &&
+    controller.native.some(d => d.bus === 5 && d.physical.toLowerCase() === c.address)) : undefined;
+  async function unlink() {
+    if (!helped) return;
+    unlinking = true;
+    try {
+      await manager.ds3HelperLink({ action: "unlink", address: helped.address });
+      toast.push($t("Unlinked. Hold the PS button for about 10 seconds to turn the controller off."));
+    } catch (failure) { toast.push(errorMessage(failure)); }
+    finally { unlinking = false; }
+  }
   $: ds3 = controller.native.find(isUsbDs3);
   $: xinput = controller.native.find(isXInputCandidate);
   async function activationDemo() {
@@ -29,7 +46,10 @@
   <div>{controller.native.some(d => d.bus === 3) ? "USB" : "Bluetooth"} · {$t("Native input present")}</div>
   <div>{$t(controller.identity === "session" ? "Session identity only" : "Reported address")}</div>
   {#if player}<div>{$t("Logical player")} {player}</div>{/if}
-  {#if controller.native.some(d => d.bus === 5)}
+  {#if helped}
+    <div>{helped.player ? $t("Player") + " " + helped.player : $t("PS3 helper")} · {$t(helped.led ? "LED set" : "LED not set")}</div>
+    <button class="focusable" disabled={unlinking} on:click={unlink}>{$t("Unlink")}</button>
+  {:else if controller.native.some(d => d.bus === 5)}
     <div>{$t("Bluetooth cache unavailable; bond unknown")}</div>
   {/if}
   <button class="focusable" on:click={() => openModal(InputTester, { input: controller.native[0], alternatives: controller.native, calibrationAddress: profileAddress(controller) })}>{$t("Test input")}</button>

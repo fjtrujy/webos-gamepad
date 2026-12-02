@@ -4,8 +4,8 @@ import {FeedbackSimulation} from "./feedback-simulation";
 import type { LunaTransport, NativeInput, PairingEvent } from "./management";
 import {parseDs3RecoveryRequest,type Ds3RecoveryPhase} from "../../../services/web-input/src/ds3-recovery-status";
 
-export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey" | "ds3-inactive" | "ds3-activation-error" | "ds3-no-input" | "ds3-legacy-usb" | "ds3-unbound" | "ds3-recovery-pilot" | "ds3-activation-pilot" | "xinput-inactive" | "feedback-lab" | "battery-monitor" | "hat-controller";
-export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "ds3-unbound", "ds3-recovery-pilot", "ds3-activation-pilot", "xinput-inactive", "feedback-lab", "battery-monitor", "hat-controller"];
+export type MockScenario = "default" | "empty" | "four" | "pair-error" | "confirm" | "unavailable" | "usb" | "stale-cache" | "native-error" | "ds3-reconnect" | "mixed" | "enter-pin" | "enter-passkey" | "ds3-inactive" | "ds3-activation-error" | "ds3-no-input" | "ds3-legacy-usb" | "ds3-unbound" | "ds3-recovery-pilot" | "ds3-activation-pilot" | "xinput-inactive" | "feedback-lab" | "battery-monitor" | "hat-controller" | "ds3-helper";
+export const mockScenarios: MockScenario[] = ["default", "empty", "four", "pair-error", "confirm", "unavailable", "usb", "stale-cache", "native-error", "ds3-reconnect", "mixed", "enter-pin", "enter-passkey", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "ds3-unbound", "ds3-recovery-pilot", "ds3-activation-pilot", "xinput-inactive", "feedback-lab", "battery-monitor", "hat-controller", "ds3-helper"];
 
 function device(index: number, name: string, paired: boolean, connected: boolean): Device {
   return {
@@ -28,6 +28,13 @@ export class MockLuna implements LunaTransport {
   private ds3Phase:Ds3RecoveryPhase|"idle"="idle";
   private ds3Token="1234567890abcdef1234567890abcdef";
   private ds3Deadline=0;
+  // Rooted Bluetooth DS3 helper (scripts/webos/gamepad-ds3-bt) simulation.
+  private helperPads=[
+    {instance:"0005:054C:0268.0002",address:"34:c7:31:17:34:65",player:1,led:true},
+    {instance:"0005:054C:0268.000A",address:"34:c7:31:1c:22:3a",player:2,led:true},
+    {instance:"0005:054C:0268.000E",address:"00:1b:fb:f3:dc:39",player:3,led:false}];
+  private helperUnlinked:string[]=[];
+  private helperLast:string|null=null;
   private ds3Bound=false;
   private ds3ActivationAttempted=false;
   private ds3Verifications=0;
@@ -41,7 +48,7 @@ export class MockLuna implements LunaTransport {
   activationAttempts = 0;
 
   constructor(readonly scenario: MockScenario = "default", private readonly latency = 150) {
-    const initial = scenario==="ds3-activation-pilot"?[device(7,"DualShock 3",true,true),device(8,"DualShock 3",true,true)]:scenario==="ds3-unbound"||scenario==="ds3-recovery-pilot"?[device(7,"DualShock 3",false,true)]:["empty", "usb", "stale-cache", "ds3-reconnect", "mixed", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "xinput-inactive", "battery-monitor"].includes(scenario) ? [] : [
+    const initial = scenario==="ds3-activation-pilot"?[device(7,"DualShock 3",true,true),device(8,"DualShock 3",true,true)]:scenario==="ds3-unbound"||scenario==="ds3-recovery-pilot"?[device(7,"DualShock 3",false,true)]:["empty", "usb", "stale-cache", "ds3-reconnect", "mixed", "ds3-inactive", "ds3-activation-error", "ds3-no-input", "ds3-legacy-usb", "xinput-inactive", "battery-monitor", "ds3-helper"].includes(scenario) ? [] : [
       device(1, "DualShock 3", true, true),
       device(2, "DualShock 3", true, false),
       device(3, "DualSense", false, false),
@@ -92,6 +99,9 @@ export class MockLuna implements LunaTransport {
 
   private nativeInputs(): NativeInput[] {
     if (this.scenario === "empty"||this.scenario==="ds3-unbound") return [];
+    if(this.scenario==="ds3-helper")return this.helperPads.map((p,i)=>({bus:5,vendor:0x054c,product:0x0268,version:0x0100,name:"MTK HID",
+      unique:p.address.split(":").reverse().join(":").toUpperCase(),physical:p.address.toUpperCase(),event:`event${6+i}`,joystick:`js${3+i}`,
+      sysfs:`/devices/virtual/misc/uhid/${p.instance}/input/input${7+i}`}));
     if(this.scenario==="ds3-recovery-pilot")return this.ds3Bound?[{bus:5,vendor:0x054c,product:0x0268,version:0x0100,name:"MTK HID",
       unique:"07:00:00:00:00:02",physical:"02:00:00:00:00:07",event:"event6",joystick:"js3",sysfs:"/devices/virtual/misc/uhid/0005:054C:0268.0002/input/input8"}]:[];
     if(this.scenario==="ds3-activation-pilot")return [7,8].map((n,i)=>({bus:5,vendor:0x054c,product:0x0268,version:0x0100,name:"MTK HID",
@@ -229,6 +239,29 @@ export class MockLuna implements LunaTransport {
       if(this.scenario==="native-error")return this.fail("Native inventory unavailable",3);
       if(this.scenario==="empty")return {returnValue:true,mode:"absent"} as unknown as T;
       return {returnValue:true,mode:this.scenario==="feedback-lab"?"feedback-simulation":this.scenario==="usb"?"passive":"recovery",protocolVersion:2,remainingMs:120000} as unknown as T;
+    }
+    if(method==="ds3/helperStatus"){
+      if(this.scenario!=="ds3-helper")return {returnValue:true,installed:false,running:false,tvAddress:null,controllers:[],unlinked:[],usb:[],lastRequest:null} as unknown as T;
+      return {returnValue:true,installed:true,running:true,tvAddress:"20:3d:bd:95:ea:25",
+        controllers:this.helperPads.map(p=>({...p,state:"ready"})),unlinked:this.helperUnlinked.slice(),
+        usb:[{controller:"34:c7:31:1c:22:3a",result:"paired"},{controller:"34:c7:31:17:34:65",result:"already-paired"}],
+        lastRequest:this.helperLast} as unknown as T;
+    }
+    if(method==="ds3/helperLink"){
+      if(this.scenario!=="ds3-helper")return this.fail("DS3 helper is not running",3);
+      const action=parameters.action,address=String(parameters.address);
+      if(action==="unlink"){
+        this.helperPads=this.helperPads.filter(p=>p.address!==address);
+        if(!this.helperUnlinked.includes(address))this.helperUnlinked.push(address);
+      }else if(action==="relink"){
+        this.helperUnlinked=this.helperUnlinked.filter(a=>a!==address);
+        // The pad returns once its owner presses PS; simulate that at once.
+        const used=this.helperPads.map(p=>p.player);
+        const player=[1,2,3,4,5,6,7].find(n=>!used.includes(n))||1;
+        this.helperPads.push({instance:"0005:054C:0268.00"+(16+player).toString(16).toUpperCase(),address,player,led:true});
+      }else return this.fail("Invalid DS3 helper request");
+      this.helperLast=action+" "+address;
+      return {returnValue:true,queued:true,action,address} as unknown as T;
     }
     if(method==="ds3/recoveryStatus"){
       if(this.scenario==="native-error"||this.scenario==="empty")return this.fail("Native inventory unavailable",3);

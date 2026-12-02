@@ -81,6 +81,14 @@
         {
           "name": "input/touch",
           "description": "Observe a bounded read-only window of a verified separate PlayStation touchpad interface"
+        },
+        {
+          "name": "ds3/helperStatus",
+          "description": "Read the rooted Bluetooth DS3 helper's published status (players, LEDs, unlinked pads); no writes"
+        },
+        {
+          "name": "ds3/helperLink",
+          "description": "Queue an unlink or relink request for one Bluetooth DS3 address to the rooted helper"
         }
       ]
     }

@@ -14,6 +14,8 @@
   import ConfigurationBackup from "./lib/ConfigurationBackup.svelte";
   import DiagnosticReport from "./lib/DiagnosticReport.svelte";
   import BatteryOverview from "./lib/BatteryOverview.svelte";
+  import Ds3Helper from "./lib/Ds3Helper.svelte";
+  import type { HelperStatus } from "../../services/web-input/src/ds3-helper";
   import {language,t,loadLanguage,saveLanguage} from "./lib/localization";
   import { emptyProfiles, loadProfiles, replaceProfiles, resetInvalidProfiles, playerSlot, profileAddress, type Profiles } from "./lib/profiles";
   import { onMount, tick } from "svelte";
@@ -25,6 +27,7 @@
   let devices: Device[] = [];
   let nativeInputs: NativeInput[] = [];
   let nativeError = "";
+  let helper: HelperStatus | undefined;
   let alive = false;
   let nativeTimer: ReturnType<typeof setTimeout>;
   let nativeRunning = false;
@@ -77,7 +80,10 @@
     const token = nativeGeneration;
     try {
       const inputs = await manager.listNativeInputs();
+      // Optional: absent on unrooted TVs or older services.
+      const helperStatus = await manager.ds3HelperStatus().catch(() => undefined);
       if (alive && token === nativeGeneration) {
+        helper = helperStatus;
         if(!sameNativeInventory(nativeInputs,inputs))nativeInputs=inputs;
         nativeError="";
       }
@@ -187,12 +193,13 @@
       {#if controller.bluetooth}
         <DeviceCard device={controller.bluetooth} nativeInputs={controller.native} player={playerSlot(profiles, controller)} calibrationAddress={profileAddress(controller)} />
       {:else}
-        <NativeControllerCard {controller} player={playerSlot(profiles, controller)} />
+        <NativeControllerCard {controller} {helper} player={playerSlot(profiles, controller)} />
       {/if}
     {/each}
   </div>
   <div class="bottom">
     <button class="focusable" on:click={() => openModal(NativeInventory)}>{$t("Native input inventory")}</button>
+    {#if helper?.installed}<button class="focusable" on:click={() => openModal(Ds3Helper)}>{$t("PS3 controllers")}</button>{/if}
     <button class="focusable" on:click={() => openModal(MultiplayerTester,{profiles})}>{$t("Four-player tester")}</button>
     <button class="focusable" on:click={() => openModal(BatteryOverview,{profiles})}>{$t("Controller battery overview")}</button>
     <button class="focusable" on:click={() => openModal(ConfigurationBackup,{restored:reloadProfiles})}>{$t("Configuration backup")}</button>

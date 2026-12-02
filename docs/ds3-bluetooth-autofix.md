@@ -70,9 +70,10 @@ reads the TV's adapter address from `bluetooth2/adapter/getStatus` and runs
 and is not in the IPK. It uses the shared transaction over hidraw
 `HIDIOCGFEATURE`/`HIDIOCSFEATURE`: a backup in
 `/var/lib/webosbrew/gamepad-manager/ds3-backups` (0700), one F5 write and a
-readback. A toast tells the user to unplug the pad and press PS, or says
-it is already paired (in which case nothing is written). This runs once
-per plug-in. Build it with `sh scripts/build-webos-ds3-usb-pair.sh` before
+readback. If the pad is already paired with this TV, nothing is written.
+The result appears in the Gamepad Manager's PS3 controllers screen (root
+cannot post webOS toasts). Then unplug the pad and press PS. This runs
+once per plug-in. Build it with `sh scripts/build-webos-ds3-usb-pair.sh` before
 `deploy-ds3-bt-autofix.sh install`.
 
 **On macOS (also for clones that are not Sony-driver pads on the TV):**
@@ -93,6 +94,31 @@ The F5 GET reply is the raw 8-byte device payload `01 00 <host>` on both
 Linux hidraw and macOS IOKit, not `f5 ...`. The shared decoder previously
 rejected that real form (the earlier TV result `validHostFormat=false`).
 
+## In the Gamepad Manager
+
+When the helper is installed, the app shows a **PS3 controllers** button
+and, on each Bluetooth DS3 card, the player number and whether the LED was
+set, with an **Unlink** button. The screen lists:
+
+- whether the helper is running, and the TV's Bluetooth address;
+- connected pads: player, LED, and the last USB pairing result;
+- unlinked pads, each with **Link again**.
+
+How it works: the helper writes `/tmp/gamepad-ds3-bt-pub/status.json`
+(root-owned, read-only for others) every 2 s. The app service
+(`ds3/helperStatus`, `ds3/helperLink`, manager-only) validates it strictly
+and treats a file older than 15 s as "not running". Unlink and relink
+requests are single lines (`unlink ADDR` / `relink ADDR`) placed in
+`/tmp/gamepad-ds3-bt-req`. Only the app's jail user can write that
+directory (mode 0700), and the helper accepts nothing else.
+
+Unlink means: the helper unbinds the pad now and on every later
+connection, so games no longer see it, and it keeps a persistent list in
+`/var/lib/webosbrew/gamepad-manager/unlinked`. Root cannot drop the
+Bluetooth link on this firmware, so the screen asks the user to hold PS for
+about 10 s to turn the pad off. **Link again**, or plugging the pad into
+the TV over USB, removes it from the list.
+
 ## Acceptance evidence (UK6950PLB, 2026-12-02)
 
 | Test | Result |
@@ -106,6 +132,7 @@ rejected that real form (the earlier TV result `validHostFormat=false`).
 
 | On-TV USB pairing, three official DS3s | One already paired (no write). Two previously paired to `00:19:c1:c0:0e:1d` were written and verified, then connected over Bluetooth as players 2 and 3 |
 | Three simultaneous pads | User confirmed three official pads, each with a different LED and working |
+| Gamepad Manager PS3 controllers screen | Players and LEDs shown for three pads; user confirmed Unlink and Link again on the TV |
 
 LED caveat: if a pad connects before the helper starts (about 50–60 s after
 boot), the Sony driver probes it first. That leaves
@@ -124,6 +151,9 @@ and behaviour across TV standby (Quick Start+).
 ## Tests
 
 `sh tests/webos/test-ds3-bt-autofix.sh` uses a fake sysfs tree and a fake
-luna-send (16 checks: scope, grace period, binding, payload, player
-allocation and reuse, retry limit, private state). Run as root, for example
+luna-send (scope, grace period, binding, payload, player allocation and
+reuse, retry limit, USB pairing, status publishing, unlink/relink requests,
+upgrade backfill, private state). The app side is covered by
+`tests/ds3-helper.spec.ts` and the `ds3-helper` browser scenario
+(`/?scenario=ds3-helper`). Run as root, for example
 on the TV under busybox, it also covers the hidraw LED write.

@@ -15,7 +15,11 @@
 #      MediaTek stack does forward).
 # It also pairs official pads plugged in by USB (sony driver): the TV's
 # Bluetooth address is stored in the pad once, with backup and readback,
-# via the separate gamepad-ds3-usb-pair tool. A toast reports the result.
+# via the separate gamepad-ds3-usb-pair tool.
+# Status for Gamepad Manager is published read-only in $PUB/status.json.
+# The manager's service (and only its jail user) may drop "unlink ADDR" or
+# "relink ADDR" requests in $REQ. Unlinked pads are kept unbound (no input
+# device) until relinked or paired again over USB.
 #
 # Scope: only Bluetooth HID instances 0005:054C:0268.* under the MediaTek
 # UHID virtual device tree. Sony-bound or other-driver instances, USB
@@ -37,6 +41,11 @@ PREFIX=0005:054C:0268.
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 USB_PAIR=${GP_USB_PAIR:-$HERE/gamepad-ds3-usb-pair}
 BACKUPS=${GP_BACKUP_DIR:-$HERE/ds3-backups}
+UNLINKED=${GP_UNLINKED:-$HERE/unlinked}
+PUB=${GP_PUB_DIR:-/tmp/gamepad-ds3-bt-pub}
+REQ=${GP_REQ_DIR:-/tmp/gamepad-ds3-bt-req}
+JAIL=${GP_JAIL:-/var/palm/jail/com.fjtrujy.webosgamepad.service}
+ADDR_RE='[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]'
 DEVICES=$SYSFS/bus/hid/devices
 GENERIC=$SYSFS/bus/hid/drivers/hid-generic
 
@@ -135,8 +144,106 @@ set_led() { # $1 instance dir, $2 player
     set -- "$want" $have
     [ "$1" = "$(printf '%d:%d' "0x$2" "0x$3")" ] || return 1
     # DS3 output report 0x01: no rumble, LED bitmap, four default LED slots.
-    printf "\001\001\377\000\377\000\000\000\000\000\\$(led_mask "$player")\377\047\020\000\062\377\047\020\000\062\377\047\020\000\062\377\047\020\000\062\000\000\000\000\000" \
-        >"$DEV/$node" 2>/dev/null
+    mask=$(led_mask "$player")
+    ( printf "\001\001\377\000\377\000\000\000\000\000\\$mask\377\047\020\000\062\377\047\020\000\062\377\047\020\000\062\377\047\020\000\062\000\000\000\000\000" \
+        >"$DEV/$node" ) 2>/dev/null
+}
+
+owner_of() { ls -ldn "$1" 2>/dev/null | awk '{print $3}'; }
+
+is_unlinked() { [ -f "$UNLINKED" ] && grep -qx "$1" "$UNLINKED"; }
+
+set_unlinked() { # $1 address, $2 yes|no; persistent root-owned list
+    { [ -f "$UNLINKED" ] && grep -vx "$1" "$UNLINKED"; [ "$2" = yes ] && echo "$1"; } \
+        >"$UNLINKED.tmp" 2>/dev/null
+    chmod 600 "$UNLINKED.tmp"; mv "$UNLINKED.tmp" "$UNLINKED"
+    [ -s "$UNLINKED" ] || rm -f "$UNLINKED"
+}
+
+unlink_address() { # stop serving this pad: list it and unbind live instances
+    set_unlinked "$1" yes
+    for f in "$STATE"/addr.*; do
+        [ -f "$f" ] && [ "$(cat "$f")" = "$1" ] || continue
+        name=${f##*/addr.}
+        [ "$(driver_of "$DEVICES/$name")" = hid-generic ] && printf '%s' "$name" >"$GENERIC/unbind" 2>/dev/null
+        rm -f "$STATE/player.$name" "$STATE/led.$name" "$STATE/failed.$name"
+        : >"$STATE/unlinked.$name"; : >"$STATE/done.$name"
+    done
+    log "$1 unlinked"
+}
+
+relink_address() { # serve it again; a connected instance is bound on the next pass
+    set_unlinked "$1" no
+    for f in "$STATE"/addr.*; do
+        [ -f "$f" ] && [ "$(cat "$f")" = "$1" ] || continue
+        name=${f##*/addr.}
+        rm -f "$STATE/unlinked.$name" "$STATE/done.$name" "$STATE/tries.$name"
+        echo $(( $(now) - GRACE )) >"$STATE/seen.$name"
+    done
+    log "$1 relinked"
+}
+
+process_requests() { # only the manager service's jail user can write here
+    [ -d "$JAIL" ] || return 0
+    uid=$(owner_of "$JAIL"); [ -n "$uid" ] && [ "$uid" != 0 ] || return 0
+    if [ ! -e "$REQ" ]; then
+        mkdir -m 700 "$REQ" && chown "$uid" "$REQ" 2>/dev/null || { rmdir "$REQ" 2>/dev/null; return 0; }
+    fi
+    if [ -L "$REQ" ] || [ ! -d "$REQ" ] || [ "$(owner_of "$REQ")" != "$uid" ] ||
+       [ "$(ls -ld "$REQ" | cut -c1-10)" != drwx------ ]; then
+        log "ignoring requests: unexpected $REQ"; return 0
+    fi
+    for f in "$REQ"/*.req; do
+        [ -f "$f" ] && [ ! -L "$f" ] || continue
+        if [ "$(owner_of "$f")" != "$uid" ]; then rm -f "$f"; continue; fi
+        line=$(head -c 64 "$f" | head -n 1); rm -f "$f"
+        action=${line%% *}; addr=${line#* }
+        case "$action:$addr" in
+            unlink:$ADDR_RE) unlink_address "$addr"; echo "unlink $addr" >"$STATE/lastreq" ;;
+            relink:$ADDR_RE) relink_address "$addr"; echo "relink $addr" >"$STATE/lastreq" ;;
+            *) log "ignored invalid request" ;;
+        esac
+    done
+}
+
+json_controllers() { # connected Bluetooth instances known to the helper
+    sep=
+    for f in "$STATE"/addr.*; do
+        [ -f "$f" ] || continue
+        name=${f##*/addr.}; addr=$(cat "$f")
+        if [ -f "$STATE/unlinked.$name" ]; then st=unlinked
+        elif [ -f "$STATE/failed.$name" ]; then st=failed
+        elif [ -f "$STATE/player.$name" ]; then st=ready
+        elif [ -f "$STATE/native.$name" ]; then st=native
+        else st=activating; fi
+        player=null; led=false
+        [ "$st" = ready ] && player=$(cat "$STATE/player.$name")
+        [ -f "$STATE/led.$name" ] && led=true
+        printf '%s{"instance":"%s","address":"%s","state":"%s","player":%s,"led":%s}' \
+            "$sep" "$name" "$addr" "$st" "$player" "$led"
+        sep=,
+    done
+}
+
+publish_status() {
+    if [ -L "$PUB" ] || { [ -e "$PUB" ] && [ ! -d "$PUB" ]; }; then return 0; fi
+    [ -d "$PUB" ] || mkdir -m 755 "$PUB" || return 0
+    [ "$(owner_of "$PUB")" = "$(id -u)" ] || return 0
+    chmod 755 "$PUB"
+    tv=null; [ -s "$STATE/adapter" ] && tv="\"$(cat "$STATE/adapter")\""
+    unl=; sep=
+    if [ -f "$UNLINKED" ]; then
+        for a in $(grep -x "$ADDR_RE" "$UNLINKED" | head -n 16); do unl="$unl$sep\"$a\""; sep=,; done
+    fi
+    usb=; sep=; n=0
+    for f in "$STATE"/usbres.*; do
+        [ -f "$f" ] && [ "$n" -lt 8 ] || continue; n=$((n + 1))
+        usb="$usb$sep{\"controller\":\"${f##*/usbres.}\",\"result\":\"$(cat "$f")\"}"; sep=,
+    done
+    req=null; [ -s "$STATE/lastreq" ] && req="\"$(cat "$STATE/lastreq")\""
+    printf '{"version":1,"updated":%s,"tvAddress":%s,"controllers":[%s],"unlinked":[%s],"usb":[%s],"lastRequest":%s}\n' \
+        "$(now)" "$tv" "$(json_controllers)" "$unl" "$usb" "$req" >"$PUB/status.json.tmp" &&
+        chmod 644 "$PUB/status.json.tmp" && mv "$PUB/status.json.tmp" "$PUB/status.json"
 }
 
 pass() {
@@ -147,17 +254,37 @@ pass() {
         [ -f "$f" ] || continue
         name=${f##*/seen.}
         [ -d "$DEVICES/$name" ] && continue
-        rm -f "$f" "$STATE/done.$name" "$STATE/tries.$name" "$STATE/player.$name"
+        rm -f "$f" "$STATE/done.$name" "$STATE/tries.$name" "$STATE/player.$name" \
+            "$STATE/addr.$name" "$STATE/led.$name" "$STATE/failed.$name" "$STATE/unlinked.$name" \
+            "$STATE/native.$name"
         log "$name disconnected"
     done
     for dir in "$DEVICES/$PREFIX"*; do
         [ -d "$dir" ] || continue
         name=${dir##*/}
         eligible "$dir" || continue
-        [ -f "$STATE/done.$name" ] && continue
+        if [ -f "$STATE/done.$name" ]; then
+            # Upgrade from a version that kept no address: backfill it, and
+            # the LED state from its "activated" log line.
+            if [ ! -f "$STATE/addr.$name" ] && addr=$(address_of "$dir"); then
+                echo "$addr" >"$STATE/addr.$name"
+                grep -q "^[0-9.]* $name activated ($addr), player [0-9]*\$" "$STATE/log" 2>/dev/null &&
+                    : >"$STATE/led.$name"
+            fi
+            continue
+        fi
         [ -f "$STATE/seen.$name" ] || { echo "$t" >"$STATE/seen.$name"; log "$name connected ($(driver_of "$dir"))"; }
         first=$(cat "$STATE/seen.$name")
+        addr=$(address_of "$dir") || addr=
+        [ -n "$addr" ] || { log "$name has no valid physical address"; : >"$STATE/done.$name"; continue; }
+        echo "$addr" >"$STATE/addr.$name"
         drv=$(driver_of "$dir")
+        if is_unlinked "$addr"; then
+            # Keep unlinked pads unbound so games see no dead controller.
+            [ "$drv" = hid-generic ] && printf '%s' "$name" >"$GENERIC/unbind" 2>/dev/null
+            : >"$STATE/unlinked.$name"; : >"$STATE/done.$name"
+            log "$name is unlinked ($addr); not activated"; continue
+        fi
         case "$drv" in
             unbound)
                 # A probe may still be running; give it time to finish.
@@ -173,22 +300,22 @@ pass() {
                 ;;
             hid-generic) ;;
             *)  # A working native driver (e.g. sony) or something else: hands off.
-                log "$name uses $drv; no action"; : >"$STATE/done.$name"; continue ;;
+                log "$name uses $drv; no action"; : >"$STATE/native.$name"; : >"$STATE/done.$name"; continue ;;
         esac
-        addr=$(address_of "$dir") || addr=
-        [ -n "$addr" ] || { log "$name has no valid physical address"; : >"$STATE/done.$name"; continue; }
         tries=$(cat "$STATE/tries.$name" 2>/dev/null || echo 0)
         tries=$((tries + 1)); echo "$tries" >"$STATE/tries.$name"
         if activate "$name" "$addr"; then
             player=$(free_player); echo "$player" >"$STATE/player.$name"
             if set_led "$dir" "$player"; then
+                : >"$STATE/led.$name"
                 log "$name activated ($addr), player $player"
             else
                 log "$name activated ($addr), player $player (LED not set)"
             fi
             : >"$STATE/done.$name"
         elif [ "$tries" -ge "$ATTEMPTS" ]; then
-            log "$name activation gave up after $tries attempts"; : >"$STATE/done.$name"
+            log "$name activation gave up after $tries attempts"
+            : >"$STATE/failed.$name"; : >"$STATE/done.$name"
         fi
     done
 }
@@ -196,11 +323,6 @@ pass() {
 luna() { # $1 uri, $2 payload -> reply in $STATE/reply (pipes lose replies)
     "$LUNA_SEND" -n 1 -w 6000 "$1" "$2" >"$STATE/reply" 2>&1 </dev/null
     cat "$STATE/reply" 2>/dev/null; rm -f "$STATE/reply"
-}
-
-toast() {
-    luna luna://com.webos.notification/createToast \
-        "{\"sourceId\":\"com.fjtrujy.webosgamepad\",\"message\":\"$1\"}" >/dev/null
 }
 
 tv_address() { # this TV's Bluetooth adapter address, cached per boot
@@ -241,13 +363,19 @@ usb_pass() { # pair newly plugged USB Sony-driver DS3s with this TV, once each
         out=$("$USB_PAIR" --pair "$name" "$host" "$BACKUPS" 2>&1 </dev/null)
         : >"$STATE/usb.$name"
         log "$name USB pairing: $out"
+        # Root cannot post TV toasts (the hub refuses them); the manager
+        # shows this result from the published status instead.
+        ctl=$(printf '%s' "$out" | sed -n 's/.*"controller":"\([0-9a-f:]\{17\}\)".*/\1/p')
         case "$out" in
-            *'"result":"ok"'*'"written":true'*)
-                toast "PS3 controller paired with this TV. Unplug it and press PS." ;;
-            *'"result":"ok"'*)
-                toast "PS3 controller is already paired with this TV." ;;
-            *)
-                toast "PS3 controller pairing failed. Reconnect the USB cable to retry." ;;
+            *'"result":"ok"'*'"written":true'*) res=paired ;;
+            *'"result":"ok"'*) res=already-paired ;;
+            *) res=failed ;;
+        esac
+        case "$ctl" in
+            $ADDR_RE)
+                echo "$res" >"$STATE/usbres.$ctl"
+                # Pairing over USB is the physical way to link a pad again.
+                [ "$res" != failed ] && is_unlinked "$ctl" && relink_address "$ctl" ;;
         esac
     done
     for f in "$STATE"/usb.*; do
@@ -260,18 +388,19 @@ pid_running() { [ -f "$STATE/pid" ] && kill -0 "$(cat "$STATE/pid")" 2>/dev/null
 
 case "${1:-}" in
     once)
-        prepare_state; pass; usb_pass ;;
+        prepare_state; process_requests; pass; usb_pass; publish_status ;;
     run)
         prepare_state
         exec 9>"$STATE/lock"
         flock -n 9 || { echo "gamepad-ds3-bt: already running" >&2; exit 1; }
         echo $$ >"$STATE/pid"
-        trap 'rm -f "$STATE/pid"; exit 0' TERM INT
+        trap 'rm -f "$STATE/pid" "$PUB/status.json"; exit 0' TERM INT
         log "started"
         # Sony's Bluetooth probe cannot succeed on this platform; registering
         # up front lets the first connection bind without the ~5 s failure.
         register_generic
-        while :; do pass; usb_pass; sleep "$INTERVAL"; done ;;
+        tv_address >/dev/null || true
+        while :; do process_requests; pass; usb_pass; publish_status; sleep "$INTERVAL"; done ;;
     start)
         prepare_state
         if pid_running; then echo "gamepad-ds3-bt: already running"; exit 0; fi
