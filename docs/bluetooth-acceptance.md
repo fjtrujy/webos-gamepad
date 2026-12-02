@@ -84,3 +84,34 @@ If input capture fails after activation, the verifier now rechecks the
 controller and reports input unverified when its identity and binding still
 match. A replacement during capture still invalidates verification. These
 offline checks add no physical acceptance result.
+
+## Recovery authorization on the UK6950PLB, 2026-12-02
+
+The installed 87e6520 IPK already contains the API 16 recovery UI, the
+inventory helper and the broker client. Inspection of the actual IPK
+confirmed the client and inventory binaries. The separate CI artifact
+named `gamepad-broker` rejects DS3 mutation requests. The optional
+`gamepad-ds3-bt-broker` is a distinct ARM build target. The package check
+explicitly excludes both servers from the IPK. Reinstalling the app cannot
+supply an authorized host-side recovery service.
+
+The last read-only TV check found one unbound Bluetooth DS3 (.0002),
+empty native inventory, no pilot socket and broker-client status exit 3.
+The service maps exit 3 to mode `absent`. An unbound device alone does
+not enable the recovery button.
+
+| Boundary | What the existing implementation requires |
+| --- | --- |
+| Host authorization | A separately authorized root operator arms a bounded DS3-only session for one freshly identified, connected and unbound controller. This happens before the UI can offer recovery. |
+| App authorization | LS2 checks the PadMan sender. The broker separately checks the client process UID, GID and jail identity. The DS3-only build accepts the protected service-owned retail jail with the configured ownership checks. |
+| User confirmation | Prepare issues a token. Confirm requires that token and acknowledgement that generic driver matching covers the Bluetooth model until restart. The target is rechecked and the attempt reserved once per boot. |
+| Physical acceptance | The broker must observe a fresh button press after activation. RetroArch stick and button response, reconnect and three separate boots still need hardware acceptance. |
+
+The missing piece for the desired TV-only workflow is an approved way for
+the host to grant a temporary session after startup. The current app can
+consume such a session but cannot grant itself that authority. A future
+host integration would need an explicitly approved provisioning and
+authorization mechanism, retain the existing target and peer checks, and
+pass genuine app-to-broker physical acceptance. Boot-persistent driver
+registration is unnecessary. The earlier remote startup rejection still
+applies. This review used the repository and IPK only.
