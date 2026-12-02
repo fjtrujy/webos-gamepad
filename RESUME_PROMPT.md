@@ -650,17 +650,14 @@ logical Bluetooth grouping uses verified physical/reversed-unique relation
 without rewriting native identity. Reversed-address persistent mappings are
 not migrated and remain session-only. Temporary multiplayer overrides now
 invalidate on capture loss/saturation and capture-mode changes. API 16 is
-installed, but remote execution safety checks blocked the privileged pilot
-startup; do not retry or circumvent that blocked action. Continue with
-ordinary read-only USB input/physical mapping tests when the user can act.
+installed; the privileged pilot has not passed physical acceptance.
+See the latest Bluetooth priority and execution limitation below.
 
 USB F2-only diagnostic now available as opt-in GAMEPAD_BUILD_DS3_USB_DIAGNOSTIC.
 Real retail Sony DS3 .000F on second USB host responded to the single explicit
 F2 query with 18 bytes, errno0, valid identity, same instance. No F5/F4/write.
-Subsequent remote report capture was blocked; do not retry/circumvent that
-operation. Ask user for ordinary USB controller interaction in RetroArch or
-Gamepad Manager with the same cable connected. Root cause and recovery proof
-still pending. Bluetooth privileged startup remains separately blocked.
+Subsequent remote report capture was not executed (see `docs/ds3.md`).
+Root cause and USB recovery proof remain pending; USB work is deferred.
 
 USB F5-only follow-up: optional standalone diagnostic supports explicit
 --confirmed-f5. Actual unchanged .000F returned eight bytes, errno0,
@@ -668,15 +665,14 @@ validHostFormat=false, sameInstance=true. Immediate normal host snapshot
 all zero axes, LED1, temporary files absent. No output or SET_REPORT;
 unknown response byte must not be replayed. The user confirmed RetroArch
 still failed after F5 and PS. USB investigation is deferred. Subsequent
-deployment superseded the old installation state; see below. No retry of
-blocked capture or privileged Bluetooth broker.
+deployment superseded the old installation state; see below.
 
 Latest user priority (2026-12-01): reliable Sony DS3 and compatible Bluetooth
 gameplay, manual recovery each TV boot acceptable. Follow
 `docs/bluetooth-acceptance.md`: original first, reconnect and three boot
 cycles, compatible controller separately, then two simultaneous pads in
 RetroArch/MM2. USB gameplay and permanent recovery deferred. Existing
-API 16 pilot is offline-tested but remote startup blocked; do not bypass.
+API 16 pilot is offline-tested but not physically accepted.
 Begin with current Bluetooth connection/driver state, not further USB
 feature-report experiments. Do not assume same VID/PID means same quirks.
 
@@ -689,5 +685,7 @@ not either host broker. The latest recorded Bluetooth inventory is one
 unbound DS3 (.0002), no native input and broker absent. The current pilot
 is single-candidate and does not provide reconnect or multiplayer recovery.
 Use the latest acceptance document rather than older USB next steps.
-Host authorization and physical verification remain unresolved; do not
-retry or circumvent the previously blocked privileged startup.
+Host authorization and physical verification remain unresolved. The
+execution limitation is recorded in `docs/bluetooth-acceptance.md`; the
+earlier blocked privileged startup and remote capture must not be retried
+or circumvented. Preserve the existing authorization requirements.

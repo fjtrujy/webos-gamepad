@@ -114,8 +114,8 @@ consume such a session but cannot grant itself that authority. A future
 host integration would need an explicitly approved provisioning and
 authorization mechanism, retain the existing target and peer checks, and
 pass genuine app-to-broker physical acceptance. Boot-persistent driver
-registration is unnecessary. The earlier remote startup rejection still
-applies. This review used the repository and IPK only.
+registration is unnecessary. The execution limitation is recorded under
+Starting evidence and limits. This review used the repository and IPK only.
 
 ### Stock TV authorization check
 

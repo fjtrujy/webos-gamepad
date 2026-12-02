@@ -1503,9 +1503,9 @@ Detailed evidence requirements: [webOS 22 Developer Mode](docs/webos22-devmode.m
   session-only pending a versioned profile migration.
 - Invalidate temporary multiplayer mappings on any capture loss, saturation
   or mode change, including a ready snapshot after resynchronization.
-- The API 16 installation has been verified on the TV. Starting the separate
-  privileged recovery pilot was blocked by the remote execution safety check;
-  do not circumvent this restriction. No live recovery attempt was consumed.
+- The API 16 installation has been verified on the TV. The separate
+  privileged recovery pilot was not started; see the execution limitation
+  recorded in `docs/bluetooth-acceptance.md`. No live attempt was consumed.
   Physical mapping, USB reliability and multi-pad acceptance remain pending.
 
 ### Isolated USB initialization investigation (2026-12-01)
@@ -1517,8 +1517,8 @@ Detailed evidence requirements: [webOS 22 Developer Mode](docs/webos22-devmode.m
   broker endpoint. ARM ABI/checksum verified. Single F2 GET_REPORT on
   unchanged retail USB instance succeeded (18 bytes, errno 0, valid
   identity). No F5/F4/SET_REPORT, retry, or driver/pairing changes.
-- Follow-up remote input capture blocked by execution safety check. Do
-  not retry or bypass it. Need normal UI/RetroArch physical acceptance;
+- Follow-up remote input capture was not executed (see `docs/ds3.md`).
+  Need normal UI/RetroArch physical acceptance;
   successful control transfer is not proof of restored reporting.
 
 - Isolated F2 followed by PS did not restore RetroArch menu control (user
@@ -1554,9 +1554,10 @@ priority over USB gameplay and persistence. See
 [Bluetooth acceptance](docs/bluetooth-acceptance.md) for the ordered
 physical gates: original, reconnect, three independent boots, compatible
 pad, then two simultaneous Bluetooth players in RetroArch/MM2. The existing
-single-candidate, model-wide pilot has not passed physical acceptance and
-its remote startup remains blocked. Do not bypass that restriction or
-broaden the recovery scope. Defer USB F2/F5 and kernel-source research unless
+single-candidate, model-wide pilot has not passed physical acceptance;
+its host authorization and execution limitation remain unresolved as
+documented in the acceptance record. Do not broaden the recovery scope.
+Defer USB F2/F5 and kernel-source research unless
 needed for initial Bluetooth host assignment or Bluetooth-specific evidence.
 
 - Bluetooth-first checkpoint: original DS3 still connected, same unbound
@@ -1564,7 +1565,7 @@ needed for initial Bluetooth host assignment or Bluetooth-specific evidence.
   guidance for absent broker vs unbound HID with unavailable recovery;
   read-only status check only, no automatic recovery or fallback. Targeted
   mock browser tests 2/2; Svelte check 0 errors/warnings. Physical recovery
-  remains blocked; no TV changes or repeated blocked operation.
+  remains pending; no TV changes or recovery attempt in this checkpoint.
 
 ### Bluetooth verification and firmware evidence review (2026-12-02)
 
