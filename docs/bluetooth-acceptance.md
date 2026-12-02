@@ -115,3 +115,19 @@ authorization mechanism, retain the existing target and peer checks, and
 pass genuine app-to-broker physical acceptance. Boot-persistent driver
 registration is unnecessary. The earlier remote startup rejection still
 applies. This review used the repository and IPK only.
+
+### Stock TV authorization check
+
+LG's published webOS TV 4.x Luna API list exposes no app-facing grant for
+temporary HID driver registration or a privileged recovery helper. The
+Developer Mode app's session and Key Server authorize development access.
+LG's BLE GATT permission flow applies to later TVs and a different Bluetooth
+profile. [TV API compatibility](https://webostv.developer.lge.com/develop/references/luna-service-introduction)
+and [Developer Mode guide](https://webostv.developer.lge.com/develop/getting-started/developer-mode-app).
+
+In the 05.50.70 root filesystem, the devmode API permission manifest lists
+getDevMode, getPassphrase and setDevMode. The bluetooth2 manifest lists HID
+status in bluetooth.query and the internal setReport method in bluetooth.manage.
+Those entries identify service operations. They supply no owner-facing grant
+to bind hid-generic or arm PadMan's broker. We found no documented LG
+authorization flow covering both steps on this TV.
